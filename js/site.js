@@ -24,6 +24,14 @@
     zalo: 'https://zalo.me/0913524260',
     facebook: 'https://www.facebook.com/quangloi.com.vn/',
     messenger: 'https://m.me/quangloi.com.vn',
+    salesStaff: [
+      { name: 'Mrs Ngọc Tú', phone: '09 8778 2626', zalo: 'https://zalo.me/0987782626' },
+      { name: 'Mrs Hiếu', phone: '09 772 775 16', zalo: 'https://zalo.me/0977277516' },
+      { name: 'Mrs Đỗ Hiền', phone: '0345 887 622', zalo: 'https://zalo.me/0345887622' }
+    ],
+    techStaff: [
+      { name: 'Phòng Kỹ Thuật', phones: ['024 3565 7495', '024 3565 7494'], zalo: 'https://zalo.me/0913524260' }
+    ],
     leadEndpoint: '',
     bank: {
       bin: '970436',
@@ -609,7 +617,42 @@
 
   function footer() {
     var el = $('#ql-foot'); if (!el) return;
+    var mapsOpenUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội');
+    var mapsEmbedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội') + '&output=embed';
     el.innerHTML =
+      '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội và Fanpage">' +
+        '<div class="container pfc-grid">' +
+          '<div class="pfc-col">' +
+            '<h4>Bản đồ</h4>' +
+            '<div class="pfc-map-box">' +
+              '<a class="pfc-map-btn" href="' + mapsOpenUrl + '" target="_blank" rel="noopener">Mở trong Maps <i class="fa fa-external-link"></i></a>' +
+              '<iframe loading="lazy" title="Bản đồ Công ty TNHH Thương mại và Dịch vụ Quảng Lợi" referrerpolicy="no-referrer-when-downgrade" src="' + mapsEmbedUrl + '"></iframe>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pfc-col">' +
+            '<h4>Mạng xã hội</h4>' +
+            '<div class="pfc-social-list">' +
+              '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
+              '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
+              '<a href="https://www.youtube.com/results?search_query=cong+ty+quang+loi+may+photocopy" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
+              '<a href="https://x.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#1DA1F2"><i class="fa fa-twitter"></i></span> Twitter</a>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pfc-col">' +
+            '<h4>Fanpage Facebook</h4>' +
+            '<div class="pfc-fb-card">' +
+              '<div class="pfc-fb-top">' +
+                '<img src="' + ROOT + 'img/site/logo.png" alt="Fanpage Quảng Lợi">' +
+                '<div>' +
+                  '<a class="pfc-fb-name" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage">Thiết bị máy văn phòng Quảng Lợi</a>' +
+                  '<div class="pfc-fb-sub">417+ người theo dõi</div>' +
+                '</div>' +
+              '</div>' +
+              '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</section>' +
       '<footer class="footer"><div class="container cols">' +
         '<div>' +
           '<a class="flogo" href="' + ROOT + 'index.html"><img src="' + ROOT + 'img/site/logo.png" alt="Quảng Lợi" style="height:48px;width:auto"><span style="color:#DA251D;font-weight:900;font-size:17px;margin-left:10px;letter-spacing:.3px">QUẢNG LỢI</span></a>' +
@@ -1337,7 +1380,21 @@
         '<li><i class="fa fa-check"></i>Hàng chính hãng 100%, đầy đủ chứng nhận xuất xứ & chất lượng (CO/CQ)</li>' +
         '<li><i class="fa fa-check"></i>Bảo hành 12 tháng theo tiêu chuẩn nhà sản xuất, bảo trì dài hạn</li>' +
         '<li><i class="fa fa-check"></i>Miễn phí vận chuyển, lắp đặt và hướng dẫn vận hành nội thành Hà Nội</li>' +
-      '</ul></div></div></div>' +
+      '</ul></div></div>' +
+      '<aside class="pd-support" aria-label="Hỗ trợ trực tuyến">' +
+        '<div class="pd-sup-head"><span>Hỗ trợ trực tuyến</span><span class="pd-sup-rot-tag" id="pd-sup-rot-badge">Tự động xoay STT</span></div>' +
+        '<div id="pd-sup-sales"></div>' +
+        '<div class="pd-sup-group"><i class="fa fa-wrench" style="color:var(--red)"></i> Hỗ trợ bảo hành</div>' +
+        CFG.techStaff.map(function (t) {
+          return '<div class="pd-sup-item">' +
+            '<div class="pd-sup-row" style="flex-direction:column;align-items:flex-start;gap:2px">' +
+              '<span class="pd-sup-name">' + esc(t.name) + ':</span>' +
+              '<div>' + t.phones.map(function (ph) { return '<a class="pd-sup-phone" style="margin-right:8px" href="' + tel(ph) + '" data-track="hotline">' + esc(ph) + '</a>'; }).join('') + '</div>' +
+            '</div>' +
+            '<a class="pd-zalo-btn" href="' + t.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pd-zalo-ic">Zalo</span> Chat để nhận tư vấn</a>' +
+          '</div>';
+        }).join('') +
+      '</aside></div>' +
       '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-list-alt"></i> Thông số kỹ thuật</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
       '<div class="tabpane on" id="t1">' + specTable(p.specs) + '</div>' +
       '<div class="tabpane" id="t4">' +
@@ -1363,6 +1420,43 @@
     var rel = pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && (!p.brand || x.brand === p.brand); }));
     if (rel.length < 5) rel = rel.concat(pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && rel.indexOf(x) < 0; })));
     $('#pd-rel').innerHTML = grid(rel.slice(0, 5));
+
+    // Hỗ trợ trực tuyến với số thứ tự nhảy tự động (Auto-rotating sales order)
+    var supSalesHost = $('#pd-sup-sales');
+    if (supSalesHost && CFG.salesStaff && CFG.salesStaff.length) {
+      var staffLen = CFG.salesStaff.length;
+      var rot = (parseInt(localStorage.getItem('ql_sales_rot') || '-1', 10) + 1) % staffLen;
+      if (isNaN(rot) || rot < 0) rot = 0;
+      localStorage.setItem('ql_sales_rot', String(rot));
+      var supHovered = false;
+      function renderSalesRot(offset) {
+        var html = '<div class="pd-sup-group"><i class="fa fa-headphones" style="color:var(--red)"></i> Tư vấn bán hàng</div>';
+        for (var k = 0; k < staffLen; k++) {
+          var s = CFG.salesStaff[(k + offset) % staffLen];
+          html += '<div class="pd-sup-item">' +
+            '<div class="pd-sup-row">' +
+              '<span class="pd-sup-stt">' + (k + 1) + '</span>' +
+              '<span class="pd-sup-name">' + esc(s.name) + ':</span>' +
+              '<a class="pd-sup-phone" href="' + tel(s.phone) + '" data-track="hotline">' + esc(s.phone) + '</a>' +
+            '</div>' +
+            '<a class="pd-zalo-btn" href="' + s.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pd-zalo-ic">Zalo</span> Chat để nhận tư vấn</a>' +
+          '</div>';
+        }
+        supSalesHost.innerHTML = html;
+      }
+      renderSalesRot(rot);
+      var supBox = $('.pd-support');
+      if (supBox) {
+        supBox.addEventListener('mouseenter', function () { supHovered = true; });
+        supBox.addEventListener('mouseleave', function () { supHovered = false; });
+      }
+      setInterval(function () {
+        if (supHovered || document.hidden) return;
+        rot = (rot + 1) % staffLen;
+        localStorage.setItem('ql_sales_rot', String(rot));
+        renderSalesRot(rot);
+      }, 15000);
+    }
 
     root.addEventListener('click', function (e) {
       var t = e.target.closest('[data-tab]'); if (!t) return;

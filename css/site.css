@@ -622,8 +622,42 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .pager button:hover{border-color:var(--red);color:var(--red);transform:translateY(-1px)}
 .pager button.on{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 4px 10px rgba(218,37,29,.28)}
 
-/* ---------- Product Detail Page + 360° 3D Studio ---------- */
-.pd{display:grid;grid-template-columns:480px minmax(0,1fr);gap:28px;background:#fff;border-radius:var(--radius);border:1px solid var(--line);padding:24px;box-shadow:var(--shadow)}
+/* ---------- Product Detail Page + 360° 3D Studio + Hỗ trợ trực tuyến ---------- */
+.pd{display:grid;grid-template-columns:430px minmax(0,1fr) 295px;gap:22px;background:#fff;border-radius:var(--radius);border:1px solid var(--line);padding:22px;box-shadow:var(--shadow);align-items:start}
+.pd-support{
+  border:1px solid var(--line);border-radius:var(--radius);background:#FAFAFA;padding:14px 16px;
+  box-shadow:var(--shadow-xs);
+}
+.pd-sup-head{
+  font-size:15.5px;font-weight:600;color:var(--ink);padding-bottom:8px;margin-bottom:12px;
+  border-bottom:2px solid var(--red);display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.pd-sup-rot-tag{
+  font-size:10.5px;font-weight:500;color:#0284C7;background:#E0F2FE;padding:2px 7px;border-radius:10px;
+}
+.pd-sup-group{font-size:13px;font-weight:600;color:var(--ink);margin:10px 0 8px;display:flex;align-items:center;gap:6px}
+.pd-sup-item{
+  padding:8px 10px;border-radius:8px;background:#fff;border:1px solid var(--line-soft);
+  margin-bottom:8px;transition:.2s;
+}
+.pd-sup-item:hover{border-color:#FCA5A5;box-shadow:var(--shadow-xs)}
+.pd-sup-row{display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:6px;flex-wrap:wrap}
+.pd-sup-stt{
+  width:20px;height:20px;border-radius:50%;background:var(--red-light);color:var(--red);
+  font-size:11px;font-weight:700;display:inline-grid;place-items:center;flex-shrink:0;
+}
+.pd-sup-item:first-child .pd-sup-stt{background:var(--red);color:#fff}
+.pd-sup-name{color:var(--text);font-weight:500}
+.pd-sup-phone{color:var(--red);font-weight:600;margin-left:auto}
+.pd-zalo-btn{
+  display:flex;align-items:center;justify-content:center;gap:7px;width:100%;
+  padding:6px 10px;border-radius:6px;background:linear-gradient(180deg,#52B836,#3E9D26);
+  color:#fff;font-size:12.5px;font-weight:500;transition:.18s;
+}
+.pd-zalo-btn:hover{filter:brightness(1.06);color:#fff}
+.pd-zalo-ic{
+  background:#0068FF;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:10px;line-height:1.2;
+}
 .pd-view-toggle{display:flex;gap:8px;margin-bottom:10px}
 .pd-view-toggle button{
   flex:1;padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);
@@ -774,6 +808,52 @@ table.cart td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-ali
 .fc-dot{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 8px #22C55E;display:inline-block}
 .fc-pill b{color:#fff;font-weight:600}
 
+/* ---------- Pre-Footer Map + Social + Fanpage Block ---------- */
+.pre-footer-connect{
+  background:#ECEFF3;border-top:1px solid var(--line);margin-top:28px;padding:26px 0;
+}
+.pfc-grid{
+  display:grid;grid-template-columns:1.25fr .85fr 1.15fr;gap:28px;align-items:start;
+}
+.pfc-col h4{
+  font-size:16px;font-weight:600;color:var(--ink);margin-bottom:12px;
+}
+.pfc-map-box{
+  position:relative;border-radius:10px;overflow:hidden;border:1px solid #CBD5E1;background:#fff;box-shadow:var(--shadow-xs);
+}
+.pfc-map-box iframe{width:100%;height:215px;border:0;display:block}
+.pfc-map-btn{
+  position:absolute;top:10px;left:10px;background:#fff;color:#1D4ED8;
+  font-size:12px;font-weight:600;padding:5px 10px;border-radius:6px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);display:inline-flex;align-items:center;gap:5px;
+}
+.pfc-map-btn:hover{background:#1D4ED8;color:#fff}
+.pfc-social-list{display:flex;flex-direction:column;gap:10px}
+.pfc-social-list a{
+  display:inline-flex;align-items:center;gap:10px;font-size:14px;color:#1D4ED8;font-weight:400;padding:3px 0;
+}
+.pfc-social-list a:hover{color:var(--red);text-decoration:underline}
+.pfc-social-ic{
+  width:26px;height:26px;border-radius:5px;display:inline-grid;place-items:center;
+  color:#fff;font-size:14px;flex-shrink:0;
+}
+.pfc-fb-card{
+  background:#fff;border:1px solid #CBD5E1;border-radius:10px;padding:16px;
+  box-shadow:var(--shadow-xs);max-width:340px;
+}
+.pfc-fb-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pfc-fb-top img{
+  width:52px;height:52px;object-fit:contain;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff;flex-shrink:0;
+}
+.pfc-fb-name{font-size:15px;font-weight:600;color:#1E40AF;line-height:1.3}
+.pfc-fb-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.pfc-fb-btn{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:6px;
+  background:#F1F5F9;border:1px solid #CBD5E1;color:#334155;font-size:12.5px;font-weight:600;transition:.18s;
+}
+.pfc-fb-btn:hover{background:#1877F2;color:#fff;border-color:#1877F2}
+.footer{background:linear-gradient(180deg,#181D26,#0F141C);color:#CBD5E1;margin-top:0;font-size:13.5px;border-top:3px solid var(--red)}
+
 /* ---------- Product Compare Panel, Tray & Side-by-Side Diff Table ---------- */
 .pd-compare-box{
   margin-top:14px;padding:14px 16px;border-radius:var(--radius);
@@ -899,6 +979,11 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .home-hero .row{grid-template-columns:250px minmax(0,1fr) 300px}
   .hs-title{font-size:23px}
 }
+@media(max-width:1180px){
+  .pd{grid-template-columns:420px minmax(0,1fr)}
+  .pd-support{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+  .pd-sup-head{grid-column:1/-1;margin-bottom:4px}
+}
 @media(max-width:1100px){
   .home-hero .row{grid-template-columns:1fr 310px}
   .hero-cat{display:none}
@@ -914,7 +999,7 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .hs-visual{height:240px}
   .sl-thumbs{grid-template-columns:1fr;gap:6px}
   .policy{grid-template-columns:repeat(2,1fr)}
-  .layout,.cart-grid,.pd,.contact-grid{grid-template-columns:1fr}
+  .layout,.cart-grid,.pd,.contact-grid,.pfc-grid{grid-template-columns:1fr}
   .plans,.svc,.banner-row{grid-template-columns:1fr}
   .footer .cols{grid-template-columns:1fr 1fr}
   .hotline{display:none}
