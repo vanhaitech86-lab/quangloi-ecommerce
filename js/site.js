@@ -23,6 +23,7 @@
     siteUrl: 'https://vanhaitech86-lab.github.io/quangloi-ecommerce/',
     zalo: 'https://zalo.me/0913524260',
     facebook: 'https://www.facebook.com/quangloi.com.vn/',
+    youtube: 'https://www.youtube.com/@thietbimayvanphongquangloi2847',
     messenger: 'https://m.me/quangloi.com.vn',
     salesStaff: [
       { name: 'Mrs Ngọc Tú', phone: '09 8778 2626', zalo: 'https://zalo.me/0987782626' },
@@ -634,7 +635,7 @@
             '<div class="pfc-social-list">' +
               '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
               '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
-              '<a href="https://www.youtube.com/results?search_query=cong+ty+quang+loi+may+photocopy" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
+              '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
               '<a href="https://x.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#1DA1F2"><i class="fa fa-twitter"></i></span> Twitter</a>' +
             '</div>' +
           '</div>' +
@@ -1271,10 +1272,20 @@
     }
     if (p && p.videoId) return p.videoId;
     var s = norm((p && p.name || '') + ' ' + (p && p.brand || '') + ' ' + (p && p.category || ''));
+    // Khớp chính xác theo các video thực tế trên kênh YouTube Thiết bị máy văn phòng Quảng Lợi
+    if (/2425|2224/.test(s)) return 'm-Mk58r3yEU';
+    if (/2645|2745|2945/.test(s)) return 'AKX4zmT-UIk';
+    if (/2630|2730|2930/.test(s)) return 'Kz8xXedJrQM';
+    if (/2625|2725|2925/.test(s)) return '_y_2oL8bw_Y';
+    if (/2600|2700|2900|dadf|az1/.test(s)) return 'w3y7PcFBjvE';
+    if (/c35|c37|c58|c38|mau|color|apeos/.test(s)) return 'Hd6t_mU5jOY';
+    if (/mf\d|imageclass|da nang/.test(s) && /may-in/.test(s)) return 'PSkN0rMwFso';
+    if (/may-in|lbp|laser|canon/.test(s) && !/photocopy/.test(s) && /may-in/.test(s)) return 'ygQFgSkDcH0';
+    if (/vat-tu|muc|linh kien|say|trong|drum/.test(s)) return 'An80koJUDf0';
+    if (/cho-thue|thue/.test(s)) return 'bn9uY420GHA';
     if (/ricoh/.test(s)) return 'n-oKejnd6qw';
     if (/kosmen|hut am|fujie|coway|kasami/.test(s)) return 'lfQdyJmrzXU';
-    if (/c3525|c3730|mau|apeos/.test(s)) return 'leWR5GWU-VQ';
-    return 'vyke5QixUI0';
+    return 'rOwTm7Kns7k';
   }
   function findComparablePeers(p) {
     var tokens = norm(p.name).replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(function (w) { return /\d/.test(w) && w.length >= 3; });
@@ -1313,7 +1324,7 @@
     var vidId = getProductVideoId(p);
     var peers = findComparablePeers(p);
     var sameCatOptions = P.filter(function (x) { return x.id !== p.id && x.category === p.category; }).slice(0, 40);
-    var ytSearch = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(p.name + ' review hướng dẫn');
+    var ytSearch = CFG.youtube;
     root.innerHTML =
       '<div class="pd"><div>' +
         '<div class="pd-view-toggle">' +
@@ -1338,8 +1349,8 @@
         '<div class="pd-video-stage" id="pd-video-stage">' +
           '<iframe id="pd-video-iframe" title="Video giới thiệu ' + esc(p.name) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' +
           '<div class="pd-video-bar">' +
-            '<span><i class="fa fa-youtube-play" style="color:#EF4444"></i> Video vận hành & giới thiệu dòng máy ' + esc(p.brand || 'Quảng Lợi') + '</span>' +
-            '<a href="' + ytSearch + '" target="_blank" rel="noopener">Xem thêm video ' + esc(p.name) + ' »</a>' +
+            '<span><i class="fa fa-youtube-play" style="color:#EF4444"></i> Video từ kênh YouTube Quảng Lợi</span>' +
+            '<a href="' + ytSearch + '" target="_blank" rel="noopener">Mở kênh YouTube Quảng Lợi »</a>' +
           '</div>' +
         '</div>' +
         '<p class="pd-hint" id="pd-hint"><i class="fa fa-cube"></i> Chọn <b>Ảnh & Nghiêng 3D</b>, <b>Mô hình 3D 360°</b> hoặc <b>Xem Video</b> vận hành thực tế</p>' +
@@ -1409,7 +1420,7 @@
               '<li>Kỹ sư Quảng Lợi giao máy, lắp đặt và hướng dẫn sử dụng trực tiếp tại văn phòng Quý khách.</li>' +
               '<li>Hỗ trợ cài đặt driver in qua mạng LAN/Wi-Fi, Scan to Folder/Email trọn gói.</li>' +
             '</ul>' +
-            '<a class="btn btn-red" href="' + ytSearch + '" target="_blank" rel="noopener"><i class="fa fa-youtube-play"></i> Xem thêm video thực tế trên YouTube</a>' +
+            '<a class="btn btn-red" href="' + ytSearch + '" target="_blank" rel="noopener"><i class="fa fa-youtube-play"></i> Đăng ký Kênh YouTube Quảng Lợi</a>' +
           '</div>' +
         '</div>' +
       '</div>' +
