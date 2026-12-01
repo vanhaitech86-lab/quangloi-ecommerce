@@ -177,17 +177,19 @@
               <option value="may-huy">Máy hủy tài liệu</option>
               <option value="hut-am">Máy hút ẩm - Lọc khí</option>
               <option value="ma-vach">Máy quét mã vạch</option>
-              <option value="vat-tu">Vật tư - Linh kiện</option>
+              <option value="vat-tu-may-in">Vật tư - Linh kiện Máy in</option>
+              <option value="vat-tu-may-photo">Vật tư - Linh kiện Máy photo</option>
               <option value="cho-thue">Cho thuê máy photocopy</option>
             </select>
           </div>
 
           <div class="filter-group">
-            <label>Trạng thái:</label>
+            <label>Tình trạng:</label>
             <select id="prod-filter-status" class="filter-select">
               <option value="">Tất cả</option>
-              <option value="Đang bán">Đang bán</option>
+              <option value="Còn hàng">Còn hàng</option>
               <option value="Hết hàng">Hết hàng</option>
+              <option value="Liên hệ">Liên hệ</option>
               <option value="Ẩn">Ẩn</option>
             </select>
           </div>
@@ -203,8 +205,11 @@
             <i class="fa-solid fa-check-double"></i> Đã chọn <span id="selected-count">0</span> sản phẩm:
           </div>
           <div style="display: flex; gap: 8px;">
-            <button class="btn btn-sm btn-secondary" onclick="bulkSetStatus('Đang bán')">
-              <i class="fa-solid fa-eye"></i> Hiện bán
+            <button class="btn btn-sm btn-secondary" onclick="bulkSetStatus('Còn hàng')">
+              <i class="fa-solid fa-eye"></i> Còn hàng
+            </button>
+            <button class="btn btn-sm btn-secondary" onclick="bulkSetStatus('Liên hệ')">
+              <i class="fa-solid fa-phone"></i> Liên hệ
             </button>
             <button class="btn btn-sm btn-secondary" onclick="bulkSetStatus('Ẩn')">
               <i class="fa-solid fa-eye-slash"></i> Ẩn sản phẩm
@@ -228,9 +233,9 @@
                   <th>Danh Mục</th>
                   <th>Hãng SX</th>
                   <th>Giá Bán</th>
-                  <th>Giá Gốc</th>
+                  <th>Giá Niêm Yết</th>
                   <th>Tồn Kho</th>
-                  <th>Trạng Thái</th>
+                  <th>Tình Trạng</th>
                   <th style="text-align: right;">Hành Động</th>
                 </tr>
               </thead>
@@ -272,7 +277,8 @@
                 <option value="may-huy">Máy hủy tài liệu</option>
                 <option value="hut-am">Máy hút ẩm - Lọc khí</option>
                 <option value="ma-vach">Máy quét mã vạch</option>
-                <option value="vat-tu">Vật tư - Linh kiện</option>
+                <option value="vat-tu-may-in">Vật tư - Linh kiện Máy in</option>
+                <option value="vat-tu-may-photo">Vật tư - Linh kiện Máy photo</option>
                 <option value="cho-thue">Cho thuê máy photocopy</option>
               </select>
             </div>
@@ -283,13 +289,13 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label required">Giá Bán Thực Tế (VNĐ)</label>
-              <input type="number" id="prod-price" class="form-control" required min="0" step="10000" placeholder="2850000">
+              <label class="form-label">Giá Niêm Yết (VNĐ)</label>
+              <input type="number" id="prod-old-price" class="form-control" min="0" step="10000" placeholder="VD: 4200000 (Để trống nếu không có)">
             </div>
 
             <div class="form-group">
-              <label class="form-label">Giá Niêm Yết Cũ (VNĐ)</label>
-              <input type="number" id="prod-old-price" class="form-control" min="0" step="10000" placeholder="3450000">
+              <label class="form-label required">Giá Bán Thực Tế (VNĐ, 0 = Liên hệ)</label>
+              <input type="number" id="prod-price" class="form-control" required min="0" step="10000" placeholder="VD: 3550000">
             </div>
 
             <div class="form-group">
@@ -298,17 +304,26 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label">Trạng Thái Hiển Thị</label>
+              <label class="form-label required">Tình Trạng Sản Phẩm</label>
               <select id="prod-status" class="form-control">
-                <option value="Đang bán">Đang bán</option>
+                <option value="Còn hàng">Còn hàng</option>
                 <option value="Hết hàng">Hết hàng</option>
+                <option value="Liên hệ">Liên hệ</option>
                 <option value="Ẩn">Ẩn (Không hiện trên web)</option>
               </select>
             </div>
 
             <div class="form-group col-span-2">
-              <label class="form-label">Link Ảnh Sản Phẩm (URL)</label>
-              <input type="url" id="prod-image" class="form-control" placeholder="https://images.unsplash.com/...">
+              <label class="form-label">Link Ảnh Sản Phẩm (URL hoặc đường dẫn nội bộ)</label>
+              <input type="text" id="prod-image" class="form-control" placeholder="img/products/... hoặc https://...">
+            </div>
+
+            <div class="form-group col-span-2">
+              <label class="form-label">Link Video YouTube (Tùy chọn — Tự động nhận diện theo hãng nếu để trống)</label>
+              <input type="text" id="prod-video" class="form-control" placeholder="VD: https://www.youtube.com/watch?v=... (Không bắt buộc)">
+              <div style="font-size:11.5px;color:#0284c7;margin-top:4px;">
+                <i class="fa-solid fa-cube"></i> Lưu ý cho Admin: Ảnh nghiêng 3D &amp; Mô hình 3D 360° tự động sinh từ ảnh &amp; thông số sản phẩm, không cần tải file 3D thủ công!
+              </div>
             </div>
 
             <div class="form-group col-span-2">
@@ -428,7 +443,8 @@
           (p.specs && p.specs.toLowerCase().includes(q));
 
         const matchCat = !catFilter || p.category === catFilter;
-        const matchStatus = !statusFilter || p.status === statusFilter;
+        const normSt = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
+        const matchStatus = !statusFilter || normSt === statusFilter;
 
         return matchQ && matchCat && matchStatus;
       });
@@ -440,12 +456,15 @@
       }
 
       tbody.innerHTML = filtered.map(p => {
+        const stLabel = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
         let statusBadge = 'badge-success';
-        if (p.status === 'Hết hàng') statusBadge = 'badge-danger';
-        if (p.status === 'Ẩn') statusBadge = 'badge-secondary';
+        if (stLabel === 'Hết hàng') statusBadge = 'badge-danger';
+        else if (stLabel === 'Liên hệ') statusBadge = 'badge-warning';
+        else if (stLabel === 'Ẩn') statusBadge = 'badge-secondary';
 
         const isChecked = selectedProductIds.has(p.id);
-        const fallbackImg = 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=200&auto=format&fit=crop&q=80';
+        const fallbackImg = '../img/site/logo.png';
+        const imgPath = p.image && !/^https?:|^data:/i.test(p.image) ? '../' + p.image.replace(/^(\.\.\/)+/, '') : (p.image || fallbackImg);
 
         return `
           <tr>
@@ -454,7 +473,7 @@
             </td>
             <td>
               <div class="table-product-cell">
-                <img src="${p.image || fallbackImg}" alt="${p.name}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
+                <img src="${imgPath}" alt="${p.name}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
                 <div>
                   <div style="font-weight: 600; max-width: 280px; line-height: 1.3;">${p.name}</div>
                   <div style="font-size: 11px; color: #64748b; font-family: monospace;">Mã: ${p.id}</div>
@@ -463,14 +482,14 @@
             </td>
             <td><span style="font-size: 12px; font-weight: 500;">${p.category || 'Thiết bị'}</span></td>
             <td><strong style="color: var(--primary); font-size: 12px;">${p.brand || '--'}</strong></td>
-            <td><strong style="color: var(--accent-red); font-size: 14px;">${QLAdmin.formatVND(p.price)}</strong></td>
-            <td><span style="font-size: 12px; color: #94a3b8; text-decoration: line-through;">${p.oldPrice ? QLAdmin.formatVND(p.oldPrice) : '--'}</span></td>
+            <td><strong style="color: var(--accent-red); font-size: 14px;">${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</strong></td>
+            <td><span style="font-size: 12px; color: #94a3b8; text-decoration: line-through;">${(p.listPrice || p.oldPrice) ? QLAdmin.formatVND(p.listPrice || p.oldPrice) : '--'}</span></td>
             <td>
               <span class="badge ${p.stock < 10 ? 'badge-danger' : 'badge-primary'}">
                 ${p.stock || 0} cái
               </span>
             </td>
-            <td><span class="badge ${statusBadge}">${p.status || 'Đang bán'}</span></td>
+            <td><span class="badge ${statusBadge}">${stLabel}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
                 <button class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${p.id}')">
@@ -540,20 +559,21 @@
         document.getElementById('prod-form-title').textContent = `Chỉnh Sửa Sản Phẩm [${p.id}]`;
         document.getElementById('prod-id').value = p.id;
         document.getElementById('prod-name').value = p.name || '';
-        document.getElementById('prod-category').value = p.category || 'Máy In Laser';
+        document.getElementById('prod-category').value = p.category || 'may-in';
         document.getElementById('prod-brand').value = p.brand || '';
         document.getElementById('prod-price').value = p.price || 0;
-        document.getElementById('prod-old-price').value = p.oldPrice || '';
+        document.getElementById('prod-old-price').value = p.listPrice || p.oldPrice || '';
         document.getElementById('prod-stock').value = p.stock || 0;
-        document.getElementById('prod-status').value = p.status || 'Đang bán';
+        document.getElementById('prod-status').value = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
         document.getElementById('prod-image').value = p.image || '';
+        document.getElementById('prod-video').value = p.videoUrl || (p.videoId ? `https://www.youtube.com/watch?v=${p.videoId}` : '');
         document.getElementById('prod-specs').value = Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || '');
         document.getElementById('prod-desc').value = p.description || p.shortDesc || '';
       } else {
         document.getElementById('prod-form-title').textContent = 'Thêm Sản Phẩm Mới';
         document.getElementById('prod-id').value = '';
         document.getElementById('prod-stock').value = 10;
-        document.getElementById('prod-status').value = 'Đang bán';
+        document.getElementById('prod-status').value = 'Còn hàng';
       }
 
       modal.classList.add('show');
@@ -574,6 +594,7 @@
       const stock = parseInt(document.getElementById('prod-stock').value, 10) || 0;
       const status = document.getElementById('prod-status').value;
       const image = document.getElementById('prod-image').value.trim();
+      const videoUrl = document.getElementById('prod-video').value.trim();
       const specs = document.getElementById('prod-specs').value.trim();
       const description = document.getElementById('prod-desc').value.trim();
 
@@ -583,9 +604,11 @@
         brand,
         price,
         oldPrice: oldPrice > 0 ? oldPrice : null,
+        listPrice: oldPrice > 0 ? oldPrice : null,
         stock,
         status,
-        image: image || 'https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=400&auto=format&fit=crop&q=80',
+        image: image || 'img/site/logo.png',
+        videoUrl: videoUrl || null,
         specs,
         description
       };

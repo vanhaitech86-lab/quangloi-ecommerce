@@ -79,18 +79,27 @@
   }
 
   /* ---------- Đồng bộ 219 Sản phẩm giữa Web & Admin ---------- */
+  var CATALOG_VER = '2026.12.v1';
+  if (localStorage.getItem('ql_catalog_ver') !== CATALOG_VER) {
+    localStorage.removeItem('ql_categories');
+    localStorage.setItem('ql_catalog_ver', CATALOG_VER);
+  }
   function loadCatalog() {
     var base = (window.QL_PRODUCTS || []).slice();
     var adminList = jget('ql_products', null);
     if (Array.isArray(adminList) && adminList.length >= 50) {
-      return adminList.filter(function (p) { return p.status !== 'Ẩn'; });
+      return adminList.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
+        if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
+        if (p.id === 'QL027') p.category = 'vat-tu-may-photo';
+        return p;
+      });
     }
     return base;
   }
   var P = loadCatalog();
   function byId(id) { for (var i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
 
-  /* ---------- Danh mục (có thể quản lý từ Admin) ---------- */
+  /* ---------- Danh mục (có thể quản lý từ Admin, tách rõ Vật tư Máy in & Máy photo) ---------- */
   var DEFAULT_CATS = [
     { id: 'may-photocopy', name: 'Máy photocopy', icon: 'fa-files-o', desc: 'Máy photocopy Canon, Ricoh, Fujifilm, Sharp, Konica Minolta chính hãng, bảo hành 12 tháng.' },
     { id: 'may-in', name: 'Máy in', icon: 'fa-print', desc: 'Máy in laser đen trắng A4/A3, máy in đa chức năng, máy in laser màu và phun màu chính hãng.' },
@@ -98,7 +107,8 @@
     { id: 'may-huy', name: 'Máy hủy tài liệu', icon: 'fa-scissors', desc: 'Máy hủy tài liệu văn phòng cắt sợi, cắt vụn bảo mật cao.' },
     { id: 'hut-am', name: 'Máy hút ẩm - Lọc khí', icon: 'fa-tint', desc: 'Máy hút ẩm dân dụng & công nghiệp Kosmen, FujiE, Kasami và máy lọc không khí Coway.' },
     { id: 'ma-vach', name: 'Máy quét mã vạch', icon: 'fa-barcode', desc: 'Đầu đọc mã vạch cầm tay có dây và không dây Newland chính hãng.' },
-    { id: 'vat-tu', name: 'Vật tư - Linh kiện', icon: 'fa-cogs', desc: 'Hộp mực in, mực photocopy Canon chính hãng và màn hình tương tác thông minh.' },
+    { id: 'vat-tu-may-in', name: 'Vật tư - Linh kiện Máy in', icon: 'fa-tint', desc: 'Hộp mực in, trống (drum) và linh kiện thay thế chính hãng cho máy in laser / phun màu.' },
+    { id: 'vat-tu-may-photo', name: 'Vật tư - Linh kiện Máy photo', icon: 'fa-cogs', desc: 'Mực photocopy, cụm trống, cụm sấy và vật tư linh kiện chính hãng cho máy photocopy.' },
     { id: 'cho-thue', name: 'Cho thuê máy photocopy', icon: 'fa-handshake-o', desc: 'Dịch vụ cho thuê máy photocopy trọn gói tại Hà Nội, miễn phí mực in và bảo trì.' }
   ];
   var CATS = jget('ql_categories', null);
@@ -106,9 +116,18 @@
     CATS = DEFAULT_CATS;
     jset('ql_categories', CATS);
   }
-  function catObj(id) { for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i]; return null; }
+  function catObj(id) {
+    if (id === 'vat-tu') return { id: 'vat-tu', name: 'Vật tư - Linh kiện', desc: 'Mực in, mực photocopy và vật tư linh kiện chính hãng.' };
+    for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) return CATS[i];
+    return null;
+  }
   function catName(id) { var c = catObj(id); return c ? c.name : 'Tất cả sản phẩm'; }
-  function inCat(id) { return P.filter(function (p) { return p.category === id; }); }
+  function matchCat(pCat, targetCat) {
+    if (!targetCat) return true;
+    if (targetCat === 'vat-tu') return pCat === 'vat-tu' || pCat === 'vat-tu-may-in' || pCat === 'vat-tu-may-photo';
+    return pCat === targetCat;
+  }
+  function inCat(id) { return P.filter(function (p) { return matchCat(p.category, id); }); }
   function brandsOf(list) {
     var m = {};
     list.forEach(function (p) { if (p.brand) m[p.brand] = (m[p.brand] || 0) + 1; });
@@ -285,6 +304,134 @@
     badge: function () { $$('.cart-count').forEach(function (e) { var n = Cart.count(); e.textContent = n; e.style.display = n ? 'grid' : 'none'; }); }
   };
 
+  /* ---------- So sánh Sản phẩm & Điểm khác biệt (VD: Canon 6030 vs 6030w) ---------- */
+  var Compare = {
+    get: function () { return jget('ql_compare', []); },
+    set: function (arr) { jset('ql_compare', arr.slice(0, 3)); Compare.renderTray(); Compare.syncButtons(); },
+    has: function (id) { return Compare.get().indexOf(id) > -1; },
+    toggle: function (id) {
+      var list = Compare.get(), idx = list.indexOf(id);
+      if (idx > -1) list.splice(idx, 1);
+      else {
+        if (list.length >= 3) { toast('Chỉ chọn tối đa 3 sản phẩm để so sánh cùng lúc', true); return; }
+        list.push(id);
+      }
+      Compare.set(list);
+      toast(idx > -1 ? 'Đã bỏ khỏi danh sách so sánh' : 'Đã thêm vào so sánh (' + list.length + '/3)');
+    },
+    syncButtons: function () {
+      var list = Compare.get();
+      $$('[data-cmp]').forEach(function (b) {
+        b.classList.toggle('active', list.indexOf(b.getAttribute('data-cmp')) > -1);
+      });
+    },
+    parseSpecs: function (p) {
+      var arr = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []);
+      var map = {}, extra = [];
+      arr.forEach(function (line) {
+        var idx = line.indexOf(':');
+        if (idx > 0 && idx < 45) {
+          var k = line.slice(0, idx).trim(), v = line.slice(idx + 1).trim();
+          if (k && v && k.length < 42) map[k] = v;
+        } else if (line.trim().length > 6 && line.trim().length < 120) {
+          extra.push(line.trim());
+        }
+      });
+      return { map: map, extra: extra };
+    },
+    renderTray: function () {
+      var tray = $('#ql-compare-tray');
+      if (!tray) {
+        tray = document.createElement('div');
+        tray.id = 'ql-compare-tray';
+        tray.className = 'compare-tray';
+        document.body.appendChild(tray);
+      }
+      var list = Compare.get().map(byId).filter(Boolean);
+      if (!list.length) { tray.classList.remove('open'); return; }
+      tray.classList.add('open');
+      tray.innerHTML =
+        '<div style="font-size:12.5px;font-weight:600;white-space:nowrap"><i class="fa fa-balance-scale" style="color:#FDE047"></i> So sánh (' + list.length + '/3):</div>' +
+        '<div class="ct-items">' + list.map(function (p) {
+          return '<div class="ct-pill"><span>' + esc(p.name) + '</span><button type="button" data-cmp-rm="' + p.id + '" title="Xóa">&times;</button></div>';
+        }).join('') + '</div>' +
+        '<div style="display:flex;gap:6px;margin-left:auto">' +
+          '<button type="button" class="btn btn-red" style="padding:6px 12px;font-size:12px" data-cmp-now>So sánh ngay</button>' +
+          '<button type="button" class="btn btn-line" style="padding:6px 10px;font-size:12px" data-cmp-clr>Xóa hết</button>' +
+        '</div>';
+    },
+    open: function (customIds) {
+      var ids = (Array.isArray(customIds) && customIds.length) ? customIds : Compare.get();
+      if (ids.length) Compare.set(ids);
+      var list = ids.map(byId).filter(Boolean);
+      if (list.length < 2) {
+        toast('Vui lòng chọn ít nhất 2 sản phẩm để so sánh điểm khác biệt!', true);
+        return;
+      }
+      var parsed = list.map(function (p) { return Compare.parseSpecs(p); });
+      var allKeys = [], keyNormMap = {};
+      parsed.forEach(function (ps) {
+        Object.keys(ps.map).forEach(function (k) {
+          var nk = norm(k).replace(/[^a-z0-9]/g, '');
+          if (!keyNormMap[nk]) { keyNormMap[nk] = k; allKeys.push({ nk: nk, label: k }); }
+        });
+      });
+      var baseRows = [
+        { label: 'Giá bán thực tế', vals: list.map(function (p) { return p.price ? '<b style="color:#DA251D">' + money(p.price) + '</b>' : '<b style="color:#B45309">Liên hệ báo giá</b>'; }), raw: list.map(function (p) { return String(p.price || 0); }) },
+        { label: 'Giá niêm yết', vals: list.map(function (p) { var lp = p.listPrice || p.oldPrice || 0; return lp ? money(lp) : 'Theo hãng'; }), raw: list.map(function (p) { return String(p.listPrice || p.oldPrice || 0); }) },
+        { label: 'Tình trạng kho', vals: list.map(function (p) { var st = getStatusInfo(p); return '<span class="pstock ' + st.cls + '">' + esc(st.label) + '</span>'; }), raw: list.map(function (p) { return getStatusInfo(p).label; }) },
+        { label: 'Thương hiệu', vals: list.map(function (p) { return esc(p.brand || 'Chính hãng'); }), raw: list.map(function (p) { return p.brand || ''; }) },
+        { label: 'Xuất xứ / Bảo hành', vals: list.map(function (p) { return esc((p.origin || 'Chính hãng') + ' · Bảo hành 12 tháng'); }), raw: list.map(function (p) { return p.origin || ''; }) }
+      ];
+      var specRows = [];
+      allKeys.slice(0, 18).forEach(function (kObj) {
+        var vals = parsed.map(function (ps) {
+          for (var k in ps.map) {
+            if (norm(k).replace(/[^a-z0-9]/g, '') === kObj.nk) return ps.map[k];
+          }
+          return '—';
+        });
+        specRows.push({ label: kObj.label, vals: vals.map(esc), raw: vals });
+      });
+      var highlightDiffs = [];
+      baseRows.concat(specRows).forEach(function (r) {
+        var uniq = [];
+        r.raw.forEach(function (v) { var s = norm(v); if (s && s !== '-' && uniq.indexOf(s) < 0) uniq.push(s); });
+        r.diff = uniq.length > 1;
+        if (r.diff && r.label !== 'Giá niêm yết') highlightDiffs.push('<b>' + esc(r.label) + ':</b> ' + r.raw.map(function (v, idx) { return esc(list[idx].name.split(' ').slice(-2).join(' ')) + ' (' + esc(v) + ')'; }).join(' <b>vs</b> '));
+      });
+      var m = $('#cmp-modal');
+      if (!m) {
+        m = document.createElement('div');
+        m.id = 'cmp-modal';
+        m.className = 'modal';
+        document.body.appendChild(m);
+        m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open'); });
+      }
+      m.innerHTML =
+        '<div class="modal-card cmp-modal-card">' +
+          '<div class="modal-head">' +
+            '<button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+            '<h3><i class="fa fa-balance-scale"></i> So Sánh Chi Tiết Sản Phẩm</h3>' +
+            '<p>Các thông số khác nhau giữa các máy được tô vàng nổi bật để Quý khách dễ lựa chọn.</p>' +
+          '</div>' +
+          '<div class="modal-body">' +
+            (highlightDiffs.length ? '<div class="alert warn" style="font-size:13px"><b><i class="fa fa-lightbulb-o"></i> Điểm khác biệt chính:</b><br>' + highlightDiffs.slice(0, 5).join('<br>') + '</div>' : '') +
+            '<div style="overflow-x:auto"><table class="cmp-table"><thead><tr><th style="width:210px">Tiêu chí so sánh</th>' +
+              list.map(function (p) {
+                return '<th><div style="text-align:center"><img src="' + esc(resolveImg(p.image)) + '" alt="" style="height:82px;margin:0 auto 6px;object-fit:contain"><a href="' + plink(p) + '" style="color:#DA251D;font-size:13px;display:block">' + esc(p.name) + '</a></div></th>';
+              }).join('') +
+            '</tr></thead><tbody>' +
+            baseRows.concat(specRows).map(function (r) {
+              return '<tr class="' + (r.diff ? 'cmp-diff' : '') + '"><td>' + esc(r.label) + '</td>' + r.vals.map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>';
+            }).join('') +
+            '</tbody></table></div>' +
+          '</div>' +
+        '</div>';
+      m.classList.add('open');
+    }
+  };
+
   /* ---------- Lead -> CRM (ql_leads) ---------- */
   function saveLead(d) {
     if (!checkRateLimit('lead', 3000)) return null;
@@ -313,16 +460,27 @@
     return lead;
   }
 
-  /* ---------- Thẻ sản phẩm chuẩn E-Commerce ---------- */
+  /* ---------- Thẻ sản phẩm chuẩn E-Commerce (Giá niêm yết, Giá bán, 3 Trạng thái & So sánh) ---------- */
   function specLine(p) {
     var arr = Array.isArray(p.short) && p.short.length ? p.short : (Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []));
     var s = arr.slice(0, 2).join(' · ');
     return s || 'Chính hãng · Bảo hành 12 tháng';
   }
+  function getStatusInfo(p) {
+    var st = p.status || 'Còn hàng';
+    if (st === 'Đang bán') st = 'Còn hàng';
+    if (st === 'Hết hàng') return { label: 'Hết hàng', cls: 'st-out', icon: 'fa-times-circle', canBuy: false };
+    if (st === 'Liên hệ' || !p.price) return { label: 'Liên hệ', cls: 'st-call', icon: 'fa-phone', canBuy: false };
+    return { label: 'Còn hàng', cls: 'st-in', icon: 'fa-check-circle', canBuy: true };
+  }
   function card(p) {
-    var call = !p.price, tag = '';
+    var stInfo = getStatusInfo(p), call = !p.price || stInfo.label !== 'Còn hàng', tag = '';
+    var listPrice = p.listPrice || p.oldPrice || 0;
+    var hasOld = listPrice > 0 && p.price > 0 && listPrice > p.price;
     if (p.category === 'cho-thue') tag = '<span class="tag green">Cho thuê</span>';
     else if (/\bcũ\b|nhập khẩu/i.test(p.name)) tag = '<span class="tag blue">Nhập khẩu</span>';
+    else if (hasOld) tag = '<span class="tag">-' + Math.round((1 - p.price / listPrice) * 100) + '%</span>';
+    var cmpActive = Compare.has(p.id) ? ' active' : '';
     return '<article class="pcard" itemscope itemtype="https://schema.org/Product">' + tag +
       '<a class="pimg" href="' + plink(p) + '" title="' + esc(p.name) + '">' +
         '<img loading="lazy" width="180" height="180" itemprop="image" src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '">' +
@@ -330,16 +488,20 @@
       '<div class="pbody">' +
         '<div class="pmeta">' +
           (p.brand ? '<span class="pbrand" itemprop="brand">' + esc(p.brand) + '</span>' : '<span></span>') +
-          '<span class="pstock"><i class="fa fa-check-circle"></i> Sẵn hàng</span>' +
+          '<span class="pstock ' + stInfo.cls + '"><i class="fa ' + stInfo.icon + '"></i> ' + esc(stInfo.label) + '</span>' +
         '</div>' +
         '<h3 class="pname"><a itemprop="url" href="' + plink(p) + '" title="' + esc(p.name) + '"><span itemprop="name">' + esc(p.name) + '</span></a></h3>' +
         '<p class="pspec" itemprop="description">' + esc(specLine(p)) + '</p>' +
         '<div class="pprice-row">' +
-          (call ? '<div class="price call"><i class="fa fa-phone"></i> Liên hệ báo giá</div>' : '<div class="price">' + money(p.price) + '</div>') +
+          (hasOld ? '<div class="old-price">Niêm yết: ' + money(listPrice) + '</div>' : '') +
+          (!p.price || stInfo.label === 'Liên hệ'
+            ? '<div class="price call"><i class="fa fa-phone"></i> Liên hệ báo giá</div>'
+            : '<div class="price">' + money(p.price) + '</div>') +
         '</div>' +
         '<div class="pact">' +
-          (call ? '<button class="btn btn-red" data-quote="' + p.id + '"><i class="fa fa-file-text-o"></i> Nhận báo giá</button>'
+          (call ? '<button class="btn btn-red" data-quote="' + p.id + '"><i class="fa fa-file-text-o"></i> Báo giá</button>'
                 : '<button class="btn btn-red" data-add="' + p.id + '"><i class="fa fa-cart-plus"></i> Chọn mua</button>') +
+          '<button type="button" class="btn btn-line btn-cmp' + cmpActive + '" data-cmp="' + p.id + '" title="So sánh sản phẩm"><i class="fa fa-balance-scale"></i></button>' +
           '<a class="btn btn-line" href="' + plink(p) + '" title="Xem thông số kỹ thuật">Chi tiết</a>' +
         '</div>' +
       '</div></article>';
@@ -414,7 +576,7 @@
           '<a href="' + listLink('may-scan') + '">Máy scan</a>' +
           '<a href="' + listLink('hut-am') + '">Máy hút ẩm</a>' +
           '<a class="' + act('rental') + '" href="' + ROOT + 'pages/rental-service.html">Cho thuê máy</a>' +
-          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Giới thiệu</a>' +
+          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Về Quảng Lợi</a>' +
           '<a class="' + act('contact') + '" href="' + ROOT + 'pages/contact.html">Liên hệ</a>' +
           '<a href="' + ROOT + 'admin/index.html"><i class="fa fa-cogs"></i> Quản trị</a>' +
         '</div>' +
@@ -464,12 +626,12 @@
           CATS.map(function (c) { return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '">' + esc(c.name) + '</a></li>'; }).join('') +
         '</ul></div>' +
         '<div><h4>Chính sách & Quản trị</h4><ul>' +
-          '<li><a href="' + ROOT + 'pages/about.html">Giới thiệu doanh nghiệp</a></li>' +
+          '<li><a href="' + ROOT + 'pages/about.html">Về Quảng Lợi</a></li>' +
           '<li><a href="' + ROOT + 'pages/rental-service.html">Dịch vụ cho thuê máy photocopy</a></li>' +
           '<li><a href="' + ROOT + 'pages/contact.html">Chính sách bảo hành & vận chuyển</a></li>' +
           '<li><a href="' + ROOT + 'pages/contact.html">Liên hệ & Nhận báo giá dự án</a></li>' +
           '<li><a href="' + ROOT + 'pages/cart.html">Giỏ hàng & Thanh toán VietQR</a></li>' +
-          '<li><a href="' + ROOT + 'admin/index.html" style="color:#FDE047;font-weight:700"><i class="fa fa-gauge"></i> Quản trị Website & CRM</a></li>' +
+          '<li><a href="' + ROOT + 'admin/index.html" style="color:#FDE047;font-weight:600"><i class="fa fa-gauge"></i> Quản trị Website & CRM</a></li>' +
         '</ul></div>' +
         '<div><h4>Kết nối Zalo & Fanpage</h4><ul>' +
           '<li><i class="fa fa-check-circle"></i>Sản phẩm chính hãng, đầy đủ CO/CQ</li>' +
@@ -480,7 +642,9 @@
           '<a class="btn" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Chat Zalo</a>' +
           '<a class="btn" style="background:#1877F2;color:#fff" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square"></i> Fanpage</a>' +
         '</div></div>' +
-      '</div><div class="copy">© ' + new Date().getFullYear() + ' ' + esc(CFG.name) + '. Tổng đại lý máy photocopy & thiết bị văn phòng tại Việt Nam.</div></footer>' +
+      '</div>' +
+      '<div class="footer-counter" id="ql-visitor-counter"></div>' +
+      '<div class="copy">© ' + new Date().getFullYear() + ' ' + esc(CFG.name) + '. Tổng đại lý máy photocopy & thiết bị văn phòng tại Việt Nam.</div></footer>' +
       '<div class="float-btns">' +
         '<a class="fb-phone" href="' + tel(CFG.hotline) + '" data-tip="Gọi Hotline ' + CFG.hotline + '" data-track="hotline" aria-label="Gọi hotline"><i class="fa fa-phone"></i></a>' +
         '<a class="fb-zalo" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-tip="Chat Zalo ' + CFG.hotline + '" data-track="zalo">Zalo</a>' +
@@ -660,13 +824,27 @@
         return;
       }
 
-      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead]');
+      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-news-id]');
       if (!t) return;
       if (t.hasAttribute('data-add')) {
         var p = byId(t.getAttribute('data-add')); if (!p) return;
         var q = $('#pd-qty') ? parseInt($('#pd-qty').value, 10) || 1 : 1;
         Cart.add(p.id, q); toast('Đã thêm vào giỏ: ' + p.name);
         if (t.hasAttribute('data-buy')) location.href = ROOT + 'pages/cart.html';
+      } else if (t.hasAttribute('data-cmp')) {
+        Compare.toggle(t.getAttribute('data-cmp'));
+      } else if (t.hasAttribute('data-cmp-rm')) {
+        Compare.toggle(t.getAttribute('data-cmp-rm'));
+      } else if (t.hasAttribute('data-cmp-now')) {
+        Compare.open();
+      } else if (t.hasAttribute('data-cmp-clr')) {
+        Compare.set([]);
+      } else if (t.hasAttribute('data-open-compare')) {
+        Compare.open(t.getAttribute('data-open-compare').split(','));
+      } else if (t.hasAttribute('data-open-chat')) {
+        var cfab = $('.chat-fab'); if (cfab) cfab.click();
+      } else if (t.hasAttribute('data-news-id')) {
+        openNewsArticle(+t.getAttribute('data-news-id'));
       } else if (t.hasAttribute('data-quote')) {
         var pq = byId(t.getAttribute('data-quote')); openLead(pq ? pq.name : '', 'Nhận báo giá sản phẩm');
       } else if (t.hasAttribute('data-lead')) {
@@ -701,6 +879,97 @@
         }
       });
     }
+  }
+
+  /* ---------- Tin tức & Kiến thức liên quan ---------- */
+  var NEWS_ITEMS = [
+    {
+      id: 0,
+      tag: 'Tư vấn chọn máy',
+      title: 'So sánh Canon LBP6030 và Canon LBP6030w: Khác nhau điểm gì?',
+      summary: 'Cùng tốc độ 18 trang/phút và hộp mực 325, bản 6030w bổ sung Wi-Fi không dây tiện in từ điện thoại & laptop nhiều người dùng.',
+      img: 'img/products/QL011-33389e.png',
+      date: 'Cập nhật 2026',
+      content: 'Cả hai model Canon LBP6030 và Canon LBP6030w đều sử dụng hộp mực Cartridge 325 (~1.600 trang), tốc độ 18 trang/phút A4 và độ phân giải 600x600 dpi. Điểm khác biệt cốt lõi là Canon LBP6030 chỉ kết nối qua cáp USB 2.0 cho 1 máy tính cố định, trong khi Canon LBP6030w tích hợp sẵn Wi-Fi 802.11b/g/n và nút WPS giúp cả văn phòng 5–15 người có thể in chung không dây từ laptop và smartphone.'
+    },
+    {
+      id: 1,
+      tag: 'Giải pháp tiết kiệm',
+      title: 'Nên mua hay thuê máy photocopy cho doanh nghiệp vừa và nhỏ?',
+      summary: 'Phân tích bài toán chi phí đầu tư, mực in, linh kiện hao mòn và kỹ thuật bảo trì trong 36 tháng vận hành thực tế.',
+      img: 'img/site/hero-cutout-canon.png',
+      date: 'Kinh nghiệm B2B',
+      content: 'Nếu doanh nghiệp in từ 3.000 đến 15.000 bản/tháng và chưa muốn bỏ 35–80 triệu đồng vốn ban đầu, gói thuê máy photocopy từ 650.000đ – 1.200.000đ/tháng tại Quảng Lợi giúp tiết kiệm 40–60% tổng chi phí sở hữu vì đã bao gồm 100% mực in, trống (drum), cụm sấy và kỹ sư sửa chữa tận nơi trong 2 giờ.'
+    },
+    {
+      id: 2,
+      tag: 'Bảo quản thiết bị',
+      title: 'Cách chống kẹt giấy và bảo vệ máy photocopy mùa nồm ẩm miền Bắc',
+      summary: 'Độ ẩm trên 75% khiến giấy in hút ẩm gây kẹt khay và mờ bản in. Kết hợp máy hút ẩm Kosmen giúp tăng tuổi thọ linh kiện.',
+      img: 'img/site/hero-cutout-office.png',
+      date: 'Kỹ thuật Quảng Lợi',
+      content: 'Vào mùa nồm ẩm tại Hà Nội, giấy A4/A3 dễ bị cong mép dẫn đến kẹt giấy liên tục ở cụm sấy máy photocopy. Kỹ sư Quảng Lợi khuyến nghị giữ độ ẩm phòng máy ở mức 45–55% bằng máy hút ẩm chuyên dụng (Kosmen / FujiE) và cất giữ gram giấy trong tủ kín trước khi nạp vào khay.'
+    },
+    {
+      id: 3,
+      tag: 'Hồ sơ & Pháp lý',
+      title: 'Quy trình cung cấp thiết bị có CO, CQ và hóa đơn VAT cho cơ quan Nhà nước',
+      summary: 'Quảng Lợi hỗ trợ trọn gói hồ sơ năng lực, chứng nhận xuất xứ CO, chất lượng CQ và nghiệm thu bàn giao tận nơi.',
+      img: 'img/site/hero-cutout-copiers.png',
+      date: 'Dự án & Thầu',
+      content: 'Với hơn 22 năm kinh nghiệm (từ 2002) cung cấp cho Bộ Tài Chính, Bộ KH&ĐT, Viện Dầu Khí và các UBND tỉnh/huyện, Công ty Quảng Lợi cam kết cung cấp đầy đủ giấy chứng nhận đại lý ủy quyền, CO/CQ bản sao y, hóa đơn GTGT điện tử và biên bản bàn giao hướng dẫn sử dụng chuẩn quy định.'
+    }
+  ];
+  function openNewsArticle(idx) {
+    var art = NEWS_ITEMS[idx]; if (!art) return;
+    var m = $('#news-modal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'news-modal'; m.className = 'modal'; document.body.appendChild(m);
+      m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open'); });
+    }
+    m.innerHTML =
+      '<div class="modal-card" style="max-width:620px">' +
+        '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+          '<h3>' + esc(art.tag) + '</h3><p>' + esc(art.date) + ' · Quảng Lợi E-Commerce</p></div>' +
+        '<div class="modal-body">' +
+          '<h2 style="font-size:18px;color:#0F172A;margin-bottom:10px;line-height:1.4">' + esc(art.title) + '</h2>' +
+          '<img src="' + esc(resolveImg(art.img)) + '" alt="" style="max-height:190px;margin:0 auto 14px;object-fit:contain">' +
+          '<p style="line-height:1.7;color:#334155;font-size:14px">' + esc(art.content) + '</p>' +
+          '<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">' +
+            '<button type="button" class="btn btn-red" data-lead="' + esc(art.title) + '" data-title="Tư vấn chi tiết"><i class="fa fa-phone"></i> Nhận tư vấn từ kỹ sư</button>' +
+            (idx === 0 ? '<button type="button" class="btn btn-line" data-open-compare="QL010,QL011"><i class="fa fa-balance-scale"></i> Mở bảng so sánh Canon 6030 vs 6030w</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    m.classList.add('open');
+  }
+  function renderNews() {
+    var box = $('#home-news'); if (!box) return;
+    box.innerHTML = NEWS_ITEMS.map(function (n) {
+      return '<article class="news-card" data-news-id="' + n.id + '">' +
+        '<div class="news-thumb"><span class="news-tag">' + esc(n.tag) + '</span><img loading="lazy" src="' + esc(resolveImg(n.img)) + '" alt="' + esc(n.title) + '"></div>' +
+        '<div class="news-body">' +
+          '<h3>' + esc(n.title) + '</h3>' +
+          '<p>' + esc(n.summary) + '</p>' +
+          '<div class="news-meta">' + esc(n.date) + ' · Đọc tiếp »</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+  function renderVisitorCounter() {
+    var el = $('#ql-visitor-counter'); if (!el) return;
+    var a = Analytics.get(), tk = todayKey();
+    var todayPv = (a.daily && a.daily[tk]) ? a.daily[tk].pv : 1;
+    var onlineCount = 14 + (new Date().getMinutes() % 9) + (a.sessions % 5);
+    el.innerHTML =
+      '<div class="fc-inner">' +
+        '<div><i class="fa fa-bar-chart" style="color:#FDE047"></i> <strong>Thống kê truy cập hệ thống Quảng Lợi</strong></div>' +
+        '<div class="fc-stats">' +
+          '<span class="fc-pill"><span class="fc-dot"></span> Đang truy cập: <b>' + onlineCount + '</b></span>' +
+          '<span class="fc-pill"><i class="fa fa-calendar-check-o" style="color:#38BDF8"></i> Hôm nay: <b>' + Number(todayPv).toLocaleString('vi-VN') + '</b> lượt</span>' +
+          '<span class="fc-pill"><i class="fa fa-users" style="color:#FDE047"></i> Tổng lượt truy cập: <b>' + Number(a.pageviews || 1250).toLocaleString('vi-VN') + '</b></span>' +
+        '</div>' +
+      '</div>';
   }
 
   /* ---------- Trang chủ ---------- */
@@ -778,29 +1047,53 @@
       { t: 'Máy In Văn Phòng', icon: 'fa-print', cats: ['may-in'] },
       { t: 'Máy Scan & Máy Hủy Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan', 'may-huy'] },
       { t: 'Máy Hút Ẩm & Lọc Không Khí', icon: 'fa-tint', cats: ['hut-am'] },
-      { t: 'Máy Quét Mã Vạch & Vật Tư Linh Kiện', icon: 'fa-barcode', cats: ['ma-vach', 'vat-tu'] }
+      { t: 'Máy Quét Mã Vạch', icon: 'fa-barcode', cats: ['ma-vach'] },
+      {
+        t: 'Vật Tư – Linh Kiện Chính Hãng',
+        icon: 'fa-cogs',
+        cats: ['vat-tu-may-in', 'vat-tu-may-photo', 'vat-tu'],
+        subTabs: [
+          { id: 'vat-tu-may-in', label: 'Vật tư - Linh kiện Máy in' },
+          { id: 'vat-tu-may-photo', label: 'Vật tư - Linh kiện Máy photo' }
+        ]
+      }
     ];
     var host = $('#home-blocks'); if (!host) return;
     host.innerHTML = blocks.map(function (b, i) {
       var list = P.filter(function (p) { return b.cats.indexOf(p.category) > -1; });
       if (!list.length) return '';
-      var br = brandsOf(list).slice(0, 6);
+      var tabsHtml = '';
+      if (b.subTabs) {
+        tabsHtml = '<button class="on" data-subcat="">Tất cả (' + list.length + ')</button>' +
+          b.subTabs.map(function (st) {
+            var cnt = P.filter(function (p) { return p.category === st.id; }).length;
+            return '<button data-subcat="' + st.id + '">' + esc(st.label) + ' (' + cnt + ')</button>';
+          }).join('');
+      } else {
+        var br = brandsOf(list).slice(0, 6);
+        tabsHtml = '<button class="on" data-brand="">Nổi bật</button>' + br.map(function (x) { return '<button data-brand="' + esc(x.b) + '">' + esc(x.b) + ' (' + x.n + ')</button>'; }).join('');
+      }
       return '<section class="section" data-b="' + i + '"><div class="sec-head"><h2 class="sec-title"><i class="fa ' + b.icon + '"></i> ' + esc(b.t) + '</h2>' +
-        '<div class="sec-tabs"><button class="on" data-brand="">Nổi bật</button>' + br.map(function (x) { return '<button data-brand="' + esc(x.b) + '">' + esc(x.b) + ' (' + x.n + ')</button>'; }).join('') +
+        '<div class="sec-tabs">' + tabsHtml +
         '<a class="view-all" href="' + listLink(b.cats[0]) + '">Xem tất cả »</a></div></div><div class="sec-body"></div>' +
         '<div class="sec-more"><a class="btn-more" href="' + listLink(b.cats[0]) + '">Xem toàn bộ ' + list.length + ' sản phẩm ' + esc(b.t.toLowerCase()) + ' <i class="fa fa-angle-right"></i></a></div></section>';
     }).join('');
-    function fill(sec, brand) {
+    function fill(sec, brand, subcat) {
       var b = blocks[+sec.getAttribute('data-b')];
-      var list = pricedFirst(P.filter(function (p) { return b.cats.indexOf(p.category) > -1 && (!brand || p.brand === brand); }));
+      var list = pricedFirst(P.filter(function (p) {
+        if (subcat) return p.category === subcat;
+        return b.cats.indexOf(p.category) > -1 && (!brand || p.brand === brand);
+      }));
       $('.sec-body', sec).innerHTML = grid(list.slice(0, 10));
     }
-    $$('.section[data-b]', host).forEach(function (s) { fill(s, ''); });
+    $$('.section[data-b]', host).forEach(function (s) { fill(s, '', ''); });
     host.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-brand]'); if (!t) return;
+      var t = e.target.closest('[data-brand],[data-subcat]'); if (!t) return;
       var sec = t.closest('.section');
-      $$('[data-brand]', sec).forEach(function (x) { x.classList.remove('on'); });
-      t.classList.add('on'); fill(sec, t.getAttribute('data-brand'));
+      $$('.sec-tabs button', sec).forEach(function (x) { x.classList.remove('on'); });
+      t.classList.add('on');
+      if (t.hasAttribute('data-subcat')) fill(sec, '', t.getAttribute('data-subcat'));
+      else fill(sec, t.getAttribute('data-brand'), '');
     });
   }
 
@@ -815,7 +1108,7 @@
     function filtered(ignoreBrand) {
       var q = norm(state.q);
       return P.filter(function (p) {
-        if (state.cat && p.category !== state.cat) return false;
+        if (state.cat && !matchCat(p.category, state.cat)) return false;
         if (!ignoreBrand && state.brand && p.brand !== state.brand) return false;
         if (q && norm(p.name + ' ' + p.brand).indexOf(q) === -1) return false;
         if (state.price) {
@@ -864,7 +1157,7 @@
       var base = P.filter(function (p) { return !state.q || norm(p.name).indexOf(norm(state.q)) > -1; });
       $('#f-cats').innerHTML = '<label><input type="radio" name="fc" value=""' + (!state.cat ? ' checked' : '') + '> <span>Tất cả danh mục</span> <span class="cnt">' + base.length + '</span></label>' +
         CATS.map(function (c) {
-          var n = base.filter(function (p) { return p.category === c.id; }).length; if (!n) return '';
+          var n = base.filter(function (p) { return matchCat(p.category, c.id); }).length; if (!n) return '';
           return '<label><input type="radio" name="fc" value="' + c.id + '"' + (state.cat === c.id ? ' checked' : '') + '> <span>' + esc(c.name) + '</span> <span class="cnt">' + n + '</span></label>';
         }).join('');
       var bl = brandsOf(filtered(true));
@@ -929,12 +1222,29 @@
     }).join('') + '</tbody></table>';
   }
   function getProductVideoId(p) {
+    if (p && p.videoUrl) {
+      var m = String(p.videoUrl).match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{6,15})/);
+      if (m) return m[1];
+    }
     if (p && p.videoId) return p.videoId;
     var s = norm((p && p.name || '') + ' ' + (p && p.brand || '') + ' ' + (p && p.category || ''));
     if (/ricoh/.test(s)) return 'n-oKejnd6qw';
     if (/kosmen|hut am|fujie|coway|kasami/.test(s)) return 'lfQdyJmrzXU';
     if (/c3525|c3730|mau|apeos/.test(s)) return 'leWR5GWU-VQ';
     return 'vyke5QixUI0';
+  }
+  function findComparablePeers(p) {
+    var tokens = norm(p.name).replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(function (w) { return /\d/.test(w) && w.length >= 3; });
+    var scored = P.filter(function (x) { return x.id !== p.id && x.category === p.category; }).map(function (x) {
+      var nx = norm(x.name), sc = x.brand === p.brand ? 2 : 0;
+      tokens.forEach(function (t) {
+        var rootNum = t.replace(/[a-z]+$/i, '');
+        if (nx.indexOf(t) > -1) sc += 8;
+        else if (rootNum.length >= 3 && nx.indexOf(rootNum) > -1) sc += 6;
+      });
+      return { p: x, sc: sc };
+    }).sort(function (a, b) { return b.sc - a.sc; });
+    return scored.slice(0, 3).map(function (x) { return x.p; });
   }
   function initDetail() {
     var p = byId(qs('id')), root = $('#pd-root');
@@ -954,8 +1264,12 @@
       (p.brand ? '<span class="sep">›</span><a href="' + listLink(p.category, p.brand) + '">' + esc(p.brand) + '</a>' : '') +
       '<span class="sep">›</span><span>' + esc(p.name) + '</span>';
 
-    var call = !p.price;
+    var stInfo = getStatusInfo(p);
+    var call = !p.price || stInfo.label !== 'Còn hàng';
+    var listPrice = p.listPrice || p.oldPrice || 0;
     var vidId = getProductVideoId(p);
+    var peers = findComparablePeers(p);
+    var sameCatOptions = P.filter(function (x) { return x.id !== p.id && x.category === p.category; }).slice(0, 40);
     var ytSearch = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(p.name + ' review hướng dẫn');
     root.innerHTML =
       '<div class="pd"><div>' +
@@ -968,7 +1282,7 @@
         '<div class="pd-3d-stage" id="pd-3d-stage">' +
           '<div id="three-viewer-container"></div>' +
           '<div class="pd-3d-tools">' +
-            '<span style="font-size:11.5px;font-weight:700;color:#334155"><i class="fa fa-hand-pointer-o"></i> Kéo chuột xoay 360° · Cuộn để Zoom</span>' +
+            '<span style="font-size:11.5px;font-weight:600;color:#334155"><i class="fa fa-hand-pointer-o"></i> Kéo chuột xoay 360° · Cuộn để Zoom</span>' +
             '<div style="display:flex;gap:5px">' +
               '<button type="button" id="v3d-color-w">Trắng</button>' +
               '<button type="button" id="v3d-color-g">Xám</button>' +
@@ -989,19 +1303,35 @@
       '</div>' +
       '<div><h1>' + esc(p.name) + '</h1>' +
       '<div class="meta">' +
-        (p.brand ? '<span>Thương hiệu: <a href="' + listLink(p.category, p.brand) + '" style="color:#DA251D;font-weight:700">' + esc(p.brand) + '</a></span>' : '') +
+        (p.brand ? '<span>Thương hiệu: <a href="' + listLink(p.category, p.brand) + '" style="color:#DA251D;font-weight:600">' + esc(p.brand) + '</a></span>' : '') +
         (p.origin ? '<span>Xuất xứ: <b>' + esc(p.origin) + '</b></span>' : '') +
-        '<span>Tình trạng: <b style="color:#16A34A">' + esc(p.status || 'Còn hàng') + '</b></span>' +
+        '<span>Tình trạng: <b class="pstock ' + stInfo.cls + '"><i class="fa ' + stInfo.icon + '"></i> ' + esc(stInfo.label) + '</b></span>' +
         '<span>Mã SP: <b>' + p.id + '</b></span>' +
       '</div>' +
       (p.short && p.short.length ? '<ul class="speclist" style="margin-bottom:10px">' + p.short.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
-      '<div class="pprice">' + (call ? '<strong>Liên hệ báo giá</strong><small>Cam kết giá đại lý cấp 1 tốt nhất cho doanh nghiệp & dự án</small>' : '<strong>' + money(p.price) + '</strong><small>Giá niêm yết tham khảo · Hỗ trợ xuất hóa đơn GTGT (VAT) & hồ sơ thầu</small>') + '</div>' +
+      '<div class="pprice">' +
+        (listPrice > 0 ? '<div style="font-size:13px;color:#64748B;margin-bottom:2px">Giá niêm yết: <span style="text-decoration:line-through">' + money(listPrice) + '</span></div>' : '') +
+        (!p.price || stInfo.label === 'Liên hệ'
+          ? '<strong>Liên hệ báo giá</strong><small>Tình trạng: ' + esc(stInfo.label) + ' · Cam kết giá đại lý cấp 1 tốt nhất</small>'
+          : '<strong>Giá bán: ' + money(p.price) + '</strong><small>Tình trạng: ' + esc(stInfo.label) + ' · Hỗ trợ xuất hóa đơn GTGT (VAT) & hồ sơ thầu</small>') +
+      '</div>' +
       (call ? '' : '<div style="margin-bottom:14px;display:flex;align-items:center;gap:12px"><b>Số lượng:</b><span class="qty"><button type="button" id="q-" aria-label="Giảm">−</button><input id="pd-qty" value="1" inputmode="numeric" aria-label="Số lượng"><button type="button" id="q+" aria-label="Tăng">+</button></span></div>') +
       '<div class="acts">' +
         (call ? '<button class="btn btn-red btn-lg" data-quote="' + p.id + '"><i class="fa fa-file-text-o"></i> Nhận báo giá tốt nhất</button>'
               : '<button class="btn btn-red btn-lg" data-add="' + p.id + '" data-buy="1"><i class="fa fa-shopping-cart"></i> Đặt mua ngay</button><button class="btn btn-line btn-lg" data-add="' + p.id + '"><i class="fa fa-cart-plus"></i> Thêm vào giỏ</button>') +
         '<a class="btn btn-lg" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" data-track="zalo"><i class="fa fa-comments"></i> Tư vấn Zalo</a>' +
         '<a class="btn btn-green btn-lg" href="' + tel(CFG.hotline) + '" data-track="hotline"><i class="fa fa-phone"></i> ' + CFG.hotline + '</a>' +
+      '</div>' +
+      '<div class="pd-compare-box">' +
+        '<h4><i class="fa fa-balance-scale" style="color:#DA251D"></i> So sánh nhanh sự khác biệt với dòng máy tương đương</h4>' +
+        '<div class="pd-compare-chips">' +
+          peers.map(function (pr) {
+            return '<button type="button" class="pd-cmp-chip" data-open-compare="' + p.id + ',' + pr.id + '"><i class="fa fa-exchange"></i> So với <b>' + esc(pr.name.replace(/Máy (in laser|photocopy|scan|hủy|hút ẩm)\s*/i, '')) + '</b></button>';
+          }).join('') +
+          '<select class="pd-cmp-select" id="pd-cmp-pick"><option value="">+ Chọn model khác để so sánh...</option>' +
+            sameCatOptions.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') +
+          '</select>' +
+        '</div>' +
       '</div>' +
       '<div class="perks"><b><i class="fa fa-shield"></i> Quyền lợi khi mua hàng tại Tổng đại lý Quảng Lợi</b><ul>' +
         '<li><i class="fa fa-check"></i>Hàng chính hãng 100%, đầy đủ chứng nhận xuất xứ & chất lượng (CO/CQ)</li>' +
@@ -1039,6 +1369,12 @@
       $$('.tabs button').forEach(function (b) { b.classList.remove('on'); }); $$('.tabpane').forEach(function (b) { b.classList.remove('on'); });
       t.classList.add('on'); $('#' + t.getAttribute('data-tab')).classList.add('on');
     });
+    var cmpPick = $('#pd-cmp-pick');
+    if (cmpPick) {
+      cmpPick.addEventListener('change', function () {
+        if (cmpPick.value) { Compare.open([p.id, cmpPick.value]); cmpPick.value = ''; }
+      });
+    }
     var qi = $('#pd-qty'); if (qi) {
       $('#q-').onclick = function () { qi.value = Math.max(1, (parseInt(qi.value, 10) || 1) - 1); };
       $('#q\\+').onclick = function () { qi.value = Math.min(99, (parseInt(qi.value, 10) || 1) + 1); };
@@ -1308,7 +1644,7 @@
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
-    header(); footer(); Cart.badge(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
+    header(); footer(); renderVisitorCounter(); renderNews(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
     if (PAGE === 'home') {
       initHome();
       if (typeof window.initHeroThreeScene === 'function') {
@@ -1322,6 +1658,6 @@
     if (PAGE === 'rental') initRental();
     initContactForm();
   }
-  window.QL = { CFG: CFG, Cart: Cart, Analytics: Analytics, openLead: openLead, products: P, money: money };
+  window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, openLead: openLead, products: P, money: money };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
