@@ -969,15 +969,6 @@
           if (lastHoverPid) { lastHoverPid = ''; qhc.classList.remove('show'); }
           return;
         }
-        var r = c.getBoundingClientRect();
-        var px = (e.clientX - r.left) / r.width;
-        var py = (e.clientY - r.top) / r.height;
-        var rx = ((0.5 - py) * 11).toFixed(2);
-        var ry = ((px - 0.5) * 13).toFixed(2);
-        c.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
-        c.style.setProperty('--my', (py * 100).toFixed(1) + '%');
-        c.style.transform = 'perspective(1000px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) translateY(-6px)';
-
         var pid = c.getAttribute('data-pid');
         if (pid) {
           if (pid !== lastHoverPid) {
@@ -996,7 +987,6 @@
       document.addEventListener('mouseout', function (e) {
         var c = e.target.closest && e.target.closest('.pcard');
         if (c && !c.contains(e.relatedTarget)) {
-          c.style.transform = '';
           lastHoverPid = '';
           qhc.classList.remove('show');
         }
@@ -1307,18 +1297,6 @@
         else if (e.target.closest('.sl-next')) { go(i + 1); play(); }
         else if (th) { go(+th.getAttribute('data-k')); play(); }
       });
-      // 3D Parallax Mouse Tilt on active Hero Stage
-      sl.addEventListener('mousemove', function (e) {
-        var st = $('.hero-slide.active .hs-stage-3d', sl);
-        if (!st) return;
-        var r = sl.getBoundingClientRect();
-        var px = (e.clientX - r.left) / r.width - 0.5;
-        var py = (e.clientY - r.top) / r.height - 0.5;
-        st.style.transform = 'rotateY(' + (px * 12).toFixed(2) + 'deg) rotateX(' + (-py * 8).toFixed(2) + 'deg) translateY(-3px)';
-      });
-      sl.addEventListener('mouseleave', function () {
-        $$('.hs-stage-3d', sl).forEach(function (st) { st.style.transform = ''; });
-      });
       go(0); play();
     }
     $$('[data-slug]').forEach(function (a) {
@@ -1570,24 +1548,10 @@
     root.innerHTML =
       '<div class="pd"><div>' +
         '<div class="pd-view-toggle">' +
-          '<button type="button" class="on" id="btn-view-2d"><i class="fa fa-picture-o"></i> Ảnh & Nghiêng 3D</button>' +
-          '<button type="button" id="btn-view-3d"><i class="fa fa-cube"></i> Mô hình 3D 360°</button>' +
+          '<button type="button" class="on" id="btn-view-2d"><i class="fa fa-picture-o"></i> Hình ảnh sản phẩm</button>' +
           '<button type="button" id="btn-view-vid"><i class="fa fa-play-circle"></i> Xem Video</button>' +
         '</div>' +
         '<div class="pd-img" id="pd-img"><img width="380" height="380" src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '"></div>' +
-        '<div class="pd-3d-stage" id="pd-3d-stage">' +
-          '<div id="three-viewer-container"></div>' +
-          '<div class="pd-3d-tools">' +
-            '<span style="font-size:11.5px;font-weight:600;color:#334155"><i class="fa fa-hand-pointer-o"></i> Kéo chuột xoay 360° · Cuộn để Zoom</span>' +
-            '<div style="display:flex;gap:5px">' +
-              '<button type="button" id="v3d-color-w">Trắng</button>' +
-              '<button type="button" id="v3d-color-g">Xám</button>' +
-              '<button type="button" id="v3d-color-b">Đen</button>' +
-              '<button type="button" id="v3d-wire">Khung lưới</button>' +
-              '<button type="button" id="v3d-reset">Reset</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
         '<div class="pd-video-stage" id="pd-video-stage">' +
           '<iframe id="pd-video-iframe" title="Video giới thiệu ' + esc(p.name) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' +
           '<div class="pd-video-bar">' +
@@ -1595,7 +1559,7 @@
             '<a href="' + ytSearch + '" target="_blank" rel="noopener">Mở kênh YouTube Quảng Lợi »</a>' +
           '</div>' +
         '</div>' +
-        '<p class="pd-hint" id="pd-hint"><i class="fa fa-cube"></i> Chọn <b>Ảnh & Nghiêng 3D</b>, <b>Mô hình 3D 360°</b> hoặc <b>Xem Video</b> vận hành thực tế</p>' +
+        '<p class="pd-hint" id="pd-hint"><i class="fa fa-picture-o"></i> Chọn <b>Hình ảnh sản phẩm</b> hoặc <b>Xem Video</b> giới thiệu thực tế</p>' +
       '</div>' +
       '<div><h1>' + esc(p.name) + '</h1>' +
       '<div class="pd-meta-bar">' +
@@ -1738,43 +1702,16 @@
       $('#q-').onclick = function () { qi.value = Math.max(1, (parseInt(qi.value, 10) || 1) - 1); };
       $('#q\\+').onclick = function () { qi.value = Math.min(99, (parseInt(qi.value, 10) || 1) + 1); };
     }
-    var box = $('#pd-img'), img = $('img', box);
-    box.addEventListener('mousemove', function (e) {
-      var r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      img.style.transform = 'rotateY(' + (x * 22).toFixed(1) + 'deg) rotateX(' + (-y * 18).toFixed(1) + 'deg) scale(1.07)';
-    });
-    box.addEventListener('mouseleave', function () { img.style.transform = ''; });
+    var box = $('#pd-img');
 
-    // Chuyển đổi 2D <-> Mô hình 3D 360° WebGL <-> Xem Video
-    var btn2d = $('#btn-view-2d'), btn3d = $('#btn-view-3d'), btnVid = $('#btn-view-vid');
-    var stage3d = $('#pd-3d-stage'), stageVid = $('#pd-video-stage'), vidFrame = $('#pd-video-iframe'), viewer3d = null;
+    // Chuyển đổi Ảnh sản phẩm <-> Xem Video
+    var btn2d = $('#btn-view-2d'), btnVid = $('#btn-view-vid');
+    var stageVid = $('#pd-video-stage'), vidFrame = $('#pd-video-iframe');
     function setViewMode(mode) {
-      [btn2d, btn3d, btnVid].forEach(function (b) { if (b) b.classList.remove('on'); });
-      box.style.display = mode === '2d' ? 'flex' : 'none';
-      stage3d.classList.toggle('open', mode === '3d');
+      [btn2d, btnVid].forEach(function (b) { if (b) b.classList.remove('on'); });
+      if (box) box.style.display = mode === '2d' ? 'flex' : 'none';
       if (stageVid) stageVid.classList.toggle('open', mode === 'vid');
       if (mode === '2d' && btn2d) btn2d.classList.add('on');
-      if (mode === '3d' && btn3d) {
-        btn3d.classList.add('on');
-        requestAnimationFrame(function () {
-          if (!viewer3d && typeof window.initProductDetail3DViewer === 'function') {
-            viewer3d = window.initProductDetail3DViewer('three-viewer-container', {
-              name: p.name,
-              brand: p.brand,
-              image: resolveImg(p.image)
-            });
-            if (viewer3d) {
-              $('#v3d-color-w').onclick = function () { viewer3d.setPrinterColor(0xf8fafc); };
-              $('#v3d-color-g').onclick = function () { viewer3d.setPrinterColor(0x94a3b8); };
-              $('#v3d-color-b').onclick = function () { viewer3d.setPrinterColor(0x1e293b); };
-              $('#v3d-wire').onclick = function () { viewer3d.toggleWireframe(); };
-              $('#v3d-reset').onclick = function () { viewer3d.resetView(); };
-            }
-          } else if (viewer3d && typeof viewer3d.resize === 'function') {
-            viewer3d.resize();
-          }
-        });
-      }
       if (mode === 'vid' && btnVid) {
         btnVid.classList.add('on');
         if (vidFrame && !vidFrame.getAttribute('src')) {
@@ -1786,7 +1723,6 @@
       }
     }
     if (btn2d) btn2d.onclick = function () { setViewMode('2d'); };
-    if (btn3d) btn3d.onclick = function () { setViewMode('3d'); };
     if (btnVid) btnVid.onclick = function () { setViewMode('vid'); };
 
     var prodLd = {
@@ -2004,12 +1940,7 @@
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
     header(); footer(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
-    if (PAGE === 'home') {
-      initHome();
-      if (typeof window.initHeroThreeScene === 'function') {
-        try { window.initHeroThreeScene(); } catch (e) { /* ignore */ }
-      }
-    }
+    if (PAGE === 'home') initHome();
     if (PAGE === 'products') initProducts();
     if (PAGE === 'detail') initDetail();
     if (PAGE === 'cart') initCart();
