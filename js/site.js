@@ -526,8 +526,8 @@
       var list = inCat(c.id); if (!list.length && c.id !== 'cho-thue') return '';
       var br = brandsOf(list).slice(0, 12);
       var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid">' +
-        br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span><small style="color:#94A3B8">(' + x.n + ')</small></a>'; }).join('') +
-        '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + list.length + ' ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
+        br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span></a>'; }).join('') +
+        '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
       return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
     }).join('') + '</ul>';
   }
@@ -1325,14 +1325,13 @@
       if (!list.length) return '';
       var tabsHtml = '';
       if (b.subTabs) {
-        tabsHtml = '<button class="on" data-subcat="">Tất cả (' + list.length + ')</button>' +
+        tabsHtml = '<button class="on" data-subcat="">Tất cả</button>' +
           b.subTabs.map(function (st) {
-            var cnt = P.filter(function (p) { return p.category === st.id; }).length;
-            return '<button data-subcat="' + st.id + '">' + esc(st.label) + ' (' + cnt + ')</button>';
+            return '<button data-subcat="' + st.id + '">' + esc(st.label) + '</button>';
           }).join('');
       } else {
         var br = brandsOf(list).slice(0, 6);
-        tabsHtml = '<button class="on" data-brand="">Nổi bật</button>' + br.map(function (x) { return '<button data-brand="' + esc(x.b) + '">' + esc(x.b) + ' (' + x.n + ')</button>'; }).join('');
+        tabsHtml = '<button class="on" data-brand="">Nổi bật</button>' + br.map(function (x) { return '<button data-brand="' + esc(x.b) + '">' + esc(x.b) + '</button>'; }).join('');
       }
       return '<section class="section" data-b="' + i + '"><div class="sec-head"><h2 class="sec-title"><i class="fa ' + b.icon + '"></i> ' + esc(b.t) + '</h2>' +
         '<div class="sec-tabs">' + tabsHtml +
