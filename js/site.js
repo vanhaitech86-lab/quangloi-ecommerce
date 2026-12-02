@@ -1157,15 +1157,15 @@
 
   var AWARDS_DATA = [
     { year: '2026', title: 'Chứng nhận Đại lý Ủy quyền FUJIFILM Business Innovation 2026', org: 'FUJIFILM Business Innovation Việt Nam (01/01/2026 – 31/12/2026)', img: 'img/awards/giay-chung-nhan-fujifilm-2026.jpg' },
-    { year: 'FY25', title: 'Cúp Giải Vàng FUJIFILM FY25 – Đại lý Doanh số Xuất sắc', org: 'Connected for Growth · FUJIFILM Business Innovation', img: 'img/awards/z7848912240140_d9d6907458e9a137f1b48e415c714ed09.jpg' },
-    { year: 'LH24', title: 'Cúp Giải Vàng FUJIFILM LH24 – Race for Growth', org: 'Together We Lead · FUJIFILM Business Innovation', img: 'img/awards/z6741005066544_bc6957264bc2a9587cb9b94f6c13fcc7.jpg' },
     { year: '2026', title: 'Chứng nhận Đại lý Phân phối Ủy quyền KOSMEN', org: 'Công ty Cổ phần Kosmen Việt Nam (Vô thời hạn)', img: 'img/awards/chung-nhan-dai-ly-kosmen.jpg' },
+    { year: '2025', title: 'Cúp Giải Vàng FUJIFILM FY25 – Đại lý Doanh số Xuất sắc', org: 'Connected for Growth · FUJIFILM Business Innovation Vietnam', img: 'img/awards/cup-giai-vang-fujifilm-fy25.jpg' },
+    { year: '2024', title: 'Cúp Giải Vàng FUJIFILM LH24 – Race for Growth', org: 'Together We Lead · FUJIFILM Business Innovation', img: 'img/awards/z6741005066544_bc6957264bc2a9587cb9b94f6c13fcc7.jpg' },
     { year: '2017', title: 'Top 10 Thương Hiệu Tin Cậy, Sản Phẩm Chất Lượng, Dịch Vụ Tận Tâm', org: 'Trung tâm Chống hàng giả & Câu lạc bộ Doanh nhân Đất Việt', img: 'img/awards/chung-nhan.jpg' },
     { year: '2017', title: 'Cúp Vàng Vinh Danh Thương Hiệu Tin Cậy 2017', org: 'Giải thưởng Thương hiệu Tin Cậy Quốc gia', img: 'img/awards/vinh-danh.jpg' },
     { year: '2015', title: 'Top 100 Giải Thưởng Thương Hiệu Vàng Thăng Long Lần III', org: 'Hiệp hội Doanh nghiệp & Bảo vệ Người tiêu dùng Hà Nội', img: 'img/awards/giai-thuong-thuong-hieu-vang.jpg' },
     { year: '2015', title: 'Bảng Vàng & Lễ Trao Giải Thương Hiệu Vàng Thăng Long', org: 'Vinh danh doanh nghiệp tiêu biểu Thủ đô 2015', img: 'img/awards/thuong-hieu-vang.jpg' },
-    { year: '2013', title: 'Chứng nhận Đại Lý Bạc Canon & Lê Bảo Minh 2013', org: 'Canon Marketing Vietnam & Lê Bảo Minh', img: 'img/awards/dai-ly-bac.jpg' },
     { year: '2013', title: 'Cúp Ngôi Sao Pha Lê Canon – Xuất Sắc Ngành Hàng Copier', org: 'Hội nghị Đại lý Canon Toàn quốc 2013', img: 'img/awards/cup2013.jpg' },
+    { year: '2013', title: 'Chứng nhận Đại Lý Bạc Canon & Lê Bảo Minh 2013', org: 'Canon Marketing Vietnam & Lê Bảo Minh', img: 'img/awards/dai-ly-bac.jpg' },
     { year: '2012', title: 'Đại Lý Bán Hàng Xuất Sắc Nhất Miền Bắc – Máy Photocopy Canon', org: 'Lê Bảo Minh – Nhà phân phối chính thức Canon tại Việt Nam', img: 'img/awards/le-bao-minh.png' },
     { year: '2010', title: 'Giải Nhì Kinh Doanh Máy Photocopy Bảng A – Canon Singapore', org: 'Canon Singapore Pte. Ltd. · Lễ vinh danh đối tác', img: 'img/awards/doat-giai-nhi.jpg' }
   ];
