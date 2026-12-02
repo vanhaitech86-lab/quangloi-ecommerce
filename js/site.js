@@ -490,7 +490,7 @@
     else if (/\bcũ\b|nhập khẩu/i.test(p.name)) tag = '<span class="tag blue">Nhập khẩu</span>';
     else if (hasOld) tag = '<span class="tag">-' + Math.round((1 - p.price / listPrice) * 100) + '%</span>';
     var cmpActive = Compare.has(p.id) ? ' active' : '';
-    return '<article class="pcard" itemscope itemtype="https://schema.org/Product">' + tag +
+    return '<article class="pcard" data-pid="' + p.id + '" itemscope itemtype="https://schema.org/Product">' + tag +
       '<a class="pimg" href="' + plink(p) + '" title="' + esc(p.name) + '">' +
         '<img loading="lazy" width="180" height="180" itemprop="image" src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '">' +
       '</a>' +
@@ -510,7 +510,7 @@
         '<div class="pact">' +
           (call ? '<button class="btn btn-red" data-quote="' + p.id + '"><i class="fa fa-file-text-o"></i> Báo giá</button>'
                 : '<button class="btn btn-red" data-add="' + p.id + '"><i class="fa fa-cart-plus"></i> Chọn mua</button>') +
-          '<button type="button" class="btn btn-line btn-cmp' + cmpActive + '" data-cmp="' + p.id + '" title="So sánh sản phẩm"><i class="fa fa-balance-scale"></i></button>' +
+          '<button type="button" class="btn btn-line btn-cmp' + cmpActive + '" data-cmp="' + p.id + '" title="So sánh sản phẩm"><i class="fa fa-plus-circle"></i> So sánh</button>' +
           '<a class="btn btn-line" href="' + plink(p) + '" title="Xem thông số kỹ thuật">Chi tiết</a>' +
         '</div>' +
       '</div></article>';
@@ -528,7 +528,7 @@
       var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid">' +
         br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span><small style="color:#94A3B8">(' + x.n + ')</small></a>'; }).join('') +
         '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + list.length + ' ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
-      return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span><span class="c-badge">' + list.length + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
+      return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
     }).join('') + '</ul>';
   }
 
@@ -868,13 +868,18 @@
         return;
       }
 
-      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-news-id]');
+      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-news-id],[data-catalog],[data-award-idx]');
       if (!t) return;
       if (t.hasAttribute('data-add')) {
         var p = byId(t.getAttribute('data-add')); if (!p) return;
         var q = $('#pd-qty') ? parseInt($('#pd-qty').value, 10) || 1 : 1;
         Cart.add(p.id, q); toast('Đã thêm vào giỏ: ' + p.name);
         if (t.hasAttribute('data-buy')) location.href = ROOT + 'pages/cart.html';
+      } else if (t.hasAttribute('data-catalog')) {
+        var pcat = byId(t.getAttribute('data-catalog'));
+        if (pcat) openCatalogSheet(pcat);
+      } else if (t.hasAttribute('data-award-idx')) {
+        openAwardLightbox(+t.getAttribute('data-award-idx'));
       } else if (t.hasAttribute('data-cmp')) {
         Compare.toggle(t.getAttribute('data-cmp'));
       } else if (t.hasAttribute('data-cmp-rm')) {
@@ -902,11 +907,68 @@
       }
     });
 
-    // Hiệu ứng nghiêng 3D (3D Spatial Tilt & Specular Glare) cho mọi thẻ sản phẩm & banner
+    // Hiệu ứng nghiêng 3D (3D Spatial Tilt & Specular Glare) + Hover Quick-View Popup thông số & khuyến mại
     if (window.matchMedia('(hover:hover)').matches) {
+      var qhc = document.createElement('div');
+      qhc.id = 'ql-hover-card';
+      qhc.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(qhc);
+      var lastHoverPid = '';
+
+      function buildQuickHoverHTML(p) {
+        var stInfo = getStatusInfo(p);
+        var listPrice = p.listPrice || p.oldPrice || 0;
+        var specsSrc = [];
+        if (Array.isArray(p.short) && p.short.length) specsSrc = p.short.slice(0, 6);
+        else if (Array.isArray(p.specs) && p.specs.length) {
+          specsSrc = p.specs.slice(0, 6).map(function (s) {
+            return Array.isArray(s) ? (s[0] + ': ' + s[1]) : String(s);
+          });
+        } else if (typeof p.specs === 'string' && p.specs.trim()) {
+          specsSrc = p.specs.split(/\r?\n/).filter(Boolean).slice(0, 6);
+        }
+        if (!specsSrc.length && p.description) specsSrc = [p.description.slice(0, 140)];
+        var promos = getProductPromos(p).slice(0, 4);
+
+        return '<div class="qhc-head">' + esc(p.name) + '</div>' +
+          '<div class="qhc-body">' +
+            (listPrice > 0 && p.price > 0 && listPrice > p.price ? '<div class="qhc-row"><span>Giá niêm yết:</span><span style="text-decoration:line-through;color:#94A3B8">' + money(listPrice) + '</span></div>' : '') +
+            '<div class="qhc-row">' +
+              '<span>' + (p.price && stInfo.label !== 'Liên hệ' ? 'Giá khuyến mãi:' : 'Giá bán:') + '</span>' +
+              '<span style="display:flex;align-items:center;gap:6px">' +
+                '<span class="qhc-price">' + (!p.price || stInfo.label === 'Liên hệ' ? 'Liên hệ báo giá' : money(p.price)) + '</span>' +
+                (p.price && stInfo.label !== 'Liên hệ' ? '<span class="qhc-vat">Đã có VAT</span>' : '') +
+              '</span>' +
+            '</div>' +
+            '<div class="qhc-meta">' +
+              '<span><i class="fa fa-shield" style="color:var(--red)"></i> Bảo hành: <b>12 Tháng</b></span>' +
+              '<span>Kho hàng: <b class="pstock ' + stInfo.cls + '"><i class="fa ' + stInfo.icon + '"></i> ' + esc(stInfo.label) + '</b></span>' +
+            '</div>' +
+            (specsSrc.length ? '<div class="qhc-sec"><div class="qhc-title"><i class="fa fa-list-ul"></i> Mô tả tóm tắt</div><ul class="qhc-list">' + specsSrc.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></div>' : '') +
+            '<div class="qhc-promo"><div class="qhc-title"><i class="fa fa-gift"></i> Khuyến mại</div><ul class="qhc-list">' + promos.map(function (pr) { return '<li>' + esc(pr) + '</li>'; }).join('') + '</ul></div>' +
+          '</div>';
+      }
+
+      function positionQuickCard(cardEl) {
+        var r = cardEl.getBoundingClientRect();
+        var w = qhc.offsetWidth || 350;
+        var h = qhc.offsetHeight || 300;
+        var left = r.right + 12;
+        if (left + w > window.innerWidth - 10) left = r.left - w - 12;
+        if (left < 10) left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + 20));
+        var top = r.top;
+        if (top + h > window.innerHeight - 10) top = Math.max(10, window.innerHeight - h - 10);
+        if (top < 10) top = 10;
+        qhc.style.left = Math.round(left) + 'px';
+        qhc.style.top = Math.round(top) + 'px';
+      }
+
       document.addEventListener('mousemove', function (e) {
         var c = e.target.closest && e.target.closest('.pcard');
-        if (!c) return;
+        if (!c) {
+          if (lastHoverPid) { lastHoverPid = ''; qhc.classList.remove('show'); }
+          return;
+        }
         var r = c.getBoundingClientRect();
         var px = (e.clientX - r.left) / r.width;
         var py = (e.clientY - r.top) / r.height;
@@ -915,13 +977,33 @@
         c.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
         c.style.setProperty('--my', (py * 100).toFixed(1) + '%');
         c.style.transform = 'perspective(1000px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) translateY(-6px)';
+
+        var pid = c.getAttribute('data-pid');
+        if (pid) {
+          if (pid !== lastHoverPid) {
+            var prod = byId(pid);
+            if (prod) {
+              lastHoverPid = pid;
+              qhc.innerHTML = buildQuickHoverHTML(prod);
+              positionQuickCard(c);
+              qhc.classList.add('show');
+            }
+          } else {
+            positionQuickCard(c);
+          }
+        }
       });
       document.addEventListener('mouseout', function (e) {
         var c = e.target.closest && e.target.closest('.pcard');
         if (c && !c.contains(e.relatedTarget)) {
           c.style.transform = '';
+          lastHoverPid = '';
+          qhc.classList.remove('show');
         }
       });
+      window.addEventListener('scroll', function () {
+        if (lastHoverPid) { lastHoverPid = ''; qhc.classList.remove('show'); }
+      }, { passive: true });
     }
   }
 
@@ -987,6 +1069,163 @@
       '</div>';
     m.classList.add('open');
   }
+  /* ---------- Khuyến mại sản phẩm, Catalog & Vinh danh ---------- */
+  function getProductPromos(p) {
+    if (p && p.promoText) {
+      var arr = Array.isArray(p.promoText) ? p.promoText : String(p.promoText).split(/\r?\n/);
+      arr = arr.map(function (s) { return s.trim(); }).filter(Boolean);
+      if (arr.length) return arr;
+    }
+    var cat = p ? p.category : '';
+    if (cat === 'may-photocopy' || cat === 'may-in') {
+      return [
+        'Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy',
+        'Miễn phí giao hàng, lắp đặt & cài đặt in/scan mạng nội thành Hà Nội',
+        'Tặng gói bảo trì định kỳ & hỗ trợ kỹ thuật tận nơi trong 12 tháng',
+        'Đầy đủ CO/CQ chứng nhận xuất xứ, chất lượng & hóa đơn GTGT (VAT)'
+      ];
+    }
+    if (cat === 'may-hut-am') {
+      return [
+        'Tặng gói lắp đặt & hướng dẫn vận hành an toàn tại kho xưởng/văn phòng',
+        'Miễn phí vận chuyển nhanh nội thành Hà Nội trong ngày',
+        'Bảo hành chính hãng 12 tháng, đầy đủ chứng từ CO/CQ & VAT'
+      ];
+    }
+    return [
+      'Miễn phí giao hàng & lắp đặt tận nơi nội thành Hà Nội',
+      'Hỗ trợ kỹ thuật cài đặt & bảo hành chính hãng 12 tháng',
+      'Cam kết hàng chính hãng 100%, đầy đủ CO/CQ & hóa đơn GTGT (VAT)'
+    ];
+  }
+
+  function openCatalogSheet(p) {
+    if (!p) return;
+    if (p.catalogUrl) {
+      window.open(p.catalogUrl, '_blank', 'noopener');
+      return;
+    }
+    var w = window.open('', '_blank', 'width=920,height=780');
+    if (!w) return toast('Trình duyệt đang chặn cửa sổ bật lên, vui lòng cho phép để tải Catalog', true);
+    var stInfo = getStatusInfo(p);
+    var listPrice = p.listPrice || p.oldPrice || 0;
+    var specRows = '';
+    if (Array.isArray(p.specs) && p.specs.length) {
+      specRows = p.specs.map(function (s) {
+        if (Array.isArray(s)) return '<tr><th>' + esc(s[0]) + '</th><td>' + esc(s[1]) + '</td></tr>';
+        var parts = String(s).split(':');
+        return parts.length > 1
+          ? '<tr><th>' + esc(parts[0]) + '</th><td>' + esc(parts.slice(1).join(':')) + '</td></tr>'
+          : '<tr><td colspan="2">' + esc(s) + '</td></tr>';
+      }).join('');
+    } else if (typeof p.specs === 'string' && p.specs.trim()) {
+      specRows = p.specs.split(/\r?\n/).filter(Boolean).map(function (line) {
+        var parts = line.split(':');
+        return parts.length > 1
+          ? '<tr><th>' + esc(parts[0]) + '</th><td>' + esc(parts.slice(1).join(':')) + '</td></tr>'
+          : '<tr><td colspan="2">' + esc(line) + '</td></tr>';
+      }).join('');
+    } else {
+      specRows = '<tr><th>Thông số nổi bật</th><td>' + esc(specLine(p)) + '</td></tr>';
+    }
+    var promos = getProductPromos(p);
+    var imgAbs = new URL(resolveImg(p.image), location.href).href;
+    var logoAbs = new URL(ROOT + 'img/site/logo.png', location.href).href;
+    var html = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Catalog - ' + esc(p.name) + '</title>' +
+      '<style>body{font-family:Arial,Helvetica,sans-serif;color:#1E293B;margin:0;padding:24px;background:#F1F5F9}' +
+      '.sheet{max-width:820px;margin:0 auto;background:#fff;padding:28px 34px;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,.12)}' +
+      '.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #DA251D;padding-bottom:14px;margin-bottom:18px;gap:16px}' +
+      '.hd img{height:52px}.hd-info{text-align:right;font-size:12px;line-height:1.5;color:#475569}' +
+      '.hd-info b{color:#0F172A;font-size:13.5px;display:block}' +
+      '.hero{display:grid;grid-template-columns:250px 1fr;gap:22px;align-items:center;margin-bottom:18px}' +
+      '.hero img{width:100%;max-height:220px;object-fit:contain;border:1px solid #E2E8F0;border-radius:8px;padding:10px;background:#fff}' +
+      'h1{font-size:21px;color:#0F172A;margin:0 0 8px}.meta{font-size:13px;color:#475569;margin-bottom:10px}' +
+      '.price-box{background:#FFF5F5;border:1px solid #FECACA;padding:10px 14px;border-radius:8px;margin-bottom:10px}' +
+      '.price-box b{color:#DA251D;font-size:20px}' +
+      'h2{font-size:15px;color:#DA251D;border-bottom:1px solid #E2E8F0;padding-bottom:6px;margin:18px 0 10px;text-transform:uppercase}' +
+      'table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #CBD5E1;padding:8px 10px;text-align:left}' +
+      'th{width:34%;background:#F8FAFC;color:#0F172A}ul{margin:6px 0;padding-left:20px;font-size:13px;line-height:1.6}' +
+      '.bar{display:flex;justify-content:flex-end;gap:10px;max-width:820px;margin:0 auto 12px}' +
+      '.btn{padding:9px 18px;border:0;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px}' +
+      '.btn-p{background:#DA251D;color:#fff}.btn-c{background:#fff;border:1px solid #CBD5E1;color:#334155}' +
+      '@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:10px}.bar{display:none}}</style></head><body>' +
+      '<div class="bar"><button class="btn btn-p" onclick="window.print()">In / Lưu PDF Catalog</button><button class="btn btn-c" onclick="window.close()">Đóng</button></div>' +
+      '<div class="sheet">' +
+        '<div class="hd"><img src="' + logoAbs + '" alt="Quảng Lợi"><div class="hd-info"><b>CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI</b>MST: 0101292334 · Trụ sở: C11, Lô 9, KĐT Định Công, Hà Nội<br>Hotline: ' + CFG.hotline + ' · ' + CFG.hotline2 + ' · Website: www.quangloi.com.vn</div></div>' +
+        '<div class="hero"><img src="' + imgAbs + '" alt="' + esc(p.name) + '"><div>' +
+          '<h1>' + esc(p.name) + '</h1>' +
+          '<div class="meta">Mã SP: <b>' + esc(p.id) + '</b> · Thương hiệu: <b>' + esc(p.brand || 'Chính hãng') + '</b> · Tình trạng: <b>' + esc(stInfo.label) + '</b> · Bảo hành: <b>12 Tháng</b></div>' +
+          '<div class="price-box">' + (listPrice > 0 ? '<div style="font-size:12px;color:#64748B">Giá niêm yết: <del>' + money(listPrice) + '</del></div>' : '') + '<b>' + (!p.price || stInfo.label === 'Liên hệ' ? 'Liên hệ báo giá dự án' : 'Giá bán: ' + money(p.price)) + '</b> <span style="font-size:12px;color:#059669">(Hỗ trợ xuất hóa đơn VAT & CO/CQ)</span></div>' +
+        '</div></div>' +
+        '<h2>Thông Số Kỹ Thuật Chi Tiết</h2><table><tbody>' + specRows + '</tbody></table>' +
+        '<h2>Ưu Đãi & Chính Sách Quảng Lợi</h2><ul>' + promos.map(function (pr) { return '<li>' + esc(pr) + '</li>'; }).join('') + '</ul>' +
+      '</div></body></html>';
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+  }
+
+  var AWARDS_DATA = [
+    { year: '2026', title: 'Chứng nhận Đại lý Ủy quyền FUJIFILM Business Innovation 2026', org: 'FUJIFILM Business Innovation Việt Nam (01/01/2026 – 31/12/2026)', img: 'img/awards/giay-chung-nhan-fujifilm-2026.jpg' },
+    { year: 'FY25', title: 'Cúp Giải Vàng FUJIFILM FY25 – Đại lý Doanh số Xuất sắc', org: 'Connected for Growth · FUJIFILM Business Innovation', img: 'img/awards/z7848912240140_d9d6907458e9a137f1b48e415c714ed09.jpg' },
+    { year: 'LH24', title: 'Cúp Giải Vàng FUJIFILM LH24 – Race for Growth', org: 'Together We Lead · FUJIFILM Business Innovation', img: 'img/awards/z6741005066544_bc6957264bc2a9587cb9b94f6c13fcc7.jpg' },
+    { year: '2026', title: 'Chứng nhận Đại lý Phân phối Ủy quyền KOSMEN', org: 'Công ty Cổ phần Kosmen Việt Nam (Vô thời hạn)', img: 'img/awards/chung-nhan-dai-ly-kosmen.jpg' },
+    { year: '2017', title: 'Top 10 Thương Hiệu Tin Cậy, Sản Phẩm Chất Lượng, Dịch Vụ Tận Tâm', org: 'Trung tâm Chống hàng giả & Câu lạc bộ Doanh nhân Đất Việt', img: 'img/awards/chung-nhan.jpg' },
+    { year: '2017', title: 'Cúp Vàng Vinh Danh Thương Hiệu Tin Cậy 2017', org: 'Giải thưởng Thương hiệu Tin Cậy Quốc gia', img: 'img/awards/vinh-danh.jpg' },
+    { year: '2015', title: 'Top 100 Giải Thưởng Thương Hiệu Vàng Thăng Long Lần III', org: 'Hiệp hội Doanh nghiệp & Bảo vệ Người tiêu dùng Hà Nội', img: 'img/awards/giai-thuong-thuong-hieu-vang.jpg' },
+    { year: '2015', title: 'Bảng Vàng & Lễ Trao Giải Thương Hiệu Vàng Thăng Long', org: 'Vinh danh doanh nghiệp tiêu biểu Thủ đô 2015', img: 'img/awards/thuong-hieu-vang.jpg' },
+    { year: '2013', title: 'Chứng nhận Đại Lý Bạc Canon & Lê Bảo Minh 2013', org: 'Canon Marketing Vietnam & Lê Bảo Minh', img: 'img/awards/dai-ly-bac.jpg' },
+    { year: '2013', title: 'Cúp Ngôi Sao Pha Lê Canon – Xuất Sắc Ngành Hàng Copier', org: 'Hội nghị Đại lý Canon Toàn quốc 2013', img: 'img/awards/cup2013.jpg' },
+    { year: '2012', title: 'Đại Lý Bán Hàng Xuất Sắc Nhất Miền Bắc – Máy Photocopy Canon', org: 'Lê Bảo Minh – Nhà phân phối chính thức Canon tại Việt Nam', img: 'img/awards/le-bao-minh.png' },
+    { year: '2010', title: 'Giải Nhì Kinh Doanh Máy Photocopy Bảng A – Canon Singapore', org: 'Canon Singapore Pte. Ltd. · Lễ vinh danh đối tác', img: 'img/awards/doat-giai-nhi.jpg' }
+  ];
+
+  function openAwardLightbox(idx) {
+    var aw = AWARDS_DATA[idx];
+    if (!aw) return;
+    var m = $('#award-modal');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'award-modal'; m.className = 'modal'; document.body.appendChild(m);
+      m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open'); });
+    }
+    m.innerHTML =
+      '<div class="modal-card" style="max-width:680px">' +
+        '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+          '<h3>Vinh Danh Quảng Lợi · ' + esc(aw.year) + '</h3><p>' + esc(aw.org) + '</p></div>' +
+        '<div class="modal-body" style="text-align:center">' +
+          '<img class="aw-lightbox-img" src="' + esc(resolveImg(aw.img)) + '" alt="' + esc(aw.title) + '">' +
+          '<h4 style="font-size:16px;color:#0F172A;margin-top:12px">' + esc(aw.title) + '</h4>' +
+        '</div>' +
+      '</div>';
+    m.classList.add('open');
+  }
+
+  function renderAwardsGallery() {
+    var html =
+      '<div class="awards-showcase">' +
+        '<div class="awards-sh-head">' +
+          '<h3><i class="fa fa-trophy"></i> Vinh Danh, Cúp Vàng & Chứng Nhận Ủy Quyền Chính Hãng</h3>' +
+          '<span class="awards-sh-sub">Nhấn vào từng chứng nhận hoặc cúp vinh danh để phóng to xem chi tiết</span>' +
+        '</div>' +
+        '<div class="awards-photo-grid">' +
+          AWARDS_DATA.map(function (aw, idx) {
+            return '<button type="button" class="aw-photo-card" data-award-idx="' + idx + '" title="' + esc(aw.title) + '">' +
+              '<div class="aw-photo-wrap">' +
+                '<span class="aw-year-badge">' + esc(aw.year) + '</span>' +
+                '<img loading="lazy" src="' + esc(resolveImg(aw.img)) + '" alt="' + esc(aw.title) + '">' +
+              '</div>' +
+              '<div class="aw-photo-body">' +
+                '<div class="aw-photo-title">' + esc(aw.title) + '</div>' +
+                '<div class="aw-photo-org">' + esc(aw.org) + '</div>' +
+              '</div>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+    var h1 = $('#home-awards-gallery'); if (h1) h1.innerHTML = html;
+    var h2 = $('#about-awards-gallery'); if (h2) h2.innerHTML = html;
+  }
+
   function renderNews() {
     var box = $('#home-news'); if (!box) return;
     box.innerHTML = NEWS_ITEMS.map(function (n) {
@@ -1325,6 +1564,9 @@
     var peers = findComparablePeers(p);
     var sameCatOptions = P.filter(function (x) { return x.id !== p.id && x.category === p.category; }).slice(0, 40);
     var ytSearch = CFG.youtube;
+    var viewCount = 1280 + ((parseInt(String(p.id).replace(/\D/g, ''), 10) || 12) * 19);
+    var promos = getProductPromos(p);
+    var cmpOn = Compare.has(p.id) ? ' active' : '';
     root.innerHTML =
       '<div class="pd"><div>' +
         '<div class="pd-view-toggle">' +
@@ -1356,11 +1598,16 @@
         '<p class="pd-hint" id="pd-hint"><i class="fa fa-cube"></i> Chọn <b>Ảnh & Nghiêng 3D</b>, <b>Mô hình 3D 360°</b> hoặc <b>Xem Video</b> vận hành thực tế</p>' +
       '</div>' +
       '<div><h1>' + esc(p.name) + '</h1>' +
+      '<div class="pd-meta-bar">' +
+        '<span>Mã SP: <b style="color:#0F172A">' + esc(p.id) + '</b></span>' +
+        '<span>Đánh giá: <span class="pd-stars" aria-label="5 sao">★★★★★</span></span>' +
+        '<span>Lượt xem: <b>' + viewCount.toLocaleString('vi-VN') + '</b></span>' +
+        '<button type="button" class="pd-inline-cmp' + cmpOn + '" data-cmp="' + p.id + '" title="Thêm vào so sánh"><i class="fa fa-plus-circle"></i> So sánh</button>' +
+      '</div>' +
       '<div class="meta">' +
         (p.brand ? '<span>Thương hiệu: <a href="' + listLink(p.category, p.brand) + '" style="color:#DA251D;font-weight:600">' + esc(p.brand) + '</a></span>' : '') +
         (p.origin ? '<span>Xuất xứ: <b>' + esc(p.origin) + '</b></span>' : '') +
         '<span>Tình trạng: <b class="pstock ' + stInfo.cls + '"><i class="fa ' + stInfo.icon + '"></i> ' + esc(stInfo.label) + '</b></span>' +
-        '<span>Mã SP: <b>' + p.id + '</b></span>' +
       '</div>' +
       (p.short && p.short.length ? '<ul class="speclist" style="margin-bottom:10px">' + p.short.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
       '<div class="pprice">' +
@@ -1373,6 +1620,7 @@
       '<div class="acts">' +
         (call ? '<button class="btn btn-red btn-lg" data-quote="' + p.id + '"><i class="fa fa-file-text-o"></i> Nhận báo giá tốt nhất</button>'
               : '<button class="btn btn-red btn-lg" data-add="' + p.id + '" data-buy="1"><i class="fa fa-shopping-cart"></i> Đặt mua ngay</button><button class="btn btn-line btn-lg" data-add="' + p.id + '"><i class="fa fa-cart-plus"></i> Thêm vào giỏ</button>') +
+        '<button type="button" class="btn btn-catalog btn-lg" data-catalog="' + p.id + '"><i class="fa fa-file-pdf-o"></i> Tải Catalog</button>' +
         '<a class="btn btn-lg" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" data-track="zalo"><i class="fa fa-comments"></i> Tư vấn Zalo</a>' +
         '<a class="btn btn-green btn-lg" href="' + tel(CFG.hotline) + '" data-track="hotline"><i class="fa fa-phone"></i> ' + CFG.hotline + '</a>' +
       '</div>' +
@@ -1391,7 +1639,13 @@
         '<li><i class="fa fa-check"></i>Hàng chính hãng 100%, đầy đủ chứng nhận xuất xứ & chất lượng (CO/CQ)</li>' +
         '<li><i class="fa fa-check"></i>Bảo hành 12 tháng theo tiêu chuẩn nhà sản xuất, bảo trì dài hạn</li>' +
         '<li><i class="fa fa-check"></i>Miễn phí vận chuyển, lắp đặt và hướng dẫn vận hành nội thành Hà Nội</li>' +
-      '</ul></div></div>' +
+      '</ul></div>' +
+      '<div class="pd-promo-box">' +
+        '<div class="pd-promo-head"><i class="fa fa-gift"></i> Khuyến Mại & Ưu Đãi Kèm Theo</div>' +
+        '<div class="pd-promo-body"><ul>' +
+          promos.map(function (pr) { return '<li><i class="fa fa-check-circle"></i><span>' + esc(pr) + '</span></li>'; }).join('') +
+        '</ul></div>' +
+      '</div></div>' +
       '<aside class="pd-support" aria-label="Hỗ trợ trực tuyến">' +
         '<div class="pd-sup-head"><span>Hỗ trợ trực tuyến</span><span class="pd-sup-rot-tag" id="pd-sup-rot-badge">Tự động xoay STT</span></div>' +
         '<div id="pd-sup-sales"></div>' +
@@ -1749,7 +2003,7 @@
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
-    header(); footer(); renderVisitorCounter(); renderNews(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
+    header(); footer(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
     if (PAGE === 'home') {
       initHome();
       if (typeof window.initHeroThreeScene === 'function') {

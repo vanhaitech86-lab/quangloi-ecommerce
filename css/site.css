@@ -526,8 +526,9 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .pcard .price{font-size:16px;font-weight:700;color:var(--red)}
 .pcard .price.call{color:#B45309;font-size:13.5px;font-weight:600}
 .pcard .price.call i{color:var(--red);margin-right:3px}
-.pcard .pact{display:grid;grid-template-columns:1fr auto auto;gap:5px;margin-top:8px}
-.pcard .pact .btn{padding:8px 9px;font-size:12px}
+.pcard .pact{display:grid;grid-template-columns:1fr auto auto;gap:4px;margin-top:8px}
+.pcard .pact .btn{padding:7px 7px;font-size:11.5px;white-space:nowrap}
+.btn-cmp{font-size:11px!important;padding:7px 7px!important}
 .btn-cmp.active{background:var(--ink);color:#fff;border-color:var(--ink)}
 
 /* 3D Tactile Buttons */
@@ -599,7 +600,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .news-body p{font-size:12.5px;color:var(--muted);line-height:1.45}
 .news-meta{margin-top:auto;font-size:11.5px;color:var(--red);font-weight:500;padding-top:6px}
 
-.brands{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;padding:18px}
+.brands{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;padding:18px}
 .brands .b{
   height:72px;border:1px solid var(--line);border-radius:var(--radius-sm);
   display:grid;place-items:center;padding:10px;background:#fff;box-shadow:var(--shadow-xs);transition:.22s;
@@ -1059,3 +1060,118 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .chat{left:8px;bottom:8px;height:78vh}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- Hover Quick-View Card (Specs & Khuyến mại) ---------- */
+#ql-hover-card{
+  position:fixed;z-index:260;width:350px;max-width:calc(100vw - 24px);
+  background:#fff;border:1.5px solid var(--red);border-radius:10px;
+  box-shadow:0 20px 44px rgba(15,23,42,.26);overflow:hidden;
+  pointer-events:none;opacity:0;visibility:hidden;
+  transform:translateY(4px) scale(.98);transition:opacity .14s ease,transform .14s ease,visibility .14s;
+}
+#ql-hover-card.show{opacity:1;visibility:visible;transform:translateY(0) scale(1)}
+.qhc-head{
+  background:linear-gradient(135deg,#B81C15,#DA251D);color:#fff;
+  padding:9px 13px;font-size:13.5px;font-weight:700;line-height:1.35;
+}
+.qhc-body{padding:11px 13px;font-size:12.5px;color:var(--text)}
+.qhc-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 0}
+.qhc-price{font-size:15px;font-weight:800;color:var(--red)}
+.qhc-vat{font-size:11px;color:#059669;font-weight:700;background:#ECFDF5;padding:1px 6px;border-radius:8px;border:1px solid #A7F3D0}
+.qhc-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:5px 0 8px;padding:5px 8px;border-radius:6px;background:#F8FAFC;border:1px solid var(--line-soft);
+  font-size:12px;color:#334155;
+}
+.qhc-sec{margin-top:7px;padding-top:7px;border-top:1px dashed var(--line)}
+.qhc-title{font-size:12px;font-weight:700;color:var(--ink);margin-bottom:4px;display:flex;align-items:center;gap:5px}
+.qhc-title i{color:var(--red)}
+.qhc-list{margin:0;padding:0;list-style:none}
+.qhc-list li{position:relative;padding:2px 0 2px 14px;line-height:1.4;font-size:12px;color:#475569}
+.qhc-list li::before{content:"•";position:absolute;left:2px;top:2px;color:var(--red);font-weight:900}
+.qhc-promo{background:#FFF8F8;border:1px dashed #FCA5A5;border-radius:7px;padding:7px 9px;margin-top:8px}
+.qhc-promo .qhc-title{color:var(--red);margin-bottom:3px}
+.qhc-promo .qhc-list li{color:#7F1D1D}
+
+/* ---------- Product Detail Enhancements (+So sánh, Khuyến mại, Tải Catalog) ---------- */
+.pd-meta-bar{
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
+  padding:8px 0;margin-bottom:8px;border-bottom:1px solid var(--line-soft);font-size:13px;color:var(--muted);
+}
+.pd-stars{color:#F59E0B;letter-spacing:1px;font-size:13.5px}
+.pd-inline-cmp{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:16px;
+  border:1px solid #FECACA;background:#FFF5F5;color:var(--red);font-size:12.5px;font-weight:700;
+  cursor:pointer;transition:.16s;
+}
+.pd-inline-cmp:hover,.pd-inline-cmp.active{background:var(--red);color:#fff;border-color:var(--red)}
+.pd-promo-box{
+  margin-top:14px;border:1.5px solid var(--red);border-radius:var(--radius);
+  overflow:hidden;background:#FFFDFD;box-shadow:var(--shadow-xs);
+}
+.pd-promo-head{
+  background:linear-gradient(135deg,#DA251D,#B81C15);color:#fff;
+  padding:7px 14px;font-size:13px;font-weight:800;letter-spacing:.4px;
+  display:flex;align-items:center;gap:7px;text-transform:uppercase;
+}
+.pd-promo-body{padding:11px 14px;font-size:13px;color:var(--ink)}
+.pd-promo-body ul{margin:0;padding:0;list-style:none}
+.pd-promo-body li{padding:3px 0;display:flex;align-items:flex-start;gap:7px;line-height:1.45}
+.pd-promo-body li i{color:#16A34A;margin-top:3px;flex-shrink:0}
+.btn-catalog{
+  background:linear-gradient(180deg,#EFF6FF,#DBEAFE);color:#1D4ED8;
+  border:1px solid #93C5FD;font-weight:700;
+}
+.btn-catalog:hover{background:#1D4ED8;color:#fff;border-color:#1D4ED8}
+
+/* ---------- Stats Banner (Những Con Số Biết Nói) ---------- */
+.stats-banner{
+  background:linear-gradient(135deg,#181D26 0%,#2D1214 55%,#7A110C 100%);
+  color:#fff;border-radius:var(--radius-lg);padding:26px 24px;margin:6px 0 4px;
+  box-shadow:0 16px 36px rgba(15,23,42,.22);border:1px solid rgba(255,255,255,.1);
+}
+.stats-head{text-align:center;margin-bottom:18px}
+.stats-kicker{
+  display:inline-block;padding:4px 12px;border-radius:16px;background:rgba(255,255,255,.12);
+  color:#FCA5A5;font-size:11.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;
+}
+.stats-head h2{font-size:22px;font-weight:800;color:#fff;margin-top:6px;letter-spacing:.5px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat-item{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  border-radius:var(--radius);padding:18px 12px;text-align:center;transition:.2s;
+}
+.stat-item:hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
+.stat-num{display:block;font-size:34px;font-weight:900;color:#FBBF24;line-height:1.1;margin-bottom:5px}
+.stat-lbl{display:block;font-size:13.5px;font-weight:600;color:#F1F5F9;text-transform:uppercase;letter-spacing:.3px}
+@media(max-width:768px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* ---------- Vinh Danh & Chứng Nhận Gallery ---------- */
+.awards-showcase{margin-top:20px;padding-top:18px;border-top:2px solid var(--red)}
+.awards-sh-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.awards-sh-head h3{font-size:17px;font-weight:800;color:var(--ink);text-transform:uppercase;display:flex;align-items:center;gap:8px;margin:0}
+.awards-sh-head h3 i{color:var(--red)}
+.awards-sh-sub{font-size:12.5px;color:var(--muted)}
+.awards-photo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.aw-photo-card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;display:flex;flex-direction:column;cursor:pointer;transition:.22s;
+  box-shadow:var(--shadow-xs);text-align:left;padding:0;
+}
+.aw-photo-card:hover{border-color:var(--red);transform:translateY(-4px);box-shadow:var(--shadow)}
+.aw-photo-wrap{
+  aspect-ratio:4/3;background:linear-gradient(135deg,#F8FAFC,#EFF6FF);
+  position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8px;
+}
+.aw-photo-wrap img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .25s ease}
+.aw-photo-card:hover .aw-photo-wrap img{transform:scale(1.06)}
+.aw-year-badge{
+  position:absolute;top:8px;left:8px;background:var(--red);color:#fff;
+  font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.2);
+}
+.aw-photo-body{padding:10px 12px;border-top:1px solid var(--line-soft);flex:1;display:flex;flex-direction:column;gap:4px}
+.aw-photo-title{font-size:13px;font-weight:700;color:var(--ink);line-height:1.35}
+.aw-photo-org{font-size:12px;color:var(--muted);line-height:1.35}
+@media(max-width:1024px){.awards-photo-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:680px){.awards-photo-grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+.aw-lightbox-img{width:100%;max-height:70vh;object-fit:contain;border-radius:8px;background:#F8FAFC;border:1px solid var(--line)}

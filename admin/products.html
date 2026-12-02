@@ -326,6 +326,16 @@
               </div>
             </div>
 
+            <div class="form-group">
+              <label class="form-label">Link Catalog PDF / Datasheet (Tùy chọn)</label>
+              <input type="text" id="prod-catalog" class="form-control" placeholder="URL file PDF hoặc để trống để tự tạo bảng in Catalog">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Khuyến Mại Riêng (Mỗi dòng 1 ưu đãi)</label>
+              <textarea id="prod-promo" class="form-control" rows="2" placeholder="VD: Giảm 3% mực in mua kèm&#10;Tặng 01 ram giấy A4 chính hãng"></textarea>
+            </div>
+
             <div class="form-group col-span-2">
               <label class="form-label">Thông Số Kỹ Thuật (Mỗi dòng 1 thông số)</label>
               <textarea id="prod-specs" class="form-control" rows="4" placeholder="Khổ giấy A4, A5&#10;Tốc độ in 18 trang/phút&#10;Cổng kết nối USB 2.0"></textarea>
@@ -567,11 +577,15 @@
         document.getElementById('prod-status').value = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
         document.getElementById('prod-image').value = p.image || '';
         document.getElementById('prod-video').value = p.videoUrl || (p.videoId ? `https://www.youtube.com/watch?v=${p.videoId}` : '');
+        document.getElementById('prod-catalog').value = p.catalogUrl || '';
+        document.getElementById('prod-promo').value = Array.isArray(p.promoText) ? p.promoText.join('\n') : (p.promoText || '');
         document.getElementById('prod-specs').value = Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || '');
         document.getElementById('prod-desc').value = p.description || p.shortDesc || '';
       } else {
         document.getElementById('prod-form-title').textContent = 'Thêm Sản Phẩm Mới';
         document.getElementById('prod-id').value = '';
+        document.getElementById('prod-catalog').value = '';
+        document.getElementById('prod-promo').value = '';
         document.getElementById('prod-stock').value = 10;
         document.getElementById('prod-status').value = 'Còn hàng';
       }
@@ -595,6 +609,8 @@
       const status = document.getElementById('prod-status').value;
       const image = document.getElementById('prod-image').value.trim();
       const videoUrl = document.getElementById('prod-video').value.trim();
+      const catalogUrl = document.getElementById('prod-catalog').value.trim();
+      const promoText = document.getElementById('prod-promo').value.trim();
       const specs = document.getElementById('prod-specs').value.trim();
       const description = document.getElementById('prod-desc').value.trim();
 
@@ -609,6 +625,8 @@
         status,
         image: image || 'img/site/logo.png',
         videoUrl: videoUrl || null,
+        catalogUrl: catalogUrl || null,
+        promoText: promoText || null,
         specs,
         description
       };
