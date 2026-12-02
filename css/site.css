@@ -602,11 +602,11 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 
 .brands{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;padding:18px}
 .brands .b{
-  height:72px;border:1px solid var(--line);border-radius:var(--radius-sm);
-  display:grid;place-items:center;padding:10px;background:#fff;box-shadow:var(--shadow-xs);transition:.22s;
+  height:78px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  display:grid;place-items:center;padding:8px 10px;background:#fff;box-shadow:var(--shadow-xs);transition:.22s;
 }
 .brands .b:hover{border-color:var(--red);box-shadow:var(--shadow-3d);transform:translateY(-3px)}
-.brands img{max-height:44px;max-width:125px;object-fit:contain}
+.brands img{max-height:52px;max-width:152px;width:auto;height:auto;object-fit:contain}
 
 /* ---------- SEO Footer Intro Block ---------- */
 .seo-box{padding:22px 24px;line-height:1.65;color:var(--text);font-size:13.8px}
