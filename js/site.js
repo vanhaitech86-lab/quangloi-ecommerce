@@ -139,7 +139,10 @@
   function inCat(id) { return P.filter(function (p) { return matchCat(p.category, id); }); }
   function brandsOf(list) {
     var m = {};
-    list.forEach(function (p) { if (p.brand) m[p.brand] = (m[p.brand] || 0) + 1; });
+    list.forEach(function (p) {
+      var br = p.brand ? String(p.brand).trim() : '';
+      if (br && !/^chính hãng$/i.test(br)) m[br] = (m[br] || 0) + 1;
+    });
     return Object.keys(m).map(function (b) { return { b: b, n: m[b] }; }).sort(function (a, b) { return b.n - a.n; });
   }
   function pricedFirst(list) {
@@ -624,32 +627,49 @@
       '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội và Fanpage">' +
         '<div class="container pfc-grid">' +
           '<div class="pfc-col">' +
-            '<h4>Bản đồ</h4>' +
+            '<h4><i class="fa fa-map-marker"></i> Bản đồ Showroom &amp; Kỹ thuật</h4>' +
             '<div class="pfc-map-box">' +
               '<a class="pfc-map-btn" href="' + mapsOpenUrl + '" target="_blank" rel="noopener">Mở trong Maps <i class="fa fa-external-link"></i></a>' +
               '<iframe loading="lazy" title="Bản đồ Công ty TNHH Thương mại và Dịch vụ Quảng Lợi" referrerpolicy="no-referrer-when-downgrade" src="' + mapsEmbedUrl + '"></iframe>' +
             '</div>' +
+            '<div class="pfc-addr"><i class="fa fa-building-o"></i><span>' + esc(CFG.address) + '</span></div>' +
           '</div>' +
           '<div class="pfc-col">' +
-            '<h4>Mạng xã hội</h4>' +
-            '<div class="pfc-social-list">' +
-              '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
-              '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
-              '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
-              '<a href="https://x.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#1DA1F2"><i class="fa fa-twitter"></i></span> Twitter</a>' +
+            '<h4><i class="fa fa-share-alt"></i> Kết nối &amp; Hỗ trợ nhanh</h4>' +
+            '<div class="pfc-card">' +
+              '<div class="pfc-social-list">' +
+                '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
+                '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> YouTube</a>' +
+                '<a href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pfc-social-ic" style="background:#0068FF;font-weight:800;font-size:10px">Zalo</span> Zalo OA</a>' +
+                '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
+              '</div>' +
+              '<div class="pfc-hours">' +
+                '<div><i class="fa fa-clock-o"></i><span>Giờ làm việc: <b>08:00 – 17:30</b> (Thứ 2 – Thứ 7)</span></div>' +
+                '<div><i class="fa fa-phone"></i><span>Hotline KD: <b>' + CFG.hotline + ' · ' + CFG.hotline2 + '</b></span></div>' +
+                '<div><i class="fa fa-wrench"></i><span>Hỗ trợ kỹ thuật: <b>(024) 3565 7495 · 098 778 2626</b></span></div>' +
+                '<div><i class="fa fa-envelope-o"></i><span>Email: <b>' + CFG.email + '</b></span></div>' +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div class="pfc-col">' +
-            '<h4>Fanpage Facebook</h4>' +
+            '<h4><i class="fa fa-facebook-square"></i> Fanpage &amp; Khách hàng tiêu biểu</h4>' +
             '<div class="pfc-fb-card">' +
               '<div class="pfc-fb-top">' +
                 '<img src="' + ROOT + 'img/site/logo.png" alt="Fanpage Quảng Lợi">' +
                 '<div>' +
                   '<a class="pfc-fb-name" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage">Thiết bị máy văn phòng Quảng Lợi</a>' +
-                  '<div class="pfc-fb-sub">417+ người theo dõi</div>' +
+                  '<div class="pfc-fb-sub">417+ người theo dõi · Tư vấn &amp; báo giá trong 5 phút</div>' +
                 '</div>' +
               '</div>' +
-              '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
+              '<div class="pfc-fb-actions">' +
+                '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
+                '<a class="pfc-fb-btn" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments" style="color:#0068FF"></i> Chat Zalo ngay</a>' +
+              '</div>' +
+              '<div class="pfc-partners">' +
+                '<strong>Đối tác &amp; Khách hàng tin dùng từ năm 2002</strong>' +
+                'Cung cấp thiết bị CO/CQ &amp; VAT cho Bộ Tài Chính, Bộ KH&amp;ĐT, Viện Dầu Khí, Tổng công ty Sông Đà &amp; 1.000+ doanh nghiệp.' +
+                '<br><a href="' + ROOT + 'pages/about.html">Xem hồ sơ năng lực &amp; 12 Vinh danh »</a>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1415,14 +1435,14 @@
       var cur = list.slice((state.page - 1) * per, state.page * per);
 
       var base = P.filter(function (p) { return !state.q || norm(p.name).indexOf(norm(state.q)) > -1; });
-      $('#f-cats').innerHTML = '<label><input type="radio" name="fc" value=""' + (!state.cat ? ' checked' : '') + '> <span>Tất cả danh mục</span> <span class="cnt">' + base.length + '</span></label>' +
+      $('#f-cats').innerHTML = '<label><input type="radio" name="fc" value=""' + (!state.cat ? ' checked' : '') + '> <span>Tất cả danh mục</span></label>' +
         CATS.map(function (c) {
           var n = base.filter(function (p) { return matchCat(p.category, c.id); }).length; if (!n) return '';
-          return '<label><input type="radio" name="fc" value="' + c.id + '"' + (state.cat === c.id ? ' checked' : '') + '> <span>' + esc(c.name) + '</span> <span class="cnt">' + n + '</span></label>';
+          return '<label><input type="radio" name="fc" value="' + c.id + '"' + (state.cat === c.id ? ' checked' : '') + '> <span>' + esc(c.name) + '</span></label>';
         }).join('');
       var bl = brandsOf(filtered(true));
       $('#f-brands').innerHTML = bl.length ? '<label><input type="radio" name="fb" value=""' + (!state.brand ? ' checked' : '') + '> <span>Tất cả thương hiệu</span></label>' +
-        bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (state.brand === x.b ? ' checked' : '') + '> <span>' + esc(x.b) + '</span> <span class="cnt">' + x.n + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
+        bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (state.brand === x.b ? ' checked' : '') + '> <span>' + esc(x.b) + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
       $('#f-price').innerHTML = RANGES.map(function (r) { return '<label><input type="radio" name="fp" value="' + r[0] + '"' + (state.price === r[0] ? ' checked' : '') + '> <span>' + r[1] + '</span></label>'; }).join('');
 
       var title = buildTitle();
@@ -1538,12 +1558,11 @@
     var call = !p.price || stInfo.label !== 'Còn hàng';
     var listPrice = p.listPrice || p.oldPrice || 0;
     var vidId = getProductVideoId(p);
-    var peers = findComparablePeers(p);
-    var sameCatOptions = P.filter(function (x) { return x.id !== p.id && x.category === p.category; }).slice(0, 40);
     var ytSearch = CFG.youtube;
     var viewCount = 1280 + ((parseInt(String(p.id).replace(/\D/g, ''), 10) || 12) * 19);
     var promos = getProductPromos(p);
     var cmpOn = Compare.has(p.id) ? ' active' : '';
+    var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';
     root.innerHTML =
       '<div class="pd"><div>' +
         '<div class="pd-view-toggle">' +
@@ -1574,10 +1593,20 @@
       '</div>' +
       (p.short && p.short.length ? '<ul class="speclist" style="margin-bottom:10px">' + p.short.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
       '<div class="pprice">' +
-        (listPrice > 0 ? '<div style="font-size:13px;color:#64748B;margin-bottom:2px">Giá niêm yết: <span style="text-decoration:line-through">' + money(listPrice) + '</span></div>' : '') +
-        (!p.price || stInfo.label === 'Liên hệ'
-          ? '<strong>Liên hệ báo giá</strong><small>Tình trạng: ' + esc(stInfo.label) + ' · Cam kết giá đại lý cấp 1 tốt nhất</small>'
-          : '<strong>Giá bán: ' + money(p.price) + '</strong><small>Tình trạng: ' + esc(stInfo.label) + ' · Hỗ trợ xuất hóa đơn GTGT (VAT) & hồ sơ thầu</small>') +
+        '<div class="pd-price-table">' +
+          '<span class="pd-price-lbl">Giá niêm yết:</span>' +
+          (listPrice > 0
+            ? '<del class="pd-old-val">' + money(listPrice) + '</del>'
+            : (p.price && stInfo.label !== 'Liên hệ'
+              ? '<span class="pd-list-note">' + money(p.price) + '</span>'
+              : '<span class="pd-list-note">Liên hệ hãng</span>')) +
+          '<span class="pd-price-lbl">Giá khuyến mại:</span>' +
+          '<span class="pd-new-wrap">' +
+            (!p.price || stInfo.label === 'Liên hệ'
+              ? '<strong class="pd-new-val">Liên hệ báo giá</strong><span class="pd-vat-tag">[Hỗ trợ xuất hóa đơn VAT]</span>'
+              : '<strong class="pd-new-val">' + money(p.price) + '</strong><span class="pd-vat-tag">[Giá đã có VAT]</span>') +
+          '</span>' +
+        '</div>' +
       '</div>' +
       (call ? '' : '<div style="margin-bottom:14px;display:flex;align-items:center;gap:12px"><b>Số lượng:</b><span class="qty"><button type="button" id="q-" aria-label="Giảm">−</button><input id="pd-qty" value="1" inputmode="numeric" aria-label="Số lượng"><button type="button" id="q+" aria-label="Tăng">+</button></span></div>') +
       '<div class="acts">' +
@@ -1586,17 +1615,6 @@
         '<button type="button" class="btn btn-catalog btn-lg" data-catalog="' + p.id + '"><i class="fa fa-file-pdf-o"></i> Tải Catalog</button>' +
         '<a class="btn btn-lg" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" data-track="zalo"><i class="fa fa-comments"></i> Tư vấn Zalo</a>' +
         '<a class="btn btn-green btn-lg" href="' + tel(CFG.hotline) + '" data-track="hotline"><i class="fa fa-phone"></i> ' + CFG.hotline + '</a>' +
-      '</div>' +
-      '<div class="pd-compare-box">' +
-        '<h4><i class="fa fa-balance-scale" style="color:#DA251D"></i> So sánh nhanh sự khác biệt với dòng máy tương đương</h4>' +
-        '<div class="pd-compare-chips">' +
-          peers.map(function (pr) {
-            return '<button type="button" class="pd-cmp-chip" data-open-compare="' + p.id + ',' + pr.id + '"><i class="fa fa-exchange"></i> So với <b>' + esc(pr.name.replace(/Máy (in laser|photocopy|scan|hủy|hút ẩm)\s*/i, '')) + '</b></button>';
-          }).join('') +
-          '<select class="pd-cmp-select" id="pd-cmp-pick"><option value="">+ Chọn model khác để so sánh...</option>' +
-            sameCatOptions.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') +
-          '</select>' +
-        '</div>' +
       '</div>' +
       '<div class="perks"><b><i class="fa fa-shield"></i> Quyền lợi khi mua hàng tại Tổng đại lý Quảng Lợi</b><ul>' +
         '<li><i class="fa fa-check"></i>Hàng chính hãng 100%, đầy đủ chứng nhận xuất xứ & chất lượng (CO/CQ)</li>' +
@@ -1619,7 +1637,7 @@
               '<span class="pd-sup-name">' + esc(t.name) + ':</span>' +
               '<div>' + t.phones.map(function (ph) { return '<a class="pd-sup-phone" style="margin-right:8px" href="' + tel(ph) + '" data-track="hotline">' + esc(ph) + '</a>'; }).join('') + '</div>' +
             '</div>' +
-            '<a class="pd-zalo-btn" href="' + t.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pd-zalo-ic">Zalo</span> Chat để nhận tư vấn</a>' +
+            '<a class="pd-zalo-btn" href="' + t.zalo + '" target="_blank" rel="noopener" data-track="zalo">' + zaloLogoSvg + '<span class="pd-zalo-txt">Chat để nhận tư vấn</span></a>' +
           '</div>';
         }).join('') +
       '</aside></div>' +
@@ -1667,7 +1685,7 @@
               '<span class="pd-sup-name">' + esc(s.name) + ':</span>' +
               '<a class="pd-sup-phone" href="' + tel(s.phone) + '" data-track="hotline">' + esc(s.phone) + '</a>' +
             '</div>' +
-            '<a class="pd-zalo-btn" href="' + s.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pd-zalo-ic">Zalo</span> Chat để nhận tư vấn</a>' +
+            '<a class="pd-zalo-btn" href="' + s.zalo + '" target="_blank" rel="noopener" data-track="zalo">' + zaloLogoSvg + '<span class="pd-zalo-txt">Chat để nhận tư vấn</span></a>' +
           '</div>';
         }
         supSalesHost.innerHTML = html;
@@ -1691,12 +1709,6 @@
       $$('.tabs button').forEach(function (b) { b.classList.remove('on'); }); $$('.tabpane').forEach(function (b) { b.classList.remove('on'); });
       t.classList.add('on'); $('#' + t.getAttribute('data-tab')).classList.add('on');
     });
-    var cmpPick = $('#pd-cmp-pick');
-    if (cmpPick) {
-      cmpPick.addEventListener('change', function () {
-        if (cmpPick.value) { Compare.open([p.id, cmpPick.value]); cmpPick.value = ''; }
-      });
-    }
     var qi = $('#pd-qty'); if (qi) {
       $('#q-').onclick = function () { qi.value = Math.max(1, (parseInt(qi.value, 10) || 1) - 1); };
       $('#q\\+').onclick = function () { qi.value = Math.min(99, (parseInt(qi.value, 10) || 1) + 1); };
@@ -1935,10 +1947,48 @@
     var pre = qs('product'); if (pre && f.product) f.product.value = pre;
   }
 
+  /* ---------- Hiệu ứng đếm số từ 1 (Những Con Số Biết Nói) ---------- */
+  function initStatsCounter() {
+    var nums = $$('.stat-num[data-count]');
+    if (!nums.length) return;
+    function runCount(el) {
+      if (el.getAttribute('data-done')) return;
+      el.setAttribute('data-done', '1');
+      var target = parseInt(el.getAttribute('data-count'), 10) || 1;
+      var suffix = el.getAttribute('data-suffix') || '';
+      var dur = 1400;
+      var start = null;
+      function step(ts) {
+        if (!start) start = ts;
+        var p = Math.min(1, (ts - start) / dur);
+        var eased = 1 - Math.pow(1 - p, 3);
+        var val = Math.max(1, Math.round(1 + (target - 1) * eased));
+        el.textContent = val + suffix;
+        if (p < 1) requestAnimationFrame(step);
+        else el.textContent = target + suffix;
+      }
+      el.textContent = '1' + suffix;
+      requestAnimationFrame(step);
+    }
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            runCount(en.target);
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.25 });
+      nums.forEach(function (el) { io.observe(el); });
+    } else {
+      nums.forEach(runCount);
+    }
+  }
+
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
-    header(); footer(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
+    header(); footer(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); initStatsCounter(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
     if (PAGE === 'home') initHome();
     if (PAGE === 'products') initProducts();
     if (PAGE === 'detail') initDetail();
