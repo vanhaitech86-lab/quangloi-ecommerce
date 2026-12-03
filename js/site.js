@@ -1606,7 +1606,7 @@
           '<span class="pd-price-lbl">Giá khuyến mại:</span>' +
           '<span class="pd-new-wrap">' +
             (!p.price || stInfo.label === 'Liên hệ'
-              ? '<strong class="pd-new-val">Liên hệ báo giá</strong><span class="pd-vat-tag">[Hỗ trợ xuất hóa đơn VAT]</span>'
+              ? '<strong class="pd-new-val">Liên hệ báo giá</strong><span class="pd-vat-tag">[Giá đã có VAT]</span>'
               : '<strong class="pd-new-val">' + money(p.price) + '</strong><span class="pd-vat-tag">[Giá đã có VAT]</span>') +
           '</span>' +
         '</div>' +
