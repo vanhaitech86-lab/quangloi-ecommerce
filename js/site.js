@@ -1496,9 +1496,12 @@
     var arr = Array.isArray(lines) ? lines : (lines ? String(lines).split('\n') : []);
     if (!arr.length) return '<p class="note">Thông số kỹ thuật chi tiết đang được cập nhật. Quý khách vui lòng gọi <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> để được kỹ sư tư vấn trực tiếp.</p>';
     return '<table class="spec"><tbody>' + arr.map(function (l) {
-      var i = l.indexOf(':');
-      if (i > 0 && i < 60) return '<tr><td>' + esc(l.slice(0, i).trim()) + '</td><td>' + esc(l.slice(i + 1).trim()) + '</td></tr>';
-      return '<tr><td colspan="2">' + esc(l) + '</td></tr>';
+      var txt = String(l || '').trim();
+      if (!txt) return '';
+      var i = txt.indexOf(':');
+      if (i > 0 && i < 60 && txt.length - i > 1) return '<tr><td>' + esc(txt.slice(0, i).trim()) + '</td><td>' + esc(txt.slice(i + 1).trim()) + '</td></tr>';
+      var isHeading = txt.length <= 75 && !/[.!?]$/.test(txt);
+      return '<tr class="' + (isHeading ? 'spec-sec' : 'spec-note') + '"><td colspan="2">' + esc(txt) + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
   function getProductVideoId(p) {

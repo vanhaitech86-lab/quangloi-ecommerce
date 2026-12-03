@@ -760,10 +760,12 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .tabs button.on{background:linear-gradient(135deg,var(--red-dark),var(--red));color:#fff}
 .tabpane{display:none;background:#fff;padding:22px;border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow-xs)}
 .tabpane.on{display:block}
-table.spec{width:100%;border-collapse:collapse;font-size:13.8px}
-table.spec td{padding:10px 14px;border:1px solid var(--line);vertical-align:top;font-weight:400;color:var(--text)}
+table.spec{width:100%;border-collapse:collapse;font-family:'Roboto','Be Vietnam Pro',Arial,sans-serif;font-size:13.8px}
+table.spec td{padding:10px 14px;border:1px solid var(--line);vertical-align:top;font-weight:400;color:#334155}
 table.spec tr:nth-child(odd){background:#F8FAFC}
-table.spec td:first-child{width:34%;font-weight:400;color:var(--ink)}
+table.spec td:first-child:not([colspan]){width:34%;font-weight:700;color:#0F172A}
+table.spec tr.spec-sec td{font-weight:700;color:#0F172A}
+table.spec tr.spec-note td{font-weight:400;color:#334155}
 .speclist li{padding:7px 4px 7px 22px;border-bottom:1px dashed var(--line);position:relative}
 .speclist li:last-child{border-bottom:0}
 .speclist li::before{content:"\f00c";font-family:FontAwesome;color:var(--green);position:absolute;left:2px}
