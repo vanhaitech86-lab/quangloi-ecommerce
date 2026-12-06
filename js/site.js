@@ -588,7 +588,7 @@
           '<a href="' + listLink('may-scan') + '">Máy scan</a>' +
           '<a href="' + listLink('hut-am') + '">Máy hút ẩm</a>' +
           '<a class="' + act('rental') + '" href="' + ROOT + 'pages/rental-service.html">Cho thuê máy</a>' +
-          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Về Quảng Lợi</a>' +
+          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Giới thiệu Cty Quảng Lợi</a>' +
           '<a class="' + act('contact') + '" href="' + ROOT + 'pages/contact.html">Liên hệ</a>' +
           '<a href="' + ROOT + 'admin/index.html"><i class="fa fa-cogs"></i> Quản trị</a>' +
         '</div>' +
@@ -690,7 +690,7 @@
           CATS.map(function (c) { return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '">' + esc(c.name) + '</a></li>'; }).join('') +
         '</ul></div>' +
         '<div><h4>Chính sách & Quản trị</h4><ul>' +
-          '<li><a href="' + ROOT + 'pages/about.html">Về Quảng Lợi</a></li>' +
+          '<li><a href="' + ROOT + 'pages/about.html">Giới thiệu Cty Quảng Lợi</a></li>' +
           '<li><a href="' + ROOT + 'pages/rental-service.html">Dịch vụ cho thuê máy photocopy</a></li>' +
           '<li><a href="' + ROOT + 'pages/contact.html">Chính sách bảo hành & vận chuyển</a></li>' +
           '<li><a href="' + ROOT + 'pages/contact.html">Liên hệ & Nhận báo giá dự án</a></li>' +
@@ -1185,8 +1185,8 @@
     { year: '2015', title: 'Top 100 Giải Thưởng Thương Hiệu Vàng Thăng Long Lần III', org: 'Hiệp hội Doanh nghiệp & Bảo vệ Người tiêu dùng Hà Nội', img: 'img/awards/giai-thuong-thuong-hieu-vang.jpg' },
     { year: '2015', title: 'Bảng Vàng & Lễ Trao Giải Thương Hiệu Vàng Thăng Long', org: 'Vinh danh doanh nghiệp tiêu biểu Thủ đô 2015', img: 'img/awards/thuong-hieu-vang.jpg' },
     { year: '2013', title: 'Cúp Ngôi Sao Pha Lê Canon – Xuất Sắc Ngành Hàng Copier', org: 'Hội nghị Đại lý Canon Toàn quốc 2013', img: 'img/awards/cup2013.jpg' },
-    { year: '2013', title: 'Chứng nhận Đại Lý Bạc Canon & Lê Bảo Minh 2013', org: 'Canon Marketing Vietnam & Lê Bảo Minh', img: 'img/awards/dai-ly-bac.jpg' },
-    { year: '2012', title: 'Đại Lý Bán Hàng Xuất Sắc Nhất Miền Bắc – Máy Photocopy Canon', org: 'Lê Bảo Minh – Nhà phân phối chính thức Canon tại Việt Nam', img: 'img/awards/le-bao-minh.png' },
+    { year: '2013', title: 'Chứng nhận Đại Lý Bạc Canon – Công ty Quảng Lợi 2013', org: 'Canon Marketing Vietnam · Công ty TNHH TM & DV Quảng Lợi', img: 'img/awards/dai-ly-bac.jpg' },
+    { year: '2012', title: 'Đại Lý Bán Hàng Xuất Sắc Nhất Miền Bắc – Máy Photocopy Canon', org: 'Công ty TNHH TM & DV Quảng Lợi – Tổng đại lý Canon tại miền Bắc', img: 'img/awards/le-bao-minh.png' },
     { year: '2010', title: 'Giải Nhì Kinh Doanh Máy Photocopy Bảng A – Canon Singapore', org: 'Canon Singapore Pte. Ltd. · Lễ vinh danh đối tác', img: 'img/awards/doat-giai-nhi.jpg' }
   ];
 
