@@ -36,10 +36,10 @@
     leadEndpoint: '',
     bank: {
       bin: '970436',
-      name: 'Vietcombank - Ngân hàng TMCP Ngoại Thương Việt Nam',
-      account: '0011001932648',
-      holder: 'CONG TY TNHH TM VA DV QUANG LOI',
-      branch: 'Sở Giao Dịch Hà Nội'
+      name: 'Vietcombank - Sở giao dịch',
+      account: '0011004305358',
+      holder: 'CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI',
+      branch: 'Sở giao dịch'
     },
     momo: {
       phone: '0913524260',
@@ -527,7 +527,8 @@
   function catListHTML() {
     return '<ul class="catlist">' + CATS.map(function (c) {
       var list = inCat(c.id); if (!list.length && c.id !== 'cho-thue') return '';
-      var br = brandsOf(list).slice(0, 12);
+      var noSub = c.id === 'vat-tu-may-in' || c.id === 'vat-tu-may-photo' || c.id === 'cho-thue';
+      var br = noSub ? [] : brandsOf(list).slice(0, 12);
       var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid">' +
         br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span></a>'; }).join('') +
         '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
@@ -623,52 +624,57 @@
     var el = $('#ql-foot'); if (!el) return;
     var mapsOpenUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội');
     var mapsEmbedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội') + '&output=embed';
-    el.innerHTML =
-      '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội và Fanpage">' +
+      var tcbLogo = '<svg viewBox="0 0 110 32" width="76" height="22" aria-label="Techcombank"><g transform="translate(2,4)"><polygon points="10,2 18,10 10,18 2,10" fill="none" stroke="#E21E26" stroke-width="2.4"/><polygon points="16,6 24,14 16,22 8,14" fill="none" stroke="#E21E26" stroke-width="2.4"/></g><text x="32" y="19" font-family="Arial,sans-serif" font-weight="900" font-size="10.2" fill="#1E293B">TECHCOMBANK</text></svg>';
+      var vcbLogo = '<svg viewBox="0 0 110 32" width="76" height="22" aria-label="Vietcombank"><g transform="translate(2,5)"><polygon points="11,1 21,19 1,19" fill="#007A3E"/><polygon points="11,6 16,16 6,16" fill="#fff"/></g><text x="27" y="20" font-family="Arial,sans-serif" font-weight="800" font-size="12" fill="#007A3E">Vietcombank</text></svg>';
+      el.innerHTML =
+      '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội, Fanpage và Tài khoản ngân hàng">' +
         '<div class="container pfc-grid">' +
           '<div class="pfc-col">' +
-            '<h4><i class="fa fa-map-marker"></i> Bản đồ Showroom &amp; Kỹ thuật</h4>' +
+            '<h4>Bản đồ</h4>' +
             '<div class="pfc-map-box">' +
               '<a class="pfc-map-btn" href="' + mapsOpenUrl + '" target="_blank" rel="noopener">Mở trong Maps <i class="fa fa-external-link"></i></a>' +
               '<iframe loading="lazy" title="Bản đồ Công ty TNHH Thương mại và Dịch vụ Quảng Lợi" referrerpolicy="no-referrer-when-downgrade" src="' + mapsEmbedUrl + '"></iframe>' +
             '</div>' +
-            '<div class="pfc-addr"><i class="fa fa-building-o"></i><span>' + esc(CFG.address) + '</span></div>' +
           '</div>' +
           '<div class="pfc-col">' +
-            '<h4><i class="fa fa-share-alt"></i> Kết nối &amp; Hỗ trợ nhanh</h4>' +
-            '<div class="pfc-card">' +
-              '<div class="pfc-social-list">' +
-                '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
-                '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> YouTube</a>' +
-                '<a href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><span class="pfc-social-ic" style="background:#0068FF;font-weight:800;font-size:10px">Zalo</span> Zalo OA</a>' +
-                '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
-              '</div>' +
-              '<div class="pfc-hours">' +
-                '<div><i class="fa fa-clock-o"></i><span>Giờ làm việc: <b>08:00 – 17:30</b> (Thứ 2 – Thứ 7)</span></div>' +
-                '<div><i class="fa fa-phone"></i><span>Hotline KD: <b>' + CFG.hotline + ' · ' + CFG.hotline2 + '</b></span></div>' +
-                '<div><i class="fa fa-wrench"></i><span>Hỗ trợ kỹ thuật: <b>(024) 3565 7495 · 098 778 2626</b></span></div>' +
-                '<div><i class="fa fa-envelope-o"></i><span>Email: <b>' + CFG.email + '</b></span></div>' +
-              '</div>' +
+            '<h4>Mạng xã hội</h4>' +
+            '<div class="pfc-social-list">' +
+              '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
+              '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
+              '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
+              '<a href="https://x.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#1DA1F2"><i class="fa fa-twitter"></i></span> Twitter</a>' +
             '</div>' +
           '</div>' +
           '<div class="pfc-col">' +
-            '<h4><i class="fa fa-facebook-square"></i> Fanpage &amp; Khách hàng tiêu biểu</h4>' +
+            '<h4>Fanpage Facebook</h4>' +
             '<div class="pfc-fb-card">' +
               '<div class="pfc-fb-top">' +
                 '<img src="' + ROOT + 'img/site/logo.png" alt="Fanpage Quảng Lợi">' +
                 '<div>' +
                   '<a class="pfc-fb-name" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage">Thiết bị máy văn phòng Quảng Lợi</a>' +
-                  '<div class="pfc-fb-sub">417+ người theo dõi · Tư vấn &amp; báo giá trong 5 phút</div>' +
+                  '<div class="pfc-fb-sub">417+ người theo dõi</div>' +
                 '</div>' +
               '</div>' +
-              '<div class="pfc-fb-actions">' +
-                '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
-                '<a class="pfc-fb-btn" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments" style="color:#0068FF"></i> Chat Zalo ngay</a>' +
+              '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
+            '</div>' +
+          '</div>' +
+          '<div class="pfc-col">' +
+            '<h4>Tài khoản ngân hàng</h4>' +
+            '<div class="pfc-bank-card">' +
+              '<div class="pfc-bank-holder">Công ty TNHH Thương mại và Dịch vụ Quảng Lợi</div>' +
+              '<div class="pfc-bank-row">' +
+                '<div class="pfc-bank-logo">' + tcbLogo + '</div>' +
+                '<div class="pfc-bank-info">' +
+                  '<div class="pfc-bank-stk">STK: 103 21 36 76 013 <button type="button" class="pfc-bank-copy" data-copy="103213676013" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
+                  '<div class="pfc-bank-desc">Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội</div>' +
+                '</div>' +
               '</div>' +
-              '<div class="pfc-partners">' +
-                '<strong>Đối tác &amp; Khách hàng tin dùng từ năm 2002</strong>' +
-                'Cung cấp thiết bị CO/CQ &amp; VAT cho Bộ Tài Chính, Bộ KH&amp;ĐT, Viện Dầu Khí, Tổng công ty Sông Đà &amp; 1.000+ doanh nghiệp.' +
-                '<br><a href="' + ROOT + 'pages/about.html">Xem hồ sơ năng lực &amp; 12 Vinh danh »</a>' +
+              '<div class="pfc-bank-row">' +
+                '<div class="pfc-bank-logo">' + vcbLogo + '</div>' +
+                '<div class="pfc-bank-info">' +
+                  '<div class="pfc-bank-stk">STK: 0011004305358 <button type="button" class="pfc-bank-copy" data-copy="0011004305358" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
+                  '<div class="pfc-bank-desc">Ngân hàng Thương mại Vietcombank - Sở giao dịch</div>' +
+                '</div>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -1324,7 +1330,7 @@
       a.href = f ? plink(f) : listLink('may-photocopy');
     });
     var blocks = [
-      { t: 'Máy Photocopy Chính Hãng', icon: 'fa-files-o', cats: ['may-photocopy'] },
+      { t: 'Máy Photocopy Chính Hãng', icon: 'fa-files-o', cats: ['may-photocopy'], brandOrder: ['Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Sharp', 'Kyocera'] },
       { t: 'Máy In Văn Phòng', icon: 'fa-print', cats: ['may-in'] },
       { t: 'Máy Scan & Máy Hủy Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan', 'may-huy'] },
       { t: 'Máy Hút Ẩm & Lọc Không Khí', icon: 'fa-tint', cats: ['hut-am'] },
@@ -1350,7 +1356,9 @@
             return '<button data-subcat="' + st.id + '">' + esc(st.label) + '</button>';
           }).join('');
       } else {
-        var br = brandsOf(list).slice(0, 6);
+        var br = b.brandOrder
+          ? b.brandOrder.map(function (name) { return { b: name }; })
+          : brandsOf(list).filter(function (x) { return !/^xerox$/i.test(x.b); }).slice(0, 6);
         tabsHtml = '<button class="on" data-brand="">Nổi bật</button>' + br.map(function (x) { return '<button data-brand="' + esc(x.b) + '">' + esc(x.b) + '</button>'; }).join('');
       }
       return '<section class="section" data-b="' + i + '"><div class="sec-head"><h2 class="sec-title"><i class="fa ' + b.icon + '"></i> ' + esc(b.t) + '</h2>' +
@@ -1362,9 +1370,13 @@
       var b = blocks[+sec.getAttribute('data-b')];
       var list = pricedFirst(P.filter(function (p) {
         if (subcat) return p.category === subcat;
-        return b.cats.indexOf(p.category) > -1 && (!brand || p.brand === brand);
+        return b.cats.indexOf(p.category) > -1 && (!brand || (p.brand && p.brand.toLowerCase() === brand.toLowerCase()));
       }));
-      $('.sec-body', sec).innerHTML = grid(list.slice(0, 10));
+      if (!list.length && brand) {
+        $('.sec-body', sec).innerHTML = '<div class="empty"><i class="fa fa-print" style="color:#DA251D"></i><p>Các dòng máy <b>' + esc(brand) + '</b> chính hãng đang được cập nhật giá đại lý mới nhất.</p><br><button type="button" class="btn btn-red" data-lead="Báo giá thiết bị ' + esc(brand) + ' chính hãng" data-title="Nhận báo giá ' + esc(brand) + ' chính hãng"><i class="fa fa-file-text-o"></i> Nhận báo giá ' + esc(brand) + ' ngay</button></div>';
+      } else {
+        $('.sec-body', sec).innerHTML = grid(list.slice(0, 10));
+      }
     }
     $$('.section[data-b]', host).forEach(function (s) { fill(s, '', ''); });
     host.addEventListener('click', function (e) {

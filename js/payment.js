@@ -10,21 +10,21 @@
   const PaymentConfig = {
     banks: [
       {
-        id: "vcb",
-        bankName: "Vietcombank (Ngân hàng Ngoại Thương Việt Nam)",
-        accountNumber: "0011001932648",
-        accountName: "CÔNG TY TNHH TM VÀ DV QUẢNG LỢI",
-        branch: "Sở Giao Dịch Hà Nội",
-        bin: "970436",
+        id: "tcb",
+        bankName: "Techcombank - CN Nam Hà Nội",
+        accountNumber: "103 21 36 76 013",
+        accountName: "Công ty TNHH Thương mại và Dịch vụ Quảng Lợi",
+        branch: "Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội",
+        bin: "970407",
         logo: "fa-building-columns"
       },
       {
-        id: "tcb",
-        bankName: "Techcombank (Ngân hàng Kỹ Thương Việt Nam)",
-        accountNumber: "19033682910016",
-        accountName: "CÔNG TY TNHH TM VÀ DV QUẢNG LỢI",
-        branch: "Thăng Long - Hà Nội",
-        bin: "970407",
+        id: "vcb",
+        bankName: "Vietcombank - Sở giao dịch",
+        accountNumber: "0011004305358",
+        accountName: "Công ty TNHH Thương mại và Dịch vụ Quảng Lợi",
+        branch: "Ngân hàng Thương mại Vietcombank - Sở giao dịch",
+        bin: "970436",
         logo: "fa-building-columns"
       }
     ],
