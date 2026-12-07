@@ -671,7 +671,7 @@
               '<div class="pfc-bank-row">' +
                 '<div class="pfc-bank-logo">' + tcbLogo + '</div>' +
                 '<div class="pfc-bank-info">' +
-                  '<div class="pfc-bank-stk">STK: 103 21 36 76 013 <button type="button" class="pfc-bank-copy" data-copy="103213676013" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
+                  '<div class="pfc-bank-stk">STK: 103 21 36 36 76 013 <button type="button" class="pfc-bank-copy" data-copy="10321363676013" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
                   '<div class="pfc-bank-desc">Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội</div>' +
                 '</div>' +
               '</div>' +

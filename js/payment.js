@@ -12,7 +12,7 @@
       {
         id: "tcb",
         bankName: "Techcombank - CN Nam Hà Nội",
-        accountNumber: "103 21 36 76 013",
+        accountNumber: "103 21 36 36 76 013",
         accountName: "Công ty TNHH Thương mại và Dịch vụ Quảng Lợi",
         branch: "Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội",
         bin: "970407",
