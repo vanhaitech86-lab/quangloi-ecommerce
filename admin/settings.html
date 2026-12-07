@@ -230,6 +230,35 @@
               </form>
             </div>
 
+            <!-- 2B. SERVICE BANNERS SETTINGS -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">
+                  <i class="fa-solid fa-images"></i>
+                  Quản Lý 3 Ảnh Banner Dịch Vụ Trang Chủ
+                </div>
+              </div>
+              <form id="form-settings-banners">
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label class="form-label">Banner 1 — Cho Thuê Máy Photocopy (Đường dẫn ảnh hoặc URL)</label>
+                  <input type="text" id="setting-svc-banner1" class="form-control" placeholder="img/site/banner-dich-vu-1.png">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label class="form-label">Banner 2 — Bảo Trì &amp; Sửa Chữa Tận Nơi</label>
+                  <input type="text" id="setting-svc-banner2" class="form-control" placeholder="img/site/banner-dich-vu-2.png">
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label class="form-label">Banner 3 — Cung Cấp Dự Án &amp; Cơ Quan</label>
+                  <input type="text" id="setting-svc-banner3" class="form-control" placeholder="img/site/banner-dich-vu-3.png">
+                </div>
+                <div style="margin-top: 14px; text-align: right;">
+                  <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Ảnh Banner Dịch Vụ
+                  </button>
+                </div>
+              </form>
+            </div>
+
             <!-- 3. NOTIFICATION SETTINGS -->
             <div class="card">
               <div class="card-header">
@@ -454,6 +483,10 @@
       // Bank settings submit
       document.getElementById('form-settings-bank').addEventListener('submit', handleSaveBank);
 
+      // Service banners submit
+      const formBanners = document.getElementById('form-settings-banners');
+      if (formBanners) formBanners.addEventListener('submit', handleSaveBanners);
+
       // Notification settings submit
       document.getElementById('form-settings-notifications').addEventListener('submit', handleSaveNotifications);
 
@@ -580,6 +613,14 @@
       document.getElementById('setting-bank-holder').value = s.bankHolder || '';
       document.getElementById('setting-bank-branch').value = s.bankBranch || '';
 
+      // Service Banners
+      const b1 = document.getElementById('setting-svc-banner1');
+      const b2 = document.getElementById('setting-svc-banner2');
+      const b3 = document.getElementById('setting-svc-banner3');
+      if (b1) b1.value = s.svcBanner1 || 'img/site/banner-dich-vu-1.png';
+      if (b2) b2.value = s.svcBanner2 || 'img/site/banner-dich-vu-2.png';
+      if (b3) b3.value = s.svcBanner3 || 'img/site/banner-dich-vu-3.png';
+
       // Notifications
       document.getElementById('setting-notify-email').value = s.notifyEmail || '';
       document.getElementById('notify-orders').checked = s.notifyOrders !== false;
@@ -614,6 +655,16 @@
 
       QLAdmin.DataStore.saveSettings(s);
       QLAdmin.showToast('Thành công', 'Đã lưu thông tin tài khoản ngân hàng!', 'success');
+    }
+
+    function handleSaveBanners(e) {
+      e.preventDefault();
+      const s = QLAdmin.DataStore.getSettings();
+      s.svcBanner1 = document.getElementById('setting-svc-banner1').value.trim() || 'img/site/banner-dich-vu-1.png';
+      s.svcBanner2 = document.getElementById('setting-svc-banner2').value.trim() || 'img/site/banner-dich-vu-2.png';
+      s.svcBanner3 = document.getElementById('setting-svc-banner3').value.trim() || 'img/site/banner-dich-vu-3.png';
+      QLAdmin.DataStore.saveSettings(s);
+      QLAdmin.showToast('Thành công', 'Đã lưu 3 ảnh banner dịch vụ trang chủ!', 'success');
     }
 
     function handleSaveNotifications(e) {

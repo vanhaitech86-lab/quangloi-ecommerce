@@ -524,7 +524,13 @@
   }
 
   /* ---------- Mega Menu Danh mục ---------- */
-  function catListHTML() {
+  function catListHTML(includeMobileExtra) {
+    var extra = includeMobileExtra
+      ? '<li class="cat-mob-extra"><a href="' + ROOT + 'index.html"><i class="fa fa-home ci"></i><span>Trang chủ</span></a></li>' +
+        '<li class="cat-mob-extra"><a href="' + ROOT + 'pages/about.html"><i class="fa fa-building ci"></i><span>Giới thiệu Cty Quảng Lợi</span></a></li>' +
+        '<li class="cat-mob-extra"><a href="' + ROOT + 'pages/contact.html"><i class="fa fa-phone ci"></i><span>Liên hệ &amp; Bản đồ</span></a></li>' +
+        '<li class="cat-mob-extra"><a href="#" data-open-auth><i class="fa fa-user-circle ci"></i><span>Đăng ký / Đăng nhập</span></a></li>'
+      : '';
     return '<ul class="catlist">' + CATS.map(function (c) {
       var list = inCat(c.id); if (!list.length && c.id !== 'cho-thue') return '';
       var noSub = c.id === 'vat-tu-may-in' || c.id === 'vat-tu-may-photo' || c.id === 'cho-thue';
@@ -533,7 +539,7 @@
         br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span></a>'; }).join('') +
         '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
       return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
-    }).join('') + '</ul>';
+    }).join('') + extra + '</ul>';
   }
 
   /* ---------- Header / Footer (đã ẩn search-tags & tích hợp Zalo/Fanpage/Admin) ---------- */
@@ -559,7 +565,6 @@
         '<div class="tb-marquee"><div class="tb-track">' + tickerSegment + tickerSegment + '</div></div>' +
       '</div></div>' +
       '<header class="header"><div class="container">' +
-        '<button class="menu-toggle" aria-label="Mở menu" data-menu><i class="fa fa-bars"></i></button>' +
         '<a class="logo" href="' + ROOT + 'index.html" title="' + esc(CFG.name) + '">' +
           '<img width="74" height="68" src="' + ROOT + 'img/site/logo.png" alt="Logo Quảng Lợi">' +
           '<span class="logo-brand"><strong>QUẢNG LỢI</strong><span>Thiết bị văn phòng</span><small>Tổng đại lý chính hãng</small></span>' +
@@ -577,11 +582,12 @@
         '<div class="h-actions">' +
           '<a class="hotline" href="' + tel(CFG.hotline) + '" data-track="hotline"><span class="ic"><i class="fa fa-phone"></i></span><span><small>Hotline tư vấn 24/7</small><strong>' + CFG.hotline + '</strong></span></a>' +
           '<button class="btn-quote-top" data-lead="Báo giá nhanh" data-title="Yêu cầu báo giá nhanh"><i class="fa fa-file-text-o"></i> Báo giá nhanh</button>' +
+          '<button type="button" class="mob-auth-btn" data-open-auth aria-label="Đăng ký / Đăng nhập" title="Đăng ký / Đăng nhập"><i class="fa fa-user-circle"></i></button>' +
           '<a class="cart-link" href="' + ROOT + 'pages/cart.html"><i class="fa fa-shopping-cart"></i><span>Giỏ hàng</span><span class="cart-count" style="display:none">0</span></a>' +
         '</div>' +
       '</div></header>' +
       '<nav class="nav" aria-label="Điều hướng chính"><div class="container">' +
-        '<div class="nav-cat"><button class="nav-cat-btn" data-catbtn><i class="fa fa-bars"></i><span>Danh mục sản phẩm</span><i class="fa fa-angle-down"></i></button>' + (PAGE === 'home' ? '' : catListHTML()) + '</div>' +
+        '<div class="nav-cat"><button type="button" class="nav-cat-btn" data-catbtn><i class="fa fa-bars"></i><span>Danh mục sản phẩm</span><i class="fa fa-angle-down"></i></button>' + catListHTML(true) + '</div>' +
         '<div class="nav-links" id="nav-links">' +
           '<a class="' + act('home') + '" href="' + ROOT + 'index.html"><i class="fa fa-home"></i> Trang chủ</a>' +
           '<a href="' + listLink('may-photocopy') + '">Máy photocopy</a>' +
@@ -624,8 +630,8 @@
     var el = $('#ql-foot'); if (!el) return;
     var mapsOpenUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội');
     var mapsEmbedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội') + '&output=embed';
-      var tcbLogo = '<svg viewBox="0 0 110 32" width="76" height="22" aria-label="Techcombank"><g transform="translate(2,4)"><polygon points="10,2 18,10 10,18 2,10" fill="none" stroke="#E21E26" stroke-width="2.4"/><polygon points="16,6 24,14 16,22 8,14" fill="none" stroke="#E21E26" stroke-width="2.4"/></g><text x="32" y="19" font-family="Arial,sans-serif" font-weight="900" font-size="10.2" fill="#1E293B">TECHCOMBANK</text></svg>';
-      var vcbLogo = '<svg viewBox="0 0 110 32" width="76" height="22" aria-label="Vietcombank"><g transform="translate(2,5)"><polygon points="11,1 21,19 1,19" fill="#007A3E"/><polygon points="11,6 16,16 6,16" fill="#fff"/></g><text x="27" y="20" font-family="Arial,sans-serif" font-weight="800" font-size="12" fill="#007A3E">Vietcombank</text></svg>';
+      var tcbLogo = '<img loading="lazy" src="' + ROOT + 'img/site/logo-techcombank.png" alt="Techcombank">';
+      var vcbLogo = '<img loading="lazy" src="' + ROOT + 'img/site/logo-vietcombank.svg" alt="Vietcombank">';
       el.innerHTML =
       '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội, Fanpage và Tài khoản ngân hàng">' +
         '<div class="container pfc-grid">' +
@@ -711,7 +717,9 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
           '<a class="btn" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Chat Zalo</a>' +
           '<a class="btn" style="background:#1877F2;color:#fff" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square"></i> Fanpage</a>' +
-        '</div></div>' +
+        '</div>' +
+        '<div class="bct-badge-wrap"><img loading="lazy" src="' + ROOT + 'img/site/da-thong-bao-bct.svg" alt="Đã thông báo Bộ Công Thương" width="165" height="62"></div>' +
+        '</div>' +
       '</div>' +
       '<div class="footer-counter" id="ql-visitor-counter"></div>' +
       '<div class="copy">© ' + new Date().getFullYear() + ' ' + esc(CFG.name) + '. Tổng đại lý máy photocopy & thiết bị văn phòng tại Việt Nam.</div></footer>' +
@@ -1268,10 +1276,15 @@
         return;
       }
 
+      if (!e.target.closest('.nav-cat')) {
+        $$('.nav-cat.open').forEach(function (n) { n.classList.remove('open'); });
+      }
+
       var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-open-auth],[data-news-id],[data-catalog],[data-award-idx]');
       if (!t) return;
       if (t.hasAttribute('data-open-auth')) {
         e.preventDefault();
+        $$('.nav-cat.open').forEach(function (n) { n.classList.remove('open'); });
         openAuthModal();
         return;
       }
@@ -1653,6 +1666,12 @@
   /* ---------- Trang chủ ---------- */
   function initHome() {
     var cl = $('#home-catlist'); if (cl) cl.innerHTML = catListHTML();
+    var stg = jget('ql_settings', null);
+    if (stg) {
+      if (stg.svcBanner1 && $('#svc-banner-1')) $('#svc-banner-1').src = resolveImg(stg.svcBanner1);
+      if (stg.svcBanner2 && $('#svc-banner-2')) $('#svc-banner-2').src = resolveImg(stg.svcBanner2);
+      if (stg.svcBanner3 && $('#svc-banner-3')) $('#svc-banner-3').src = resolveImg(stg.svcBanner3);
+    }
     // Top Sản phẩm bán chạy nhất (cột phải Hero)
     var topBox = $('#hero-top-bestsellers');
     if (topBox) {

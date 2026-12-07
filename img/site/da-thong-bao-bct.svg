@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" width="185" height="70" role="img" aria-label="Đã thông báo Bộ Công Thương">
+  <defs>
+    <path id="govArc" d="M 27,58 A 35,35 0 0,1 97,58" />
+  </defs>
+  <!-- Right blue rounded banner notched around left circle -->
+  <path d="M 103,24 H 294 A 16,16 0 0,1 310,40 V 84 A 16,16 0 0,1 294,100 H 103 A 54,54 0 0,0 103,24 Z" fill="#127BC4"/>
+  <!-- Outer white ring + blue circle -->
+  <circle cx="62" cy="60" r="51" fill="#ffffff"/>
+  <circle cx="62" cy="60" r="46" fill="#127BC4"/>
+  <!-- Curved ONLINE.GOV.VN -->
+  <text font-family="Arial,Helvetica,sans-serif" font-size="9.2" font-weight="800" fill="#ffffff" letter-spacing="0.7">
+    <textPath href="#govArc" startOffset="50%" text-anchor="middle">ONLINE.GOV.VN</textPath>
+  </text>
+  <!-- Bold white checkmark -->
+  <path d="M 35,62 L 54,81 L 96,39" fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right banner text -->
+  <text x="208" y="57" text-anchor="middle" font-family="'Arial Narrow','Roboto Condensed',Arial,sans-serif" font-weight="900" font-size="25" fill="#ffffff" letter-spacing="0.6">ĐÃ THÔNG BÁO</text>
+  <line x1="124" y1="66" x2="292" y2="66" stroke="#ffffff" stroke-width="2" opacity="0.9"/>
+  <text x="208" y="88" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="17" fill="#ffffff" letter-spacing="0.8">BỘ CÔNG THƯƠNG</text>
+</svg>
