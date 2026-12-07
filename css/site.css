@@ -915,8 +915,8 @@ table.cart td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-ali
 }
 .pfc-bank-row{display:flex;align-items:center;gap:12px}
 .pfc-bank-logo{
-  width:104px;height:38px;border-radius:6px;border:1px solid #DCE3EC;
-  background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:4px 7px;overflow:hidden;
+  width:108px;height:40px;border-radius:0;border:0;
+  background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;overflow:hidden;
 }
 .pfc-bank-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
 .bct-badge-wrap{margin-top:14px;display:flex;align-items:center}
