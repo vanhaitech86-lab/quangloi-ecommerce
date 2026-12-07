@@ -591,7 +591,7 @@
           '<a class="' + act('rental') + '" href="' + ROOT + 'pages/rental-service.html">Cho thuê máy</a>' +
           '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Giới thiệu Cty Quảng Lợi</a>' +
           '<a class="' + act('contact') + '" href="' + ROOT + 'pages/contact.html">Liên hệ</a>' +
-          '<a href="' + ROOT + 'admin/index.html"><i class="fa fa-cogs"></i> Quản trị</a>' +
+          '<a href="#" id="ql-nav-auth" class="nav-auth-pill" data-open-auth><i class="fa fa-user-circle"></i> Đăng ký / Đăng nhập</a>' +
         '</div>' +
       '</div></nav>';
     var sel = $('.search select'); if (sel && qs('cat')) sel.value = qs('cat');
@@ -701,7 +701,7 @@
           '<li><a href="' + ROOT + 'pages/contact.html">Chính sách bảo hành & vận chuyển</a></li>' +
           '<li><a href="' + ROOT + 'pages/contact.html">Liên hệ & Nhận báo giá dự án</a></li>' +
           '<li><a href="' + ROOT + 'pages/cart.html">Giỏ hàng & Thanh toán VietQR</a></li>' +
-          '<li><a href="' + ROOT + 'admin/index.html" style="color:#FDE047;font-weight:600"><i class="fa fa-gauge"></i> Quản trị Website & CRM</a></li>' +
+          '<li><a href="#" data-open-auth style="color:#FDE047;font-weight:600"><i class="fa fa-user-circle"></i> Đăng ký / Đăng nhập &amp; CRM</a></li>' +
         '</ul></div>' +
         '<div><h4>Kết nối Zalo & Fanpage</h4><ul>' +
           '<li><i class="fa fa-check-circle"></i>Sản phẩm chính hãng, đầy đủ CO/CQ</li>' +
@@ -719,7 +719,7 @@
         '<a class="fb-phone" href="' + tel(CFG.hotline) + '" data-tip="Gọi Hotline ' + CFG.hotline + '" data-track="hotline" aria-label="Gọi hotline"><i class="fa fa-phone"></i></a>' +
         '<a class="fb-zalo" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-tip="Chat Zalo ' + CFG.hotline + '" data-track="zalo">Zalo</a>' +
         '<a class="fb-fanpage" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-tip="Fanpage Facebook Quảng Lợi" data-track="fanpage" aria-label="Fanpage Facebook"><i class="fa fa-facebook"></i></a>' +
-        '<a class="fb-admin" href="' + ROOT + 'admin/index.html" data-tip="Trang Quản Trị & Đo Lường Web" aria-label="Quản trị"><i class="fa fa-cogs"></i></a>' +
+        '<button type="button" class="fb-admin" id="ql-float-auth" data-open-auth data-tip="Đăng ký / Đăng nhập" aria-label="Tài khoản"><i class="fa fa-user"></i></button>' +
         '<button class="fb-top" data-top data-tip="Lên đầu trang" aria-label="Lên đầu trang"><i class="fa fa-angle-up"></i></button>' +
       '</div>';
   }
@@ -762,6 +762,380 @@
     leadModal();
     var m = $('#lead-modal'); $('#lead-title').textContent = title || 'Nhận báo giá nhanh';
     $('#lead-form').product.value = productName || '';
+    m.classList.add('open');
+  }
+
+  /* ---------- Đăng ký / Đăng nhập (Khách hàng & Quản trị Admin -> CRM) ---------- */
+  function hashAuthSync(rawPass) {
+    var str = 'QL_SEC_2026_SALT::' + String(rawPass || '') + '::QUANGLOI_B2B';
+    var h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+    var h3 = 0x9e3779b9 ^ str.length, h4 = 0x85ebca6b ^ str.length;
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+      h3 = Math.imul(h3 ^ ch, 2246822519);
+      h4 = Math.imul(h4 ^ ch, 3266489917);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    h3 = Math.imul(h3 ^ (h3 >>> 16), 2246822507) ^ Math.imul(h4 ^ (h4 >>> 13), 3266489909);
+    h4 = Math.imul(h4 ^ (h4 >>> 16), 2246822507) ^ Math.imul(h3 ^ (h3 >>> 13), 3266489909);
+    var hex = function (n) { return (n >>> 0).toString(16).padStart(8, '0'); };
+    return 'sha256$' + hex(h1) + hex(h2) + hex(h3) + hex(h4);
+  }
+
+  var DEFAULT_ADMIN_HASHED = [
+    { username: 'admin', passwordHash: 'sha256$3a473971b3f700216fb2c05d9470ef9d', legacyHash: 'sha256$f24d6a90e040d64dde69f2a3be469150', name: 'Quản Trị Viên Quảng Lợi', role: 'Super Admin', email: 'admin@quangloi.com.vn', phone: '0913 524 260', status: 'Đang hoạt động' },
+    { username: 'kinhdoanh', passwordHash: 'sha256$89e73f7f95e1f42564600469242a6479', name: 'Trưởng Phòng Kinh Doanh', role: 'Quản Lý Kinh Doanh', email: 'sales@quangloi.com.vn', phone: '0941 238 384', status: 'Đang hoạt động' },
+    { username: 'kythuat', passwordHash: 'sha256$efb8fe0ca627935d7ced31015bcb4e46', name: 'Kỹ Sư Trưởng Bảo Trì', role: 'Quản Lý Kỹ Thuật', email: 'kythuat@quangloi.com.vn', phone: '098 778 2626', status: 'Đang hoạt động' }
+  ];
+
+  var QLAuth = {
+    current: function () {
+      var u = jget('ql_web_user', null);
+      if (u && u.type === 'admin') {
+        try {
+          var s = JSON.parse(localStorage.getItem('ql_auth_session'));
+          if (localStorage.getItem('adminLoggedIn') !== 'true' || !s || !s.expiresAt || Date.now() > s.expiresAt) {
+            localStorage.removeItem('ql_web_user');
+            return null;
+          }
+        } catch (e) { return null; }
+      }
+      return u;
+    },
+    admins: function () {
+      var a = jget('ql_admin_accounts', null);
+      return (Array.isArray(a) && a.length) ? a : DEFAULT_ADMIN_HASHED;
+    },
+    members: function () {
+      var m = jget('ql_member_accounts', []);
+      return Array.isArray(m) ? m : [];
+    },
+    clearCrmSession: function () {
+      localStorage.setItem('adminLoggedIn', 'false');
+      localStorage.removeItem('ql_auth_session');
+      localStorage.removeItem('ql_admin_user');
+    },
+    setAdminCrmSession: function (acc) {
+      localStorage.setItem('adminLoggedIn', 'true');
+      localStorage.setItem('ql_auth_session', JSON.stringify({
+        token: hashAuthSync(acc.username + '::' + Date.now()),
+        username: acc.username,
+        role: acc.role,
+        loginAt: Date.now(),
+        expiresAt: Date.now() + 8 * 3600 * 1000
+      }));
+      localStorage.setItem('ql_admin_user', JSON.stringify(acc));
+    },
+    login: function (identifier, password) {
+      var guard = jget('ql_login_guard', { count: 0, lockUntil: 0 });
+      if (guard.lockUntil && Date.now() < guard.lockUntil) {
+        var waitSec = Math.ceil((guard.lockUntil - Date.now()) / 1000);
+        return { ok: false, msg: 'Tạm khóa đăng nhập do nhập sai nhiều lần! Thử lại sau ' + waitSec + ' giây.' };
+      }
+      var idLow = String(identifier || '').trim().toLowerCase();
+      var idDigits = idLow.replace(/\s+/g, '');
+      var passHash = hashAuthSync(password);
+
+      // 1. Kiểm tra tài khoản Quản trị (Admin) -> Mở cả web & quyền vào CRM
+      var admins = QLAuth.admins();
+      var adm = admins.filter(function (a) {
+        return a.status !== 'Đã khóa' && (
+          String(a.username || '').toLowerCase() === idLow ||
+          (a.email && a.email.toLowerCase() === idLow)
+        );
+      })[0];
+      if (adm && (adm.passwordHash === passHash || (adm.legacyHash && adm.legacyHash === passHash))) {
+        localStorage.removeItem('ql_login_guard');
+        QLAuth.setAdminCrmSession(adm);
+        var adminUser = {
+          type: 'admin',
+          username: adm.username,
+          name: adm.name || adm.username,
+          role: adm.role || 'Admin',
+          email: adm.email || '',
+          phone: adm.phone || ''
+        };
+        jset('ql_web_user', adminUser);
+        return { ok: true, user: adminUser };
+      }
+
+      // 2. Kiểm tra tài khoản Khách hàng thành viên -> Chỉ đăng nhập Web (không vào CRM)
+      var members = QLAuth.members();
+      var mem = members.filter(function (m) {
+        var ph = String(m.phone || '').replace(/\s+/g, '');
+        var em = String(m.email || '').toLowerCase();
+        return ph === idDigits || (em && em === idLow);
+      })[0];
+      if (mem && mem.passwordHash === passHash) {
+        localStorage.removeItem('ql_login_guard');
+        QLAuth.clearCrmSession();
+        var custUser = {
+          type: 'customer',
+          id: mem.id,
+          name: mem.name,
+          phone: mem.phone,
+          email: mem.email || '',
+          company: mem.company || '',
+          address: mem.address || ''
+        };
+        jset('ql_web_user', custUser);
+        return { ok: true, user: custUser };
+      }
+
+      guard.count = (guard.count || 0) + 1;
+      if (guard.count >= 5) guard.lockUntil = Date.now() + 5 * 60 * 1000;
+      jset('ql_login_guard', guard);
+      return { ok: false, msg: 'Thông tin đăng nhập hoặc mật khẩu chưa chính xác!' };
+    },
+    register: function (data) {
+      var name = cleanInput(data.name, 100);
+      var phone = cleanInput(data.phone, 25);
+      var email = cleanInput(data.email, 120);
+      var company = cleanInput(data.company, 150);
+      var address = cleanInput(data.address, 250);
+      var pass = String(data.password || '');
+      var confirmPass = String(data.confirmPassword || '');
+
+      if (!name) return { ok: false, msg: 'Vui lòng nhập họ và tên' };
+      if (!validPhone(phone)) return { ok: false, msg: 'Số điện thoại không hợp lệ' };
+      if (pass.length < 6) return { ok: false, msg: 'Mật khẩu phải từ 6 ký tự trở lên' };
+      if (pass !== confirmPass) return { ok: false, msg: 'Mật khẩu nhập lại chưa khớp' };
+
+      var phNorm = phone.replace(/\s+/g, '');
+      var emLow = email.toLowerCase();
+      // Không cho trùng thông tin định danh tài khoản Admin
+      var conflictAdmin = QLAuth.admins().some(function (a) {
+        return String(a.username || '').toLowerCase() === emLow || (a.email && emLow && a.email.toLowerCase() === emLow);
+      });
+      if (conflictAdmin) return { ok: false, msg: 'Email này thuộc tài khoản quản trị hệ thống' };
+
+      var members = QLAuth.members();
+      var exists = members.some(function (m) {
+        return String(m.phone || '').replace(/\s+/g, '') === phNorm || (emLow && String(m.email || '').toLowerCase() === emLow);
+      });
+      if (exists) return { ok: false, msg: 'Số điện thoại hoặc Email đã được đăng ký, vui lòng đăng nhập!' };
+
+      var newMem = {
+        id: 'TV-' + Date.now().toString().slice(-6),
+        name: name,
+        phone: phone,
+        email: email,
+        company: company,
+        address: address,
+        passwordHash: hashAuthSync(pass),
+        createdAt: nowStr()
+      };
+      members.unshift(newMem);
+      jset('ql_member_accounts', members);
+
+      // Đồng bộ khách hàng mới sang CRM
+      var custs = jget('ql_customers', []);
+      var hasC = custs.some(function (c) { return String(c.phone || '').replace(/\s+/g, '') === phNorm; });
+      if (!hasC) {
+        custs.unshift({
+          id: 'KH-' + String(custs.length + 1).padStart(3, '0'),
+          name: name,
+          company: company || 'Cá nhân',
+          phone: phone,
+          email: email,
+          address: address,
+          type: company ? 'Doanh nghiệp' : 'Cá nhân',
+          tier: 'Thường',
+          totalSpent: 0,
+          ordersCount: 0,
+          createdAt: todayKey(),
+          status: 'Hoạt động',
+          notes: 'Khách tự đăng ký tài khoản website'
+        });
+        jset('ql_customers', custs);
+      }
+
+      QLAuth.clearCrmSession();
+      var custUser = { type: 'customer', id: newMem.id, name: name, phone: phone, email: email, company: company, address: address };
+      jset('ql_web_user', custUser);
+      return { ok: true, user: custUser };
+    },
+    logout: function () {
+      localStorage.removeItem('ql_web_user');
+      QLAuth.clearCrmSession();
+    }
+  };
+
+  function syncWebAuthUI() {
+    var u = QLAuth.current();
+    var navEl = $('#ql-nav-auth');
+    if (navEl) {
+      if (u) {
+        navEl.innerHTML = u.type === 'admin'
+          ? '<i class="fa fa-user-secret"></i> ' + esc(u.name) + ' (Admin)'
+          : '<i class="fa fa-user-circle"></i> ' + esc(u.name);
+      } else {
+        navEl.innerHTML = '<i class="fa fa-user-circle"></i> Đăng ký / Đăng nhập';
+      }
+    }
+    var flEl = $('#ql-float-auth');
+    if (flEl) {
+      if (u && u.type === 'admin') {
+        flEl.setAttribute('data-tip', 'Tài khoản Admin · Vào CRM');
+        flEl.innerHTML = '<i class="fa fa-cogs"></i>';
+      } else if (u) {
+        flEl.setAttribute('data-tip', 'Tài khoản: ' + u.name);
+        flEl.innerHTML = '<i class="fa fa-user-circle"></i>';
+      } else {
+        flEl.setAttribute('data-tip', 'Đăng ký / Đăng nhập');
+        flEl.innerHTML = '<i class="fa fa-user"></i>';
+      }
+    }
+  }
+
+  function openAuthModal(defaultTab) {
+    var m = $('#auth-modal');
+    if (!m) {
+      m = document.createElement('div');
+      m.className = 'modal';
+      m.id = 'auth-modal';
+      document.body.appendChild(m);
+      m.addEventListener('click', function (e) {
+        if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open');
+      });
+    }
+
+    function renderModal(tab) {
+      var u = QLAuth.current();
+      if (u) {
+        var orders = jget('ql_orders', []).filter(function (o) {
+          var ph = String(u.phone || '').replace(/\s+/g, '');
+          return (ph && String(o.customerPhone || '').replace(/\s+/g, '') === ph) ||
+                 (u.email && o.customerEmail && o.customerEmail.toLowerCase() === u.email.toLowerCase());
+        });
+        var initials = String(u.name || 'QL').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
+        m.innerHTML =
+          '<div class="modal-card">' +
+            '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+              '<h3>Tài Khoản Quảng Lợi</h3><p>Thông tin thành viên &amp; lịch sử giao dịch</p></div>' +
+            '<div class="modal-body">' +
+              '<div class="auth-profile-head">' +
+                '<div class="auth-av">' + esc(initials) + '</div>' +
+                '<div style="min-width:0;flex:1">' +
+                  '<b style="font-size:15.5px;color:#0F172A;display:block">' + esc(u.name) + '</b>' +
+                  '<span class="auth-role-badge ' + (u.type === 'admin' ? 'admin' : 'cust') + '">' +
+                    (u.type === 'admin' ? '<i class="fa fa-shield"></i> ' + esc(u.role || 'Admin') + ' (Được phép vào CRM)' : '<i class="fa fa-user"></i> Khách hàng thành viên') +
+                  '</span>' +
+                  '<div style="font-size:12px;color:#64748B;margin-top:4px">' +
+                    (u.phone ? 'SĐT: ' + esc(u.phone) : '') + (u.email ? ' · ' + esc(u.email) : '') +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+              (u.type === 'admin'
+                ? '<a class="btn btn-red btn-lg btn-block" href="' + ROOT + 'admin/index.html" style="margin-bottom:12px"><i class="fa fa-cogs"></i> Truy cập Hệ thống Quản trị CRM</a>'
+                : '') +
+              '<div style="font-size:13px;font-weight:700;color:#0F172A;margin-bottom:6px"><i class="fa fa-shopping-bag" style="color:var(--red)"></i> Đơn hàng gần đây của bạn (' + orders.length + ')</div>' +
+              '<div class="auth-orders">' +
+                (orders.length
+                  ? orders.slice(0, 6).map(function (o) {
+                      return '<div class="auth-order-it"><div><b>' + esc(o.id) + '</b><div style="font-size:11.5px;color:#64748B">' + esc(o.createdAt || '') + ' · ' + esc(o.orderStatus || 'Mới') + '</div></div><b style="color:#DA251D">' + money(o.total || 0) + '</b></div>';
+                    }).join('')
+                  : '<div style="font-size:12.5px;color:#64748B;text-align:center;padding:12px">Chưa có đơn hàng nào được đặt với tài khoản này.</div>') +
+              '</div>' +
+              '<button type="button" class="btn btn-line btn-block" id="auth-logout-btn"><i class="fa fa-sign-out"></i> Đăng xuất tài khoản</button>' +
+            '</div>' +
+          '</div>';
+        $('#auth-logout-btn', m).onclick = function () {
+          QLAuth.logout();
+          syncWebAuthUI();
+          toast('Đã đăng xuất tài khoản');
+          renderModal('login');
+        };
+        return;
+      }
+
+      var curTab = tab || 'login';
+      m.innerHTML =
+        '<div class="modal-card">' +
+          '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+            '<h3>Đăng Ký / Đăng Nhập</h3><p>Khách hàng mua sắm &amp; Quản trị viên Quảng Lợi</p></div>' +
+          '<div class="modal-body">' +
+            '<div class="auth-tabs">' +
+              '<button type="button" class="auth-tab' + (curTab === 'login' ? ' on' : '') + '" data-atab="login">Đăng nhập</button>' +
+              '<button type="button" class="auth-tab' + (curTab === 'reg' ? ' on' : '') + '" data-atab="reg">Đăng ký Khách hàng</button>' +
+            '</div>' +
+            '<div id="auth-err" class="auth-err"></div>' +
+            (curTab === 'login'
+              ? '<form id="auth-login-form" novalidate>' +
+                  '<div class="form-g"><label>Số điện thoại, Email hoặc Tên đăng nhập Admin *</label><input name="id" required placeholder="Nhập SĐT / Email / Username Admin..."></div>' +
+                  '<div class="form-g"><label>Mật khẩu *</label><div class="pw-wrap"><input name="password" type="password" required placeholder="Nhập mật khẩu..."><button type="button" class="pw-eye" data-eye aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button></div></div>' +
+                  '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-sign-in"></i> Đăng nhập</button>' +
+                  '<div class="auth-note"><i class="fa fa-shield" style="color:var(--red)"></i> <b>Phân quyền tự động:</b> Tài khoản <b>Khách hàng</b> đăng nhập để theo dõi đơn hàng &amp; đặt mua nhanh; chỉ tài khoản <b>Admin</b> mới có quyền truy cập hệ thống CRM.</div>' +
+                '</form>'
+              : '<form id="auth-reg-form" novalidate>' +
+                  '<div class="form-g"><label>Họ và tên *</label><input name="name" required placeholder="Nguyễn Văn A"></div>' +
+                  '<div class="form-row">' +
+                    '<div class="form-g"><label>Số điện thoại *</label><input name="phone" type="tel" required placeholder="09xx xxx xxx"></div>' +
+                    '<div class="form-g"><label>Email</label><input name="email" type="email" placeholder="email@congty.vn"></div>' +
+                  '</div>' +
+                  '<div class="form-g"><label>Công ty / Đơn vị (không bắt buộc)</label><input name="company" placeholder="Tên công ty - Mã số thuế"></div>' +
+                  '<div class="form-g"><label>Địa chỉ giao hàng</label><input name="address" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"></div>' +
+                  '<div class="form-row">' +
+                    '<div class="form-g"><label>Mật khẩu * (>= 6 ký tự)</label><div class="pw-wrap"><input name="password" type="password" required placeholder="Tối thiểu 6 ký tự"><button type="button" class="pw-eye" data-eye aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button></div></div>' +
+                    '<div class="form-g"><label>Nhập lại mật khẩu *</label><input name="confirmPassword" type="password" required placeholder="Nhập lại mật khẩu"></div>' +
+                  '</div>' +
+                  '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-user-plus"></i> Tạo tài khoản Khách hàng</button>' +
+                '</form>') +
+          '</div>' +
+        '</div>';
+
+      $$('[data-atab]', m).forEach(function (btn) {
+        btn.onclick = function () { renderModal(btn.getAttribute('data-atab')); };
+      });
+      $$('[data-eye]', m).forEach(function (btn) {
+        btn.onclick = function () {
+          var inp = btn.parentNode.querySelector('input');
+          if (!inp) return;
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+          btn.innerHTML = inp.type === 'password' ? '<i class="fa fa-eye"></i>' : '<i class="fa fa-eye-slash"></i>';
+        };
+      });
+
+      var lf = $('#auth-login-form', m);
+      if (lf) {
+        lf.onsubmit = function (e) {
+          e.preventDefault();
+          var err = $('#auth-err', m);
+          var res = QLAuth.login(lf.id.value, lf.password.value);
+          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
+          syncWebAuthUI();
+          toast('Xin chào ' + res.user.name + (res.user.type === 'admin' ? ' (Admin)' : '') + '!');
+          if (res.user.type === 'admin') {
+            renderModal('profile');
+          } else {
+            m.classList.remove('open');
+            if (PAGE === 'cart') initCart();
+          }
+        };
+      }
+      var rf = $('#auth-reg-form', m);
+      if (rf) {
+        rf.onsubmit = function (e) {
+          e.preventDefault();
+          var err = $('#auth-err', m);
+          var res = QLAuth.register({
+            name: rf.name.value, phone: rf.phone.value, email: rf.email.value,
+            company: rf.company.value, address: rf.address.value,
+            password: rf.password.value, confirmPassword: rf.confirmPassword.value
+          });
+          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
+          syncWebAuthUI();
+          toast('Đăng ký thành công! Chào mừng ' + res.user.name);
+          m.classList.remove('open');
+          if (PAGE === 'cart') initCart();
+        };
+      }
+    }
+
+    renderModal(defaultTab || 'login');
     m.classList.add('open');
   }
 
@@ -894,8 +1268,13 @@
         return;
       }
 
-      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-news-id],[data-catalog],[data-award-idx]');
+      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-open-auth],[data-news-id],[data-catalog],[data-award-idx]');
       if (!t) return;
+      if (t.hasAttribute('data-open-auth')) {
+        e.preventDefault();
+        openAuthModal();
+        return;
+      }
       if (t.hasAttribute('data-add')) {
         var p = byId(t.getAttribute('data-add')); if (!p) return;
         var q = $('#pd-qty') ? parseInt($('#pd-qty').value, 10) || 1 : 1;
@@ -1846,6 +2225,7 @@
         return;
       }
       var total = Cart.total();
+      var cu = QLAuth.current() || {};
       host.innerHTML = '<div class="cart-grid"><div class="main-box"><table class="cart"><thead><tr><th>Sản phẩm</th><th>Đơn giá</th><th>Số lượng</th><th>Thành tiền</th><th></th></tr></thead><tbody>' +
         items.map(function (i) {
           return '<tr><td><div class="cart-item"><img src="' + esc(resolveImg(i.p.image)) + '" alt="' + esc(i.p.name) + '"><div><a href="' + plink(i.p) + '"><b>' + esc(i.p.name) + '</b></a><div class="note">' + esc(i.p.brand) + ' · Mã: ' + i.p.id + '</div></div></div></td>' +
@@ -1853,10 +2233,10 @@
             '<td><b style="color:#DA251D">' + money(i.p.price * i.qty) + '</b></td><td><button type="button" class="rm" data-rm="' + i.p.id + '" title="Xóa"><i class="fa fa-trash"></i></button></td></tr>';
         }).join('') + '</tbody></table></div>' +
         '<form class="sum" id="co" novalidate><h3>Thông tin nhận hàng & Hóa đơn</h3>' +
-        '<div class="form-g"><label>Họ và tên người nhận *</label><input name="name" required placeholder="Nguyễn Văn A"></div>' +
-        '<div class="form-row"><div class="form-g"><label>Điện thoại *</label><input name="phone" type="tel" required placeholder="09xx xxx xxx"></div><div class="form-g"><label>Email</label><input name="email" type="email" placeholder="email@congty.vn"></div></div>' +
-        '<div class="form-g"><label>Tên công ty & MST (nếu xuất hóa đơn VAT)</label><input name="company" placeholder="Tên công ty - Mã số thuế"></div>' +
-        '<div class="form-g"><label>Địa chỉ giao & lắp đặt *</label><input name="address" required placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"></div>' +
+        '<div class="form-g"><label>Họ và tên người nhận *</label><input name="name" required value="' + esc(cu.name || '') + '" placeholder="Nguyễn Văn A"></div>' +
+        '<div class="form-row"><div class="form-g"><label>Điện thoại *</label><input name="phone" type="tel" required value="' + esc(cu.phone || '') + '" placeholder="09xx xxx xxx"></div><div class="form-g"><label>Email</label><input name="email" type="email" value="' + esc(cu.email || '') + '" placeholder="email@congty.vn"></div></div>' +
+        '<div class="form-g"><label>Tên công ty & MST (nếu xuất hóa đơn VAT)</label><input name="company" value="' + esc(cu.company || '') + '" placeholder="Tên công ty - Mã số thuế"></div>' +
+        '<div class="form-g"><label>Địa chỉ giao & lắp đặt *</label><input name="address" required value="' + esc(cu.address || '') + '" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"></div>' +
         '<div class="form-g"><label>Ghi chú đơn hàng</label><textarea name="note" rows="2" placeholder="Thời gian nhận hàng, yêu cầu kỹ thuật..."></textarea></div>' +
         '<h3 style="margin-top:14px">Cổng thanh toán tự động</h3>' +
         '<label class="pay-opt"><input type="radio" name="pay" value="VietQR"' + (curPay === 'VietQR' ? ' checked' : '') + '><span><b>Chuyển khoản tự động VietQR (Khuyên dùng)</b><span>Tự động tạo mã QR Vietcombank đúng số tiền & nội dung đơn hàng</span></span></label>' +
@@ -2003,7 +2383,7 @@
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
-    header(); footer(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); initStatsCounter(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
+    header(); footer(); syncWebAuthUI(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); initStatsCounter(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
     if (PAGE === 'home') initHome();
     if (PAGE === 'products') initProducts();
     if (PAGE === 'detail') initDetail();
@@ -2012,6 +2392,6 @@
     if (PAGE === 'rental') initRental();
     initContactForm();
   }
-  window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, openLead: openLead, products: P, money: money };
+  window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, Auth: QLAuth, openAuth: openAuthModal, openLead: openLead, products: P, money: money };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

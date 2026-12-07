@@ -127,9 +127,9 @@
     website: 'https://www.quangloi.com.vn',
     address: 'C11, Lô 9, Khu đô thị mới Định Công, P. Phương Liệt, TP. Hà Nội',
     bankName: 'Ngân hàng TMCP Ngoại Thương Việt Nam (Vietcombank)',
-    bankBranch: 'Sở Giao Dịch Hà Nội',
-    bankAccount: '0011001932648',
-    bankHolder: 'CONG TY TNHH TM VA DV QUANG LOI',
+    bankBranch: 'Sở giao dịch',
+    bankAccount: '0011004305358',
+    bankHolder: 'CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI',
     notifyEmail: 'quangloi2010@gmail.com',
     notifyOrders: true,
     notifyLeads: true,
@@ -1035,12 +1035,22 @@
     if (localStorage.getItem(STORAGE_KEYS.AUTH) !== 'true') return false;
     try {
       const sess = JSON.parse(localStorage.getItem(STORAGE_KEYS.AUTH_SESSION));
-      if (sess && sess.expiresAt && Date.now() > sess.expiresAt) {
+      if (!sess || !sess.username || !sess.expiresAt || Date.now() > sess.expiresAt) {
         setAuthenticated(false);
         return false;
       }
-    } catch (e) { /* ignore */ }
-    return true;
+      const acc = getAdminAccountsList().find(
+        a => a.username && a.username.toLowerCase() === String(sess.username).toLowerCase() && a.status !== 'Đã khóa'
+      );
+      if (!acc) {
+        setAuthenticated(false);
+        return false;
+      }
+      return true;
+    } catch (e) {
+      setAuthenticated(false);
+      return false;
+    }
   }
 
   function setAuthenticated(status, accountObj) {
@@ -1110,6 +1120,8 @@
     try {
       const cur = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USER));
       if (cur && cur.username) addSecurityLog(cur.username, 'Đăng xuất khỏi hệ thống quản trị', 'An toàn');
+      const webUser = JSON.parse(localStorage.getItem('ql_web_user'));
+      if (webUser && webUser.type === 'admin') localStorage.removeItem('ql_web_user');
     } catch (e) { /* ignore */ }
     setAuthenticated(false);
     window.location.reload();
@@ -1128,19 +1140,17 @@
   }
 
   function checkAuthAndRenderLoginOverlay() {
-    // Support 1-click quick login parameter (?quicklogin=admin)
+    syncSidebarUserProfile();
+
+    let customerWarn = '';
     try {
-      const qlParam = new URLSearchParams(window.location.search).get('quicklogin');
-      if (qlParam) {
-        const acc = getAdminAccountsList().find(a => a.username.toLowerCase() === qlParam.toLowerCase());
-        if (acc) {
-          setAuthenticated(true, acc);
-          addSecurityLog(acc.username, 'Đăng nhập nhanh qua liên kết xác thực Admin', 'Thành công');
-        }
+      const wu = JSON.parse(localStorage.getItem('ql_web_user'));
+      if (wu && wu.type === 'customer') {
+        customerWarn = `<div style="background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;border-radius:8px;padding:9px 12px;font-size:12px;margin-bottom:12px;font-weight:600;">
+          <i class="fa-solid fa-triangle-exclamation"></i> Bạn đang đăng nhập với tài khoản Khách hàng (${escapeHTML(wu.name || '')}). Chỉ tài khoản Quản trị viên (Admin) mới được phép truy cập CRM!
+        </div>`;
       }
     } catch (e) { /* ignore */ }
-
-    syncSidebarUserProfile();
 
     let overlay = document.getElementById('admin-login-overlay');
     if (!isAuthenticated()) {
@@ -1154,17 +1164,17 @@
               <div class="brand-icon-box">QL</div>
               <div>
                 <div class="login-title">QUẢNG LỢI ADMIN & CRM</div>
-                <div class="text-[12px] text-gray-500 font-medium">Hệ Thống Quản Trị Bảo Mật SHA-256</div>
+                <div class="text-[12px] text-gray-500 font-medium">Hệ Thống Quản Trị Nội Bộ (Chỉ dành cho Admin)</div>
               </div>
             </div>
-            <p class="login-subtitle">Đăng nhập tài khoản quản trị viên để truy cập hệ thống</p>
-            
+            <p class="login-subtitle">Vui lòng đăng nhập tài khoản Quản trị viên được cấp quyền để truy cập CRM</p>
+            ${customerWarn}
             <form id="login-form">
               <div class="form-group">
-                <label class="form-label required">Tên đăng nhập (Username)</label>
+                <label class="form-label required">Tên đăng nhập Admin</label>
                 <div style="position: relative;">
                   <i class="fa-solid fa-user-shield" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-                  <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" value="admin" required autofocus placeholder="admin / kinhdoanh / kythuat">
+                  <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" required autofocus placeholder="Nhập tên đăng nhập quản trị...">
                 </div>
               </div>
 
@@ -1172,49 +1182,29 @@
                 <label class="form-label required">Mật khẩu bảo mật</label>
                 <div style="position: relative;">
                   <i class="fa-solid fa-lock" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-                  <input type="password" id="login-password" class="form-control" style="padding-left: 36px;" value="QuangLoi@2026" required placeholder="Nhập mật khẩu...">
+                  <input type="password" id="login-password" class="form-control" style="padding-left: 36px;" required placeholder="Nhập mật khẩu quản trị...">
                 </div>
               </div>
 
               <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
 
               <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
-                <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập Hệ Thống
+                <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập CRM
               </button>
             </form>
 
-            <div class="login-hint" style="text-align: left; margin-top: 16px;">
-              <div style="font-weight: 700; color: #0f172a; margin-bottom: 6px; font-size: 12px;">
-                <i class="fa-solid fa-key" style="color: #1565C0; margin-right: 4px;"></i>
-                Chọn nhanh tài khoản Admin đã cấp (1-Click):
+            <div class="login-hint" style="text-align: center; margin-top: 16px;">
+              <div style="font-size: 12px; color: #475569; margin-bottom: 8px;">
+                <i class="fa-solid fa-shield-halved" style="color: #DA251D; margin-right: 4px;"></i>
+                Khu vực bảo mật — Tài khoản khách hàng không thể đăng nhập vào CRM.
               </div>
-              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;">
-                <button type="button" class="btn btn-sm btn-outline-primary" data-quick-u="admin" data-quick-p="QuangLoi@2026" style="font-size: 11px; padding: 6px 4px;">
-                  <b>Super Admin</b><br><small>admin</small>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-quick-u="kinhdoanh" data-quick-p="Sales@2026" style="font-size: 11px; padding: 6px 4px;">
-                  <b>Kinh Doanh</b><br><small>kinhdoanh</small>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-quick-u="kythuat" data-quick-p="Tech@2026" style="font-size: 11px; padding: 6px 4px;">
-                  <b>Kỹ Thuật</b><br><small>kythuat</small>
-                </button>
-              </div>
-              <div style="font-size: 11px; color: #64748b; margin-top: 8px;">
-                • Super Admin: <code>admin</code> / <code>QuangLoi@2026</code> (hoặc <code>quangloi2024</code>)<br>
-                • Kinh doanh: <code>kinhdoanh</code> / <code>Sales@2026</code> · Kỹ thuật: <code>kythuat</code> / <code>Tech@2026</code>
-              </div>
+              <a href="../index.html" class="btn btn-sm btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
+                <i class="fa-solid fa-arrow-left"></i> Quay lại Website bán hàng
+              </a>
             </div>
           </div>
         `;
         document.body.appendChild(overlay);
-
-        overlay.querySelectorAll('[data-quick-u]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            document.getElementById('login-username').value = btn.getAttribute('data-quick-u');
-            document.getElementById('login-password').value = btn.getAttribute('data-quick-p');
-            document.getElementById('login-form').requestSubmit();
-          });
-        });
 
         document.getElementById('login-form').addEventListener('submit', function (e) {
           e.preventDefault();
