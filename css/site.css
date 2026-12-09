@@ -943,8 +943,8 @@ table.cart td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-ali
   background:transparent;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;overflow:hidden;
 }
 .pfc-bank-logo img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
-.bct-badge-wrap{margin-top:14px;display:flex;align-items:center}
-.bct-badge-wrap img{height:58px;width:auto;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+.bct-badge-wrap{margin-top:16px;display:flex;align-items:center;justify-content:flex-end}
+.bct-badge-wrap img{height:60px;width:auto;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
 .pfc-bank-info{flex:1;min-width:0;line-height:1.35}
 .pfc-bank-stk{
   font-size:14.5px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
@@ -1095,8 +1095,10 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   content:"Khác nhau";display:inline-block;margin-left:6px;padding:1px 6px;border-radius:8px;
   background:#FEF3C7;color:#B45309;font-size:10.5px;font-weight:600;border:1px solid #FDE68A;
 }
-.footer .flogo{background:#fff;display:inline-flex;align-items:center;padding:6px 12px;border-radius:var(--radius-sm);margin-bottom:12px}
-.footer .flogo img{height:40px;width:auto}
+.footer .flogo{background:#fff;display:inline-flex;align-items:center;gap:12px;padding:8px 16px;border-radius:var(--radius);margin-bottom:14px;text-decoration:none!important}
+.footer .flogo:hover{text-decoration:none!important}
+.footer .flogo img{height:58px;width:auto;object-fit:contain}
+.footer .flogo .logo-brand small{display:block!important}
 
 /* ---------- Floating Action Buttons (Zalo / Fanpage / Hotline) ---------- */
 .float-btns{position:fixed;right:16px;bottom:24px;display:flex;flex-direction:column;gap:10px;z-index:85}

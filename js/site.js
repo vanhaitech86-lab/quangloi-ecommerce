@@ -827,7 +827,7 @@
       '</section>' +
       '<footer class="footer"><div class="container cols">' +
         '<div>' +
-          '<a class="flogo" href="' + ROOT + 'index.html"><img src="' + ROOT + 'img/site/logo.png" alt="Quảng Lợi" style="height:48px;width:auto"><span style="color:#DA251D;font-weight:900;font-size:17px;margin-left:10px;letter-spacing:.3px">QUẢNG LỢI</span></a>' +
+          '<a class="flogo" href="' + ROOT + 'index.html" title="' + esc(CFG.name) + '"><img width="62" height="57" src="' + ROOT + 'img/site/logo.png" alt="Logo Quảng Lợi"><span class="logo-brand"><strong>QUẢNG LỢI</strong><span>Thiết bị văn phòng</span><small>Tổng đại lý chính hãng</small></span></a>' +
           '<p style="color:#fff;font-weight:800;margin-bottom:8px">' + esc(CFG.name) + '</p>' +
           '<ul>' +
             '<li><i class="fa fa-map-marker"></i>' + esc(CFG.address) + '</li>' +
