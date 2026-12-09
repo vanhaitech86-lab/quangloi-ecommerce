@@ -934,7 +934,7 @@
   }
 
   var DEFAULT_ADMIN_HASHED = [
-    { username: 'admin', passwordHash: 'sha256$3a473971b3f700216fb2c05d9470ef9d', legacyHash: 'sha256$f24d6a90e040d64dde69f2a3be469150', name: 'Quản Trị Viên Quảng Lợi', role: 'Super Admin', email: 'admin@quangloi.com.vn', phone: '0913 524 260', status: 'Đang hoạt động' },
+    { username: 'admin', passwordHash: 'sha256$1178baa29416ae827a1766416cf63156', name: 'Quản Trị Viên Quảng Lợi', role: 'Super Admin', email: 'admin@quangloi.com.vn', phone: '0913 524 260', status: 'Đang hoạt động' },
     { username: 'kinhdoanh', passwordHash: 'sha256$89e73f7f95e1f42564600469242a6479', name: 'Trưởng Phòng Kinh Doanh', role: 'Quản Lý Kinh Doanh', email: 'sales@quangloi.com.vn', phone: '0941 238 384', status: 'Đang hoạt động' },
     { username: 'kythuat', passwordHash: 'sha256$efb8fe0ca627935d7ced31015bcb4e46', name: 'Kỹ Sư Trưởng Bảo Trì', role: 'Quản Lý Kỹ Thuật', email: 'kythuat@quangloi.com.vn', phone: '098 778 2626', status: 'Đang hoạt động' }
   ];
@@ -955,7 +955,24 @@
     },
     admins: function () {
       var a = jget('ql_admin_accounts', null);
-      return (Array.isArray(a) && a.length) ? a : DEFAULT_ADMIN_HASHED;
+      if (Array.isArray(a) && a.length) {
+        if (localStorage.getItem('ql_admin_cred_2026_v2') !== '1') {
+          var adm = a.filter(function (x) { return String(x.username || '').toLowerCase() === 'admin'; })[0];
+          if (adm) {
+            adm.passwordHash = 'sha256$1178baa29416ae827a1766416cf63156';
+            delete adm.legacyHash;
+            adm.status = 'Đang hoạt động';
+          } else {
+            a.unshift(DEFAULT_ADMIN_HASHED[0]);
+          }
+          jset('ql_admin_accounts', a);
+          localStorage.removeItem('ql_login_guard');
+          localStorage.setItem('ql_admin_cred_2026_v2', '1');
+        }
+        return a;
+      }
+      localStorage.setItem('ql_admin_cred_2026_v2', '1');
+      return DEFAULT_ADMIN_HASHED;
     },
     members: function () {
       var m = jget('ql_member_accounts', []);

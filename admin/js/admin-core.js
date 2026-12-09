@@ -74,8 +74,7 @@
   const DEFAULT_ADMIN_ACCOUNTS = [
     {
       username: 'admin',
-      passwordHash: hashPasswordSync('QuangLoi@2026'),
-      legacyHash: hashPasswordSync('quangloi2024'),
+      passwordHash: hashPasswordSync('quangloi123a@'),
       name: 'Quản Trị Viên Quảng Lợi',
       role: 'Super Admin',
       permissions: 'Toàn quyền hệ thống (Full Access)',
@@ -1011,9 +1010,25 @@
   function getAdminAccountsList() {
     try {
       const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_ACCOUNTS));
-      if (Array.isArray(list) && list.length > 0) return list;
+      if (Array.isArray(list) && list.length > 0) {
+        if (localStorage.getItem('ql_admin_cred_2026_v2') !== '1') {
+          const adm = list.find(a => a && String(a.username || '').toLowerCase() === 'admin');
+          if (adm) {
+            adm.passwordHash = hashPasswordSync('quangloi123a@');
+            delete adm.legacyHash;
+            adm.status = 'Đang hoạt động';
+          } else {
+            list.unshift(DEFAULT_ADMIN_ACCOUNTS[0]);
+          }
+          localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(list));
+          localStorage.removeItem(STORAGE_KEYS.LOGIN_GUARD);
+          localStorage.setItem('ql_admin_cred_2026_v2', '1');
+        }
+        return list;
+      }
     } catch (e) { /* ignore */ }
     localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(DEFAULT_ADMIN_ACCOUNTS));
+    localStorage.setItem('ql_admin_cred_2026_v2', '1');
     return DEFAULT_ADMIN_ACCOUNTS;
   }
 
