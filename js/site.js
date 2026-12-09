@@ -836,6 +836,7 @@
             '<li><i class="fa fa-envelope"></i><a href="mailto:' + CFG.email + '">' + CFG.email + '</a></li>' +
             '<li><i class="fa fa-id-card-o"></i>MST: ' + CFG.mst + ' · GPKD: ' + CFG.license + ' (25/09/2002)</li>' +
           '</ul>' +
+          '<div class="bct-badge-wrap"><img loading="lazy" src="' + ROOT + 'img/site/da-thong-bao-bct.svg" alt="Đã thông báo Bộ Công Thương" width="187" height="66"></div>' +
         '</div>' +
         '<div><h4>Danh mục chính</h4><ul>' +
           CATS.map(function (c) { return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '">' + esc(c.name) + '</a></li>'; }).join('') +
@@ -857,7 +858,6 @@
           '<a class="btn" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Chat Zalo</a>' +
           '<a class="btn" style="background:#1877F2;color:#fff" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square"></i> Fanpage</a>' +
         '</div>' +
-        '<div class="bct-badge-wrap"><img loading="lazy" src="' + ROOT + 'img/site/da-thong-bao-bct.svg" alt="Đã thông báo Bộ Công Thương" width="165" height="62"></div>' +
         '</div>' +
       '</div>' +
       '<div class="footer-counter" id="ql-visitor-counter"></div>' +

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 120" width="187" height="66" role="img" aria-label="Đã thông báo Bộ Công Thương">
   <defs>
-    <path id="govArc" d="M 25,58 A 35,35 0 0,1 95,58" />
+    <path id="govArc" d="M 23,56 A 37,37 0 0,1 97,56" />
   </defs>
   <!-- Right blue rounded banner tucked cleanly behind left circle ring -->
   <rect x="74" y="22" width="256" height="76" rx="16" fill="#127BC4"/>
@@ -8,11 +8,11 @@
   <circle cx="60" cy="60" r="53" fill="#ffffff"/>
   <circle cx="60" cy="60" r="47" fill="#127BC4"/>
   <!-- Curved ONLINE.GOV.VN inside top of circle -->
-  <text font-family="Arial,Helvetica,sans-serif" font-size="9" font-weight="800" fill="#ffffff" letter-spacing="0.6">
+  <text font-family="Arial,Helvetica,sans-serif" font-size="8.5" font-weight="800" fill="#ffffff" letter-spacing="0.6">
     <textPath href="#govArc" startOffset="50%" text-anchor="middle">ONLINE.GOV.VN</textPath>
   </text>
-  <!-- Bold white checkmark -->
-  <path d="M 35,62 L 53,80 L 90,41" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Bold white checkmark spaced cleanly below arc text -->
+  <path d="M 36,64 L 52,80 L 84,48" fill="none" stroke="#ffffff" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- Centered banner text (visible blue region x=113..330, center=221) -->
   <text x="221" y="54" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="21" fill="#ffffff" letter-spacing="0.2">ĐÃ THÔNG BÁO</text>
   <line x1="138" y1="63" x2="305" y2="63" stroke="#ffffff" stroke-width="2" opacity="0.92"/>
