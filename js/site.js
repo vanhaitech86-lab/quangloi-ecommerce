@@ -861,7 +861,6 @@
         '</div>' +
         '</div>' +
       '</div>' +
-      '<div class="footer-counter" id="ql-visitor-counter"></div>' +
       '<div class="copy">© ' + new Date().getFullYear() + ' ' + esc(CFG.name) + '. Tổng đại lý máy photocopy & thiết bị văn phòng tại Việt Nam.</div></footer>' +
       '<div class="float-btns">' +
         '<a class="fb-phone" href="' + tel(CFG.hotline) + '" data-tip="Gọi Hotline ' + CFG.hotline + '" data-track="hotline" aria-label="Gọi hotline"><i class="fa fa-phone"></i></a>' +
@@ -3040,7 +3039,7 @@
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
-    header(); footer(); syncWebAuthUI(); renderVisitorCounter(); renderNews(); renderAwardsGallery(); initStatsCounter(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
+    header(); footer(); syncWebAuthUI(); renderNews(); renderAwardsGallery(); initStatsCounter(); Cart.badge(); Compare.renderTray(); globalEvents(); leadModal(); chatbot(); injectBaseSEO();
     if (PAGE === 'home') initHome();
     if (PAGE === 'products') initProducts();
     if (PAGE === 'detail') initDetail();

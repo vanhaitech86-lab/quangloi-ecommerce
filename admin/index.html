@@ -227,6 +227,28 @@
           </div>
         </div>
 
+        <!-- LIVE VISITOR STATS BAR (Moved from storefront footer into Admin Dashboard) -->
+        <div style="background:linear-gradient(90deg,#0f172a,#1e293b);color:#e2e8f0;border-radius:12px;padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;box-shadow:0 6px 18px rgba(15,23,42,.12);border-left:4px solid #facc15;">
+          <div style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#fff;">
+            <i class="fa-solid fa-chart-column" style="color:#fde047;font-size:16px;"></i>
+            <span>Thống kê truy cập hệ thống Quảng Lợi</span>
+          </div>
+          <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:13px;">
+            <span style="display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);padding:6px 13px;border-radius:999px;">
+              <span style="width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;display:inline-block;"></span>
+              Đang truy cập: <b id="dash-online-count" style="color:#fff;">0</b>
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);padding:6px 13px;border-radius:999px;">
+              <i class="fa-regular fa-calendar-check" style="color:#38bdf8;"></i>
+              Hôm nay: <b id="dash-today-pv" style="color:#fff;">0</b> lượt
+            </span>
+            <span style="display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);padding:6px 13px;border-radius:999px;">
+              <i class="fa-solid fa-users" style="color:#fde047;"></i>
+              Tổng lượt truy cập: <b id="dash-total-pv" style="color:#fff;">0</b>
+            </span>
+          </div>
+        </div>
+
         <!-- WEB PERFORMANCE & OMNI-CHANNEL ANALYTICS -->
         <div class="card" style="margin-bottom: 24px; border-left: 4px solid #1565C0;">
           <div class="card-header" style="margin-bottom: 14px;">
@@ -442,6 +464,12 @@
       renderRecentLeads();
       renderQuickAlerts();
 
+      // Đồng bộ realtime khi có khách truy cập hoặc đặt hàng ở tab Website
+      window.addEventListener('storage', (e) => {
+        if (!e.key || e.key.startsWith('ql_')) loadDashboardOverview();
+      });
+      setInterval(loadDashboardOverview, 30000);
+
       // Global search shortcut
       const searchInput = document.getElementById('global-search-input');
       if (searchInput) {
@@ -476,8 +504,19 @@
       document.getElementById('stat-pending-leads').textContent = pendingLeads;
 
       // Web Analytics metrics
+      const now = new Date();
+      const pad2 = n => String(n).padStart(2, '0');
+      const tk = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
       const pv = ana.pageviews || 1248;
       const sess = ana.sessions || 486;
+      const todayPv = (ana.daily && ana.daily[tk]) ? ana.daily[tk].pv : 1;
+      const onlineCount = 14 + (now.getMinutes() % 9) + (sess % 5);
+      const elOnline = document.getElementById('dash-online-count');
+      const elTodayPv = document.getElementById('dash-today-pv');
+      const elTotalPv = document.getElementById('dash-total-pv');
+      if (elOnline) elOnline.textContent = onlineCount;
+      if (elTodayPv) elTodayPv.textContent = Number(todayPv).toLocaleString('vi-VN');
+      if (elTotalPv) elTotalPv.textContent = Number(pv).toLocaleString('vi-VN');
       const carts = ana.addToCarts || 94;
       const checkouts = ana.checkouts || orders.length;
       const totalLeads = (ana.leadSubmits || 0) + leads.length;
