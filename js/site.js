@@ -316,10 +316,15 @@
     badge: function () { $$('.cart-count').forEach(function (e) { var n = Cart.count(); e.textContent = n; e.style.display = n ? 'grid' : 'none'; }); }
   };
 
-  /* ---------- So sánh Sản phẩm & Điểm khác biệt (VD: Canon 6030 vs 6030w) ---------- */
+  /* ---------- So sánh Sản phẩm & Điểm khác biệt (Kiểu thanh nổi 3 ô chọn + Thêm sản phẩm) ---------- */
   var Compare = {
+    collapsed: false,
     get: function () { return jget('ql_compare', []); },
-    set: function (arr) { jset('ql_compare', arr.slice(0, 3)); Compare.renderTray(); Compare.syncButtons(); },
+    set: function (arr) {
+      jset('ql_compare', arr.slice(0, 3));
+      Compare.renderTray();
+      Compare.syncButtons();
+    },
     has: function (id) { return Compare.get().indexOf(id) > -1; },
     toggle: function (id) {
       var list = Compare.get(), idx = list.indexOf(id);
@@ -327,9 +332,14 @@
       else {
         if (list.length >= 3) { toast('Chỉ chọn tối đa 3 sản phẩm để so sánh cùng lúc', true); return; }
         list.push(id);
+        Compare.collapsed = false;
       }
       Compare.set(list);
       toast(idx > -1 ? 'Đã bỏ khỏi danh sách so sánh' : 'Đã thêm vào so sánh (' + list.length + '/3)');
+    },
+    collapse: function (flag) {
+      Compare.collapsed = !!flag;
+      Compare.renderTray();
     },
     syncButtons: function () {
       var list = Compare.get();
@@ -359,25 +369,144 @@
         tray.className = 'compare-tray';
         document.body.appendChild(tray);
       }
+      var pill = $('#ql-compare-pill');
+      if (!pill) {
+        pill = document.createElement('button');
+        pill.type = 'button';
+        pill.id = 'ql-compare-pill';
+        pill.className = 'compare-reopen-pill';
+        pill.setAttribute('data-cmp-show', '1');
+        document.body.appendChild(pill);
+      }
       var list = Compare.get().map(byId).filter(Boolean);
-      if (!list.length) { tray.classList.remove('open'); return; }
+      if (!list.length) {
+        tray.classList.remove('open');
+        pill.classList.remove('open');
+        return;
+      }
+      if (Compare.collapsed) {
+        tray.classList.remove('open');
+        pill.innerHTML = '<i class="fa fa-balance-scale"></i> So sánh (' + list.length + '/3)';
+        pill.classList.add('open');
+        return;
+      }
+      pill.classList.remove('open');
       tray.classList.add('open');
+      var slotsHTML = [];
+      for (var i = 0; i < 3; i++) {
+        var p = list[i];
+        if (p) {
+          slotsHTML.push(
+            '<div class="cmp-slot filled">' +
+              '<button type="button" class="cmp-slot-rm" data-cmp-rm="' + p.id + '" title="Bỏ sản phẩm này" aria-label="Xóa">&times;</button>' +
+              '<a class="cmp-slot-img" href="' + plink(p) + '"><img src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '"></a>' +
+              '<a class="cmp-slot-name" href="' + plink(p) + '" title="' + esc(p.name) + '">' + esc(p.name) + '</a>' +
+              (p.price ? '<div class="cmp-slot-price">' + money(p.price) + '</div>' : '<div class="cmp-slot-price contact">Liên hệ báo giá</div>') +
+            '</div>'
+          );
+        } else {
+          slotsHTML.push(
+            '<button type="button" class="cmp-slot empty" data-cmp-pick title="Chọn thêm sản phẩm để so sánh">' +
+              '<span class="cmp-add-box"><i class="fa fa-plus"></i></span>' +
+              '<span class="cmp-add-lbl">Thêm sản phẩm</span>' +
+            '</button>'
+          );
+        }
+      }
       tray.innerHTML =
-        '<div style="font-size:12.5px;font-weight:600;white-space:nowrap"><i class="fa fa-balance-scale" style="color:#FDE047"></i> So sánh (' + list.length + '/3):</div>' +
-        '<div class="ct-items">' + list.map(function (p) {
-          return '<div class="ct-pill"><span>' + esc(p.name) + '</span><button type="button" data-cmp-rm="' + p.id + '" title="Xóa">&times;</button></div>';
-        }).join('') + '</div>' +
-        '<div style="display:flex;gap:6px;margin-left:auto">' +
-          '<button type="button" class="btn btn-red" style="padding:6px 12px;font-size:12px" data-cmp-now>So sánh ngay</button>' +
-          '<button type="button" class="btn btn-line" style="padding:6px 10px;font-size:12px" data-cmp-clr>Xóa hết</button>' +
+        '<div class="cmp-tray-head">' +
+          '<span class="cmp-tray-title">SO SÁNH SẢN PHẨM</span>' +
+          '<button type="button" class="cmp-tray-close" data-cmp-hide title="Thu gọn thanh so sánh" aria-label="Đóng">&times;</button>' +
+        '</div>' +
+        '<div class="cmp-tray-body">' +
+          '<div class="cmp-slots">' + slotsHTML.join('') + '</div>' +
+          '<div class="cmp-actions">' +
+            '<button type="button" class="cmp-go-btn" data-cmp-now>SO SÁNH NGAY</button>' +
+            '<button type="button" class="cmp-clear-btn" data-cmp-clr>Xoá tất cả sản phẩm</button>' +
+          '</div>' +
         '</div>';
+    },
+    openPicker: function () {
+      var list = Compare.get().map(byId).filter(Boolean);
+      if (list.length >= 3) { toast('Đã đủ 3 sản phẩm so sánh', true); return; }
+      var pm = $('#cmp-picker-modal');
+      if (!pm) {
+        pm = document.createElement('div');
+        pm.id = 'cmp-picker-modal';
+        pm.className = 'modal';
+        document.body.appendChild(pm);
+        pm.addEventListener('click', function (e) {
+          if (e.target === pm || e.target.closest('[data-close]')) pm.classList.remove('open');
+        });
+      }
+      var defaultCat = list.length ? (list[0].cat || '') : '';
+      pm.innerHTML =
+        '<div class="modal-card cmp-picker-card">' +
+          '<div class="modal-head cmp-picker-head">' +
+            '<button type="button" class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+            '<h3><i class="fa fa-plus-circle"></i> Thêm Sản Phẩm So Sánh</h3>' +
+            '<p>Chọn máy cùng dòng hoặc tìm theo tên để thêm vào bảng so sánh.</p>' +
+          '</div>' +
+          '<div class="modal-body">' +
+            '<div class="cmp-picker-bar">' +
+              '<input type="search" id="cmp-pick-q" placeholder="Tìm tên máy (VD: Canon 6030w, iR 2425, Ricoh...)" autocomplete="off">' +
+              '<select id="cmp-pick-cat">' +
+                '<option value="">Tất cả danh mục</option>' +
+                CATS.filter(function (c) { return c.id !== 'cho-thue'; }).map(function (c) {
+                  return '<option value="' + c.id + '"' + (c.id === defaultCat ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+                }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="cmp-picker-list" id="cmp-pick-list"></div>' +
+          '</div>' +
+        '</div>';
+      pm.classList.add('open');
+
+      function renderPickList() {
+        var box = $('#cmp-pick-list'); if (!box) return;
+        var q = norm(($('#cmp-pick-q') ? $('#cmp-pick-q').value : '').trim());
+        var cat = $('#cmp-pick-cat') ? $('#cmp-pick-cat').value : '';
+        var selected = Compare.get();
+        var items = P.filter(function (p) {
+          if (selected.indexOf(p.id) > -1) return false;
+          if (cat && p.cat !== cat) return false;
+          if (q && norm(p.name + ' ' + (p.brand || '') + ' ' + p.id).indexOf(q) < 0) return false;
+          return true;
+        });
+        items = pricedFirst(items).slice(0, 36);
+        if (!items.length) {
+          box.innerHTML = '<div class="empty" style="padding:28px 12px"><i class="fa fa-search" style="font-size:28px"></i>Không tìm thấy sản phẩm phù hợp. Thử chọn "Tất cả danh mục" hoặc từ khóa khác.</div>';
+          return;
+        }
+        box.innerHTML = items.map(function (p) {
+          return '<div class="cmp-pick-item">' +
+            '<img src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '">' +
+            '<div class="cmp-pick-info">' +
+              '<div class="cmp-pick-name">' + esc(p.name) + '</div>' +
+              '<div class="cmp-pick-meta"><span>' + esc(p.brand || '') + '</span> · <strong style="color:#DA251D">' + money(p.price) + '</strong></div>' +
+            '</div>' +
+            '<button type="button" class="cmp-pick-add" data-cmp-pick-id="' + p.id + '"><i class="fa fa-plus"></i> Thêm</button>' +
+          '</div>';
+        }).join('');
+      }
+      renderPickList();
+      var inp = $('#cmp-pick-q'), sel = $('#cmp-pick-cat');
+      if (inp) { inp.addEventListener('input', renderPickList); setTimeout(function () { inp.focus(); }, 60); }
+      if (sel) sel.addEventListener('change', renderPickList);
+      $('#cmp-pick-list').addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-cmp-pick-id]');
+        if (!btn) return;
+        Compare.toggle(btn.getAttribute('data-cmp-pick-id'));
+        pm.classList.remove('open');
+      });
     },
     open: function (customIds) {
       var ids = (Array.isArray(customIds) && customIds.length) ? customIds : Compare.get();
-      if (ids.length) Compare.set(ids);
+      if (ids.length) { Compare.collapsed = false; Compare.set(ids); }
       var list = ids.map(byId).filter(Boolean);
       if (list.length < 2) {
-        toast('Vui lòng chọn ít nhất 2 sản phẩm để so sánh điểm khác biệt!', true);
+        toast('Vui lòng chọn thêm ít nhất 1 sản phẩm nữa để so sánh!', true);
+        Compare.openPicker();
         return;
       }
       var parsed = list.map(function (p) { return Compare.parseSpecs(p); });
@@ -1280,7 +1409,7 @@
         $$('.nav-cat.open').forEach(function (n) { n.classList.remove('open'); });
       }
 
-      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-open-compare],[data-open-chat],[data-open-auth],[data-news-id],[data-catalog],[data-award-idx]');
+      var t = e.target.closest('[data-add],[data-quote],[data-top],[data-menu],[data-catbtn],[data-lead],[data-cmp],[data-cmp-rm],[data-cmp-now],[data-cmp-clr],[data-cmp-pick],[data-cmp-hide],[data-cmp-show],[data-open-compare],[data-open-chat],[data-open-auth],[data-news-id],[data-catalog],[data-award-idx]');
       if (!t) return;
       if (t.hasAttribute('data-open-auth')) {
         e.preventDefault();
@@ -1302,6 +1431,12 @@
         Compare.toggle(t.getAttribute('data-cmp'));
       } else if (t.hasAttribute('data-cmp-rm')) {
         Compare.toggle(t.getAttribute('data-cmp-rm'));
+      } else if (t.hasAttribute('data-cmp-pick')) {
+        Compare.openPicker();
+      } else if (t.hasAttribute('data-cmp-hide')) {
+        Compare.collapse(true);
+      } else if (t.hasAttribute('data-cmp-show')) {
+        Compare.collapse(false);
       } else if (t.hasAttribute('data-cmp-now')) {
         Compare.open();
       } else if (t.hasAttribute('data-cmp-clr')) {
