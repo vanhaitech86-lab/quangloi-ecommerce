@@ -138,6 +138,37 @@
     return pCat === targetCat;
   }
   function inCat(id) { return P.filter(function (p) { return matchCat(p.category, id); }); }
+  var PRINTER_BRANDS = ['Canon', 'HP', 'Brother', 'Epson', 'Fujifilm', 'Ricoh', 'Pantum', 'Kyocera', 'Xerox', 'Samsung', 'Sharp', 'Olivetti'];
+  var PRINTER_NEEDS = [
+    { id: 'laser-a4', name: 'Máy in laser đen trắng A4' },
+    { id: 'laser-a3', name: 'Máy in laser đen trắng A3' },
+    { id: 'da-chuc-nang', name: 'Máy in đa chức năng' },
+    { id: 'laser-mau', name: 'Máy in laser màu' },
+    { id: 'phun-mau', name: 'Máy in phun màu' }
+  ];
+  function printerNeedName(id) {
+    for (var i = 0; i < PRINTER_NEEDS.length; i++) if (PRINTER_NEEDS[i].id === id) return PRINTER_NEEDS[i].name;
+    return '';
+  }
+  function matchPrinterNeed(p, t) {
+    if (!t) return true;
+    var nm = norm(p.name);
+    var topSpecs = norm((p.short || []).join(' ') + ' ' + (p.specs || []).slice(0, 6).join(' '));
+    var allSpecs = norm(p.name + ' ' + (p.short || []).join(' ') + ' ' + (p.specs || []).slice(0, 14).join(' '));
+    var isPhunMau = /phun mau|pixma|in phun|inkjet|ecotank|\bl15150\b|\bl\d{4}\b/.test(allSpecs);
+    var isLaserMau = /laser mau|color laser|lbp\s*7018|lbp\s*611|lbp\s*623|lbp\s*674|m750dn|m254dw|mf\s*645|635cx/.test(allSpecs);
+    var isKim = /may in kim|lq-310|olivetti/.test(nm);
+    var isMfp = /da chuc nang|da chung nang|da nang|mfp|\bmf\s*\d|\bir\s*\d|\bir\d|l15150|m125|m130|m135|m227|m236|m426|m440|4103|635cx/.test(nm) ||
+      /chuc nang[^:\n]*:\s*[^.\n]*(copy|scan)/.test(topSpecs) ||
+      /da chuc nang/.test(norm((p.short || []).join(' ')));
+    var isA3 = /\ba3\b/.test(nm) || /kho giay[^:\n]*:\s*[^.\n]*a3|lbp\s*8780|lbp\s*458|m706n|m440dn|ir\s*2006|ir\s*2206|ir\s*2224/.test(allSpecs);
+    if (t === 'phun-mau') return isPhunMau;
+    if (t === 'laser-mau') return isLaserMau;
+    if (t === 'da-chuc-nang') return isMfp;
+    if (t === 'laser-a3') return !isPhunMau && !isLaserMau && !isKim && isA3;
+    if (t === 'laser-a4') return !isPhunMau && !isLaserMau && !isKim && !isA3;
+    return true;
+  }
   function brandsOf(list) {
     var m = {};
     list.forEach(function (p) {
@@ -150,7 +181,13 @@
     return list.slice().sort(function (a, b) { return (b.price > 0) - (a.price > 0); });
   }
   function plink(p) { return ROOT + 'pages/product-detail.html?id=' + p.id; }
-  function listLink(cat, brand) { return ROOT + 'pages/products.html' + (cat ? '?cat=' + cat + (brand ? '&brand=' + encodeURIComponent(brand) : '') : (brand ? '?brand=' + encodeURIComponent(brand) : '')); }
+  function listLink(cat, brand, type) {
+    var u = [];
+    if (cat) u.push('cat=' + encodeURIComponent(cat));
+    if (brand) u.push('brand=' + encodeURIComponent(brand));
+    if (type) u.push('type=' + encodeURIComponent(type));
+    return ROOT + 'pages/products.html' + (u.length ? '?' + u.join('&') : '');
+  }
   function resolveImg(src) {
     if (!src) return ROOT + 'img/site/logo.png';
     if (/^(https?:|data:)/i.test(src)) return src;
@@ -675,9 +712,23 @@
       var list = inCat(c.id); if (!list.length && c.id !== 'cho-thue') return '';
       var noSub = c.id === 'vat-tu-may-in' || c.id === 'vat-tu-may-photo' || c.id === 'cho-thue';
       var br = noSub ? [] : brandsOf(list).slice(0, 12);
-      var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid">' +
+      if (c.id === 'may-in') {
+        var existingB = {};
+        br.forEach(function (x) { existingB[norm(x.b)] = true; });
+        PRINTER_BRANDS.forEach(function (pb) {
+          if (!existingB[norm(pb)]) { br.push({ b: pb, n: 0 }); existingB[norm(pb)] = true; }
+        });
+      }
+      var needsBlock = c.id === 'may-in'
+        ? '<h5 style="margin-top:14px">Máy in theo nhu cầu</h5><div class="sub-grid">' +
+            PRINTER_NEEDS.map(function (nd) {
+              return '<a href="' + listLink('may-in', '', nd.id) + '"><span>' + esc(nd.name) + '</span></a>';
+            }).join('') +
+          '</div>'
+        : '';
+      var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid' + (c.id === 'may-in' ? ' cols3' : '') + '">' +
         br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span></a>'; }).join('') +
-        '</div><div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
+        '</div>' + needsBlock + '<div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
       return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
     }).join('') + extra + '</ul>';
   }
@@ -2376,7 +2427,8 @@
 
   /* ---------- Trang danh sách sản phẩm ---------- */
   function initProducts() {
-    var state = { cat: qs('cat'), brand: qs('brand'), q: qs('q'), sort: qs('sort') || 'default', price: qs('price') || '', page: parseInt(qs('page'), 10) || 1 };
+    var state = { cat: qs('cat'), brand: qs('brand'), type: qs('type'), q: qs('q'), sort: qs('sort') || 'default', price: qs('price') || '', page: parseInt(qs('page'), 10) || 1 };
+    if (state.type && !state.cat) state.cat = 'may-in';
     if (state.q) Analytics.track('search', state.q);
     var per = 20;
     var RANGES = [['', 'Tất cả mức giá'], ['0-5', 'Dưới 5 triệu'], ['5-20', 'Từ 5 - 20 triệu'], ['20-50', 'Từ 20 - 50 triệu'], ['50-100', 'Từ 50 - 100 triệu'], ['100-', 'Trên 100 triệu'], ['call', 'Sản phẩm liên hệ báo giá']];
@@ -2384,9 +2436,14 @@
 
     function filtered(ignoreBrand) {
       var q = norm(state.q);
+      var bNorm = norm(state.brand);
       return P.filter(function (p) {
         if (state.cat && !matchCat(p.category, state.cat)) return false;
-        if (!ignoreBrand && state.brand && p.brand !== state.brand) return false;
+        if (state.cat === 'may-in' && state.type && !matchPrinterNeed(p, state.type)) return false;
+        if (!ignoreBrand && state.brand) {
+          var pB = norm(p.brand);
+          if (pB ? pB !== bNorm : norm(p.name).indexOf(bNorm) === -1) return false;
+        }
         if (q && norm(p.name + ' ' + p.brand).indexOf(q) === -1) return false;
         if (state.price) {
           if (state.price === 'call') { if (p.price) return false; }
@@ -2401,20 +2458,21 @@
     }
     function sync() {
       var u = new URLSearchParams();
-      ['cat', 'brand', 'q', 'price'].forEach(function (k) { if (state[k]) u.set(k, state[k]); });
+      ['cat', 'brand', 'type', 'q', 'price'].forEach(function (k) { if (state[k]) u.set(k, state[k]); });
       if (state.sort !== 'default') u.set('sort', state.sort);
       if (state.page > 1) u.set('page', state.page);
       history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
     }
     function buildTitle() {
       if (state.q) return 'Tìm kiếm: "' + state.q + '"';
-      var base = state.cat ? catName(state.cat) : 'Tất cả sản phẩm';
+      var base = (state.cat === 'may-in' && state.type) ? (printerNeedName(state.type) || catName(state.cat)) : (state.cat ? catName(state.cat) : 'Tất cả sản phẩm');
       return state.brand ? base + ' ' + state.brand : base;
     }
     function renderChips() {
       var host = $('#pl-chips'); if (!host) return;
       var chips = [];
       if (state.cat) chips.push('<span class="chip">Danh mục: ' + esc(catName(state.cat)) + ' <button type="button" data-clr="cat" aria-label="Bỏ lọc danh mục">&times;</button></span>');
+      if (state.cat === 'may-in' && state.type) chips.push('<span class="chip">Nhu cầu: ' + esc(printerNeedName(state.type) || state.type) + ' <button type="button" data-clr="type" aria-label="Bỏ lọc nhu cầu">&times;</button></span>');
       if (state.brand) chips.push('<span class="chip">Thương hiệu: ' + esc(state.brand) + ' <button type="button" data-clr="brand" aria-label="Bỏ lọc hãng">&times;</button></span>');
       if (state.price) chips.push('<span class="chip">Giá: ' + esc(RANGE_LABEL[state.price] || state.price) + ' <button type="button" data-clr="price" aria-label="Bỏ lọc giá">&times;</button></span>');
       if (state.q) chips.push('<span class="chip">Từ khóa: "' + esc(state.q) + '" <button type="button" data-clr="q" aria-label="Bỏ từ khóa">&times;</button></span>');
@@ -2437,9 +2495,28 @@
           var n = base.filter(function (p) { return matchCat(p.category, c.id); }).length; if (!n) return '';
           return '<label><input type="radio" name="fc" value="' + c.id + '"' + (state.cat === c.id ? ' checked' : '') + '> <span>' + esc(c.name) + '</span></label>';
         }).join('');
+      var needsBox = $('#f-needs-box'), needsEl = $('#f-needs');
+      if (needsBox && needsEl) {
+        if (state.cat === 'may-in') {
+          needsBox.style.display = 'block';
+          needsEl.innerHTML = '<label><input type="radio" name="ft" value=""' + (!state.type ? ' checked' : '') + '> <span>Tất cả nhu cầu máy in</span></label>' +
+            PRINTER_NEEDS.map(function (nd) {
+              return '<label><input type="radio" name="ft" value="' + nd.id + '"' + (state.type === nd.id ? ' checked' : '') + '> <span>' + esc(nd.name) + '</span></label>';
+            }).join('');
+        } else {
+          needsBox.style.display = 'none';
+        }
+      }
       var bl = brandsOf(filtered(true));
+      if (state.cat === 'may-in') {
+        var bSeen = {};
+        bl.forEach(function (x) { bSeen[norm(x.b)] = true; });
+        PRINTER_BRANDS.forEach(function (pb) {
+          if (!bSeen[norm(pb)]) { bl.push({ b: pb, n: 0 }); bSeen[norm(pb)] = true; }
+        });
+      }
       $('#f-brands').innerHTML = bl.length ? '<label><input type="radio" name="fb" value=""' + (!state.brand ? ' checked' : '') + '> <span>Tất cả thương hiệu</span></label>' +
-        bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (state.brand === x.b ? ' checked' : '') + '> <span>' + esc(x.b) + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
+        bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (norm(state.brand) === norm(x.b) ? ' checked' : '') + '> <span>' + esc(x.b) + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
       $('#f-price').innerHTML = RANGES.map(function (r) { return '<label><input type="radio" name="fp" value="' + r[0] + '"' + (state.price === r[0] ? ' checked' : '') + '> <span>' + r[1] + '</span></label>'; }).join('');
 
       var title = buildTitle();
@@ -2452,7 +2529,20 @@
       $('#pl-count').textContent = 'Hiển thị ' + cur.length + ' / ' + list.length + ' sản phẩm';
       $('#pl-crumb').textContent = title;
       renderChips();
-      $('#pl-grid').innerHTML = grid(cur, 'g4');
+      if (!cur.length && state.cat === 'may-in' && state.brand) {
+        $('#pl-grid').innerHTML =
+          '<div class="empty">' +
+            '<i class="fa fa-print"></i>' +
+            '<div style="font-size:15px;font-weight:700;color:#0F172A;margin-bottom:6px">Sản phẩm ' + esc(title) + ' đang được cập nhật lên Website</div>' +
+            '<p style="max-width:520px;margin:0 auto 14px">Công ty Quảng Lợi phân phối chính hãng máy in <b>' + esc(state.brand) + '</b> theo đơn đặt hàng &amp; dự án với đầy đủ CO/CQ và hóa đơn VAT. Liên hệ ngay <b>' + CFG.hotline + '</b> để nhận báo giá tốt nhất!</p>' +
+            '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
+              '<button type="button" class="btn btn-red" data-lead="Báo giá ' + esc(title) + '" data-title="Nhận báo giá ' + esc(title) + '"><i class="fa fa-file-text-o"></i> Nhận báo giá ' + esc(state.brand) + '</button>' +
+              '<a class="btn btn-line" href="' + listLink('may-in') + '">Xem tất cả máy in có sẵn »</a>' +
+            '</div>' +
+          '</div>';
+      } else {
+        $('#pl-grid').innerHTML = grid(cur, 'g4');
+      }
 
       var pg = '';
       if (pages > 1) {
@@ -2467,7 +2557,8 @@
 
     $('.sidebar').addEventListener('change', function (e) {
       var n = e.target.name;
-      if (n === 'fc') state.cat = e.target.value;
+      if (n === 'fc') { state.cat = e.target.value; if (state.cat !== 'may-in') state.type = ''; }
+      if (n === 'ft') state.type = e.target.value;
       if (n === 'fb') state.brand = e.target.value;
       if (n === 'fp') state.price = e.target.value;
       state.page = 1; render();
@@ -2477,8 +2568,9 @@
       chipHost.addEventListener('click', function (e) {
         var b = e.target.closest('[data-clr]'); if (!b) return;
         var k = b.getAttribute('data-clr');
-        if (k === 'all') { state.cat = ''; state.brand = ''; state.price = ''; state.q = ''; }
+        if (k === 'all') { state.cat = ''; state.brand = ''; state.type = ''; state.price = ''; state.q = ''; }
         else state[k] = '';
+        if (k === 'cat' && state.cat !== 'may-in') state.type = '';
         if (k === 'q' || k === 'all') { var qi = $('#q-input'); if (qi) qi.value = ''; }
         state.page = 1; render();
       });

@@ -156,13 +156,14 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .catlist>li>a i.arr{margin-left:6px;color:#94A3B8;font-size:12px}
 .catlist>li:hover>a{background:#FFF8F8;color:var(--red);padding-left:18px}
 .catlist .sub{
-  display:none;position:absolute;left:100%;top:-1px;min-width:540px;background:#fff;
+  display:none;position:absolute;left:100%;top:-1px;min-width:600px;max-width:calc(100vw - 320px);background:#fff;
   border:1px solid var(--line);border-radius:0 var(--radius) var(--radius) var(--radius);
   box-shadow:var(--shadow-3d);padding:18px 22px;z-index:70;
 }
 .catlist>li:hover>.sub{display:block}
 .sub h5{font-size:13px;color:var(--red);text-transform:uppercase;margin:0 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line);font-weight:600}
 .sub-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 20px}
+.sub-grid.cols3{grid-template-columns:repeat(3,1fr);gap:4px 14px}
 .sub a{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:6px;color:var(--text);font-weight:400;font-size:13.5px}
 .sub a:hover{background:var(--red-light);color:var(--red)}
 .nav-cat .catlist{display:none;position:absolute;top:100%;left:0;width:100%;z-index:80}
