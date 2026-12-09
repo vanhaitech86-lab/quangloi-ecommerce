@@ -2094,6 +2094,35 @@
     }).sort(function (a, b) { return b.sc - a.sc; });
     return scored.slice(0, 3).map(function (x) { return x.p; });
   }
+  function getHighlightSpecs(p) {
+    var out = [], seenKey = {}, seenLine = {};
+    var pnameNorm = norm(p.name || '');
+    function add(line) {
+      line = String(line || '').trim().replace(/^[-•✓✔*]+\s*/, '').replace(/\s*:\s*/, ': ');
+      if (!line || line.length < 6) return;
+      var n = norm(line);
+      if (n === pnameNorm) return;
+      if (/^(san pham san hang|san pham dang khuyen mai|gioi thieu |thong so ky thuat)/i.test(n)) return;
+      if (/:$/.test(line)) return;
+      if (seenLine[n]) return;
+      var ci = line.indexOf(':');
+      if (ci > 0 && ci < 42) {
+        var k = norm(line.slice(0, ci));
+        if (k === 'ten san pham') return;
+        if (seenKey[k]) return;
+        seenKey[k] = true;
+      }
+      seenLine[n] = true;
+      out.push(line);
+    }
+    (Array.isArray(p.short) ? p.short : []).forEach(function (s) { if (s.length <= 165) add(s); });
+    var sp = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []);
+    sp.forEach(function (s) { var ci = s.indexOf(':'); if (ci > 0 && ci < 42 && s.length <= 160) add(s); });
+    if (out.length < 6) {
+      sp.forEach(function (s) { if (s.length >= 12 && s.length <= 140) add(s); });
+    }
+    return out.slice(0, 9);
+  }
   function initDetail() {
     var p = byId(qs('id')), root = $('#pd-root');
     if (!p) { root.innerHTML = '<div class="main-box empty"><i class="fa fa-exclamation-circle"></i>Không tìm thấy sản phẩm.<br><br><a class="btn btn-red" href="' + listLink() + '">Xem tất cả sản phẩm</a></div>'; return; }
@@ -2120,6 +2149,17 @@
     var viewCount = 1280 + ((parseInt(String(p.id).replace(/\D/g, ''), 10) || 12) * 19);
     var promos = getProductPromos(p);
     var cmpOn = Compare.has(p.id) ? ' active' : '';
+    var hiSpecs = getHighlightSpecs(p);
+    var hiSpecsHTML = hiSpecs.length
+      ? '<div class="pd-hi-specs-wrap" id="pd-hi-specs-wrap">' +
+          '<ul class="pd-hi-specs">' +
+            hiSpecs.map(function (s, idx) {
+              return '<li' + (idx >= 4 ? ' class="pd-spec-extra"' : '') + '>' + esc(s) + '</li>';
+            }).join('') +
+          '</ul>' +
+          (hiSpecs.length > 4 ? '<button type="button" class="pd-spec-toggle" id="pd-spec-toggle" aria-expanded="false">Xem thêm &gt;</button>' : '') +
+        '</div>'
+      : '';
     var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';
     root.innerHTML =
       '<div class="pd"><div>' +
@@ -2149,7 +2189,7 @@
         (p.origin ? '<span>Xuất xứ: <b>' + esc(p.origin) + '</b></span>' : '') +
         '<span>Tình trạng: <b class="pstock ' + stInfo.cls + '"><i class="fa ' + stInfo.icon + '"></i> ' + esc(stInfo.label) + '</b></span>' +
       '</div>' +
-      (p.short && p.short.length ? '<ul class="speclist" style="margin-bottom:10px">' + p.short.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>' : '') +
+      hiSpecsHTML +
       '<div class="pprice">' +
         '<div class="pd-price-table">' +
           '<span class="pd-price-lbl">Giá niêm yết:</span>' +
@@ -2263,6 +2303,16 @@
     }
 
     root.addEventListener('click', function (e) {
+      var spTog = e.target.closest('#pd-spec-toggle');
+      if (spTog) {
+        var wrap = $('#pd-hi-specs-wrap');
+        if (wrap) {
+          var isExp = wrap.classList.toggle('expanded');
+          spTog.setAttribute('aria-expanded', isExp ? 'true' : 'false');
+          spTog.textContent = isExp ? '< Thu gọn' : 'Xem thêm >';
+        }
+        return;
+      }
       var t = e.target.closest('[data-tab]'); if (!t) return;
       $$('.tabs button').forEach(function (b) { b.classList.remove('on'); }); $$('.tabpane').forEach(function (b) { b.classList.remove('on'); });
       t.classList.add('on'); $('#' + t.getAttribute('data-tab')).classList.add('on');

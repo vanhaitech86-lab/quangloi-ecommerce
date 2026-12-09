@@ -797,6 +797,22 @@ table.spec tr.spec-note td{font-weight:400;color:#334155}
 .speclist li{padding:7px 4px 7px 22px;border-bottom:1px dashed var(--line);position:relative}
 .speclist li:last-child{border-bottom:0}
 .speclist li::before{content:"\f00c";font-family:FontAwesome;color:var(--green);position:absolute;left:2px}
+.pd-hi-specs-wrap{margin:4px 0 12px}
+.pd-hi-specs{list-style:none;margin:0;padding:0}
+.pd-hi-specs li{
+  position:relative;padding:4px 0 4px 23px;font-size:13.8px;line-height:1.48;color:#1E293B;
+}
+.pd-hi-specs li::before{
+  content:"\f058";font-family:FontAwesome;color:#F59E0B;font-size:15px;
+  position:absolute;left:0;top:4px;
+}
+.pd-hi-specs li.pd-spec-extra{display:none}
+.pd-hi-specs-wrap.expanded .pd-hi-specs li.pd-spec-extra{display:block}
+.pd-spec-toggle{
+  display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 0;
+  color:#D0021B;font-size:13.5px;font-weight:500;background:transparent;cursor:pointer;
+}
+.pd-spec-toggle:hover{text-decoration:underline;color:#B91C1C}
 
 /* ---------- Cart & Checkout ---------- */
 .cart-grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px;align-items:start}
