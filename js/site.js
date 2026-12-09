@@ -318,10 +318,12 @@
 
   /* ---------- So sánh Sản phẩm & Điểm khác biệt (Kiểu thanh nổi 3 ô chọn + Thêm sản phẩm) ---------- */
   var Compare = {
-    collapsed: false,
+    collapsed: !!jget('ql_compare_collapsed', false),
     get: function () { return jget('ql_compare', []); },
     set: function (arr) {
-      jset('ql_compare', arr.slice(0, 3));
+      var next = arr.slice(0, 3);
+      if (!next.length) { Compare.collapsed = false; jset('ql_compare_collapsed', false); }
+      jset('ql_compare', next);
       Compare.renderTray();
       Compare.syncButtons();
     },
@@ -333,12 +335,14 @@
         if (list.length >= 3) { toast('Chỉ chọn tối đa 3 sản phẩm để so sánh cùng lúc', true); return; }
         list.push(id);
         Compare.collapsed = false;
+        jset('ql_compare_collapsed', false);
       }
       Compare.set(list);
       toast(idx > -1 ? 'Đã bỏ khỏi danh sách so sánh' : 'Đã thêm vào so sánh (' + list.length + '/3)');
     },
     collapse: function (flag) {
       Compare.collapsed = !!flag;
+      jset('ql_compare_collapsed', Compare.collapsed);
       Compare.renderTray();
     },
     syncButtons: function () {
@@ -386,7 +390,8 @@
       }
       if (Compare.collapsed) {
         tray.classList.remove('open');
-        pill.innerHTML = '<i class="fa fa-balance-scale"></i> So sánh (' + list.length + '/3)';
+        pill.textContent = 'So sánh (' + list.length + ')';
+        pill.title = 'Mở lại thanh so sánh (' + list.length + ' sản phẩm)';
         pill.classList.add('open');
         return;
       }
@@ -502,7 +507,7 @@
     },
     open: function (customIds) {
       var ids = (Array.isArray(customIds) && customIds.length) ? customIds : Compare.get();
-      if (ids.length) { Compare.collapsed = false; Compare.set(ids); }
+      if (ids.length) { Compare.collapsed = false; jset('ql_compare_collapsed', false); Compare.set(ids); }
       var list = ids.map(byId).filter(Boolean);
       if (list.length < 2) {
         toast('Vui lòng chọn thêm ít nhất 1 sản phẩm nữa để so sánh!', true);
@@ -547,7 +552,12 @@
         m.id = 'cmp-modal';
         m.className = 'modal';
         document.body.appendChild(m);
-        m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open'); });
+        m.addEventListener('click', function (e) {
+          if (e.target === m || e.target.closest('[data-close]')) {
+            m.classList.remove('open');
+            Compare.collapse(true);
+          }
+        });
       }
       m.innerHTML =
         '<div class="modal-card cmp-modal-card">' +

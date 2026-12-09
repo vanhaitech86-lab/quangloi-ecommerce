@@ -1026,12 +1026,14 @@ table.cart td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-ali
 }
 .cmp-clear-btn:hover{text-decoration:underline;color:#DC2626}
 .compare-reopen-pill{
-  position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:88;
-  background:#4E7BF2;color:#fff;padding:9px 18px;border-radius:24px;font-size:13px;font-weight:700;
-  display:none;align-items:center;gap:7px;box-shadow:0 8px 22px rgba(78,123,242,.4);
+  position:fixed;left:16px;bottom:70px;z-index:89;
+  background:#fff;color:#4E7BF2;border:1px solid #E2E8F0;
+  padding:9px 18px;border-radius:999px;font-size:13.5px;font-weight:500;
+  display:none;align-items:center;justify-content:center;
+  box-shadow:0 4px 16px rgba(15,23,42,.15);transition:.18s;
 }
 .compare-reopen-pill.open{display:inline-flex}
-.compare-reopen-pill:hover{background:#3B6CE6}
+.compare-reopen-pill:hover{background:#F8FAFF;color:#2563EB;border-color:#BFDBFE;transform:translateY(-1px)}
 .cmp-picker-card{max-width:680px!important}
 .cmp-picker-head{background:linear-gradient(135deg,#3B6CE6,#4E7BF2)!important}
 .cmp-picker-bar{display:grid;grid-template-columns:1fr 200px;gap:10px;margin-bottom:12px}
@@ -1265,7 +1267,7 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .modal{padding:10px}
   .modal-body{padding:14px}
   table.cmp-table th,table.cmp-table td{min-width:120px;padding:8px;font-size:12px}
-  .compare-reopen-pill{left:auto;right:54px;bottom:10px;transform:none;padding:8px 13px;font-size:12px}
+  .compare-reopen-pill{left:8px;right:auto;bottom:54px;transform:none;padding:7px 14px;font-size:12.5px}
   .pfc-grid{grid-template-columns:1fr;gap:14px}
   .pfc-bank-row{gap:10px}
   .pfc-bank-logo{width:96px;height:36px}
