@@ -2368,7 +2368,8 @@
     var blocks = [
       { t: 'Máy Photocopy Chính Hãng', icon: 'fa-files-o', cats: ['may-photocopy'], brandOrder: ['Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Sharp', 'Kyocera'] },
       { t: 'Máy In Văn Phòng', icon: 'fa-print', cats: ['may-in'] },
-      { t: 'Máy Scan & Máy Hủy Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan', 'may-huy'] },
+      { t: 'Máy Scan Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan'] },
+      { t: 'Máy Hủy Tài Liệu', icon: 'fa-scissors', cats: ['may-huy'] },
       { t: 'Máy Hút Ẩm & Lọc Không Khí', icon: 'fa-tint', cats: ['hut-am'] },
       { t: 'Máy Quét Mã Vạch', icon: 'fa-barcode', cats: ['ma-vach'] },
       {
