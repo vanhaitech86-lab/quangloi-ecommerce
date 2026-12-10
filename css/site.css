@@ -623,13 +623,18 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .news-body p{font-size:12.5px;color:var(--muted);line-height:1.45}
 .news-meta{margin-top:auto;font-size:11.5px;color:var(--red);font-weight:500;padding-top:6px}
 
-.brands{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;padding:18px}
+.brands{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:16px}
 .brands .b{
-  height:78px;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;min-width:0;
-  display:grid;place-items:center;padding:8px 12px;background:#fff;box-shadow:var(--shadow-xs);transition:.22s;cursor:default;
+  height:58px;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;min-width:0;
+  display:grid;place-items:center;padding:8px 14px;background:#fff;box-shadow:var(--shadow-xs);transition:.22s;cursor:default;
 }
 .brands .b:hover{border-color:var(--red);box-shadow:var(--shadow-3d);transform:translateY(-3px)}
-.brands img{max-height:48px;max-width:100%;width:auto;height:auto;object-fit:contain}
+.brands img{max-height:32px;max-width:128px;width:auto;height:auto;object-fit:contain}
+.brands img[alt="Fujifilm"],.brands img[alt="Sharp"]{max-height:20px;max-width:120px}
+.brands img[alt="Kyocera"]{max-height:24px;max-width:114px}
+.brands img[alt="Ricoh"]{max-height:27px;max-width:100px}
+.brands img[alt="Konica Minolta"],.brands img[alt="Kosmen"],.brands img[alt="Magitech"],.brands img[alt="Silicon"]{max-height:36px}
+.brands img[alt="Brother"],.brands img[alt="Bingo"]{max-height:38px}
 
 /* ---------- SEO Footer Intro Block ---------- */
 .seo-box{padding:22px 24px;line-height:1.65;color:var(--text);font-size:13.8px}
@@ -1239,9 +1244,14 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .topbar .container{min-height:32px}
   .grid,.grid.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .quick-tools,.awards-grid,.news-grid,.svc-banners,.video-grid{grid-template-columns:1fr;gap:10px;padding:12px}
-  .brands{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}
-  .brands .b{height:60px;padding:8px 10px}
-  .brands img{max-height:34px;max-width:100%}
+  .brands{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px}
+  .brands .b{height:48px;padding:6px 8px}
+  .brands img{max-height:24px;max-width:86px}
+  .brands img[alt="Fujifilm"],.brands img[alt="Sharp"]{max-height:15px;max-width:82px}
+  .brands img[alt="Kyocera"]{max-height:18px;max-width:82px}
+  .brands img[alt="Ricoh"]{max-height:21px;max-width:78px}
+  .brands img[alt="Konica Minolta"],.brands img[alt="Kosmen"],.brands img[alt="Magitech"],.brands img[alt="Silicon"]{max-height:27px}
+  .brands img[alt="Brother"],.brands img[alt="Bingo"]{max-height:28px}
   .header .container{flex-wrap:wrap;gap:8px;padding-top:10px;padding-bottom:10px}
   .search-wrap{order:3;flex:1 0 100%;max-width:none}
   .search select{display:none}
