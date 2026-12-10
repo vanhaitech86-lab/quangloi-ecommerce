@@ -704,7 +704,7 @@
   function catListHTML(includeMobileExtra) {
     var extra = includeMobileExtra
       ? '<li class="cat-mob-extra"><a href="' + ROOT + 'index.html"><i class="fa fa-home ci"></i><span>Trang chủ</span></a></li>' +
-        '<li class="cat-mob-extra"><a href="' + ROOT + 'pages/about.html"><i class="fa fa-building ci"></i><span>Giới thiệu Cty Quảng Lợi</span></a></li>' +
+        '<li class="cat-mob-extra"><a href="' + ROOT + 'pages/about.html"><i class="fa fa-building ci"></i><span>Về Quảng Lợi</span></a></li>' +
         '<li class="cat-mob-extra"><a href="' + ROOT + 'pages/contact.html"><i class="fa fa-phone ci"></i><span>Liên hệ &amp; Bản đồ</span></a></li>' +
         '<li class="cat-mob-extra"><a href="#" data-open-auth><i class="fa fa-user-circle ci"></i><span>Đăng ký / Đăng nhập</span></a></li>'
       : '';
@@ -786,7 +786,7 @@
           '<a href="' + listLink('may-scan') + '">Máy scan</a>' +
           '<a href="' + listLink('hut-am') + '">Máy hút ẩm</a>' +
           '<a class="' + act('rental') + '" href="' + ROOT + 'pages/rental-service.html">Cho thuê máy</a>' +
-          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Giới thiệu Cty Quảng Lợi</a>' +
+          '<a class="' + act('about') + '" href="' + ROOT + 'pages/about.html">Về Quảng Lợi</a>' +
           '<a class="' + act('contact') + '" href="' + ROOT + 'pages/contact.html">Liên hệ</a>' +
           '<a href="#" id="ql-nav-auth" class="nav-auth-pill" data-open-auth><i class="fa fa-user-circle"></i> Đăng ký / Đăng nhập</a>' +
         '</div>' +
