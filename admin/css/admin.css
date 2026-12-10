@@ -1168,9 +1168,9 @@ button, input, select, textarea {
 }
 
 .form-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
 .form-label.required::after {
@@ -1180,12 +1180,30 @@ button, input, select, textarea {
 
 .form-control {
   padding: 9px 12px;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 600;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   background: #ffffff;
-  color: var(--text-primary);
+  color: #0f172a;
   transition: var(--transition);
+}
+
+.form-control::placeholder {
+  color: #334155;
+  font-weight: 600;
+  opacity: 1;
+}
+
+#prod-promo {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+#prod-promo::placeholder {
+  color: #1e293b;
+  font-weight: 700;
+  opacity: 1;
 }
 
 .form-control:focus {
