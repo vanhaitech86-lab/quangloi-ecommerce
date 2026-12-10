@@ -566,7 +566,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 
 /* ---------- Service Image Banners & Brand Partners ---------- */
 .svc{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:20px}
-.svc-banners{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:16px}
+.svc-banners{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:16px}
 .svc-banner{
   display:block;width:100%;padding:0;border:1px solid var(--line);border-radius:var(--radius);
   overflow:hidden;background:#fff;box-shadow:var(--shadow-xs);transition:transform .22s,box-shadow .22s,border-color .22s;cursor:pointer;
@@ -747,7 +747,7 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .pd-video-bar a{color:#38BDF8;font-weight:700}
 
 /* ---------- Home Video Review Section ---------- */
-.video-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:16px}
+.video-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:16px}
 .vcard{
   border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#fff;
   box-shadow:var(--shadow-xs);transition:transform .25s,box-shadow .25s,border-color .25s;display:flex;flex-direction:column;min-width:0;
@@ -1199,7 +1199,7 @@ table.cmp-table tr.cmp-diff td:first-child::after{
 @media(max-width:1100px){
   .home-hero .row{grid-template-columns:1fr 310px}
   .hero-cat{display:none}
-  .quick-tools,.awards-grid,.news-grid{grid-template-columns:repeat(2,1fr)}
+  .quick-tools,.awards-grid,.news-grid,.svc-banners,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brands{grid-template-columns:repeat(4,minmax(0,1fr))}
   .btn-quote-top{display:none}
 }
@@ -1212,8 +1212,9 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .hs-visual{height:240px}
   .sl-thumbs{grid-template-columns:1fr;gap:6px}
   .policy{grid-template-columns:repeat(2,1fr)}
-  .layout,.cart-grid,.pd,.contact-grid,.pfc-grid,.video-grid{grid-template-columns:1fr}
-  .plans,.svc,.svc-banners,.banner-row{grid-template-columns:1fr}
+  .layout,.cart-grid,.pd,.contact-grid,.pfc-grid{grid-template-columns:1fr}
+  .plans,.svc,.banner-row{grid-template-columns:1fr}
+  .svc-banners,.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .brands{grid-template-columns:repeat(3,minmax(0,1fr))}
   .footer .cols{grid-template-columns:1fr 1fr}
   .hotline{display:none}
@@ -1237,7 +1238,7 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .topbar{font-size:11.5px}
   .topbar .container{min-height:32px}
   .grid,.grid.g4{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .quick-tools,.awards-grid,.news-grid,.video-grid{grid-template-columns:1fr;gap:10px;padding:12px}
+  .quick-tools,.awards-grid,.news-grid,.svc-banners,.video-grid{grid-template-columns:1fr;gap:10px;padding:12px}
   .brands{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}
   .brands .b{height:60px;padding:8px 10px}
   .brands img{max-height:34px;max-width:100%}

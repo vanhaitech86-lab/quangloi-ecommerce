@@ -2309,6 +2309,7 @@
       if (stg.svcBanner1 && $('#svc-banner-1')) $('#svc-banner-1').src = resolveImg(stg.svcBanner1);
       if (stg.svcBanner2 && $('#svc-banner-2')) $('#svc-banner-2').src = resolveImg(stg.svcBanner2);
       if (stg.svcBanner3 && $('#svc-banner-3')) $('#svc-banner-3').src = resolveImg(stg.svcBanner3);
+      if (stg.svcBanner4 && $('#svc-banner-4')) $('#svc-banner-4').src = resolveImg(stg.svcBanner4);
     }
     // Top Sản phẩm bán chạy nhất (cột phải Hero)
     var topBox = $('#hero-top-bestsellers');
