@@ -1406,7 +1406,14 @@
       }
     },
     saveProducts(products) {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+      try {
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+        localStorage.setItem('ql_products_updated_at', String(Date.now()));
+        return true;
+      } catch (e) {
+        showToast('Không thể lưu vào trình duyệt', 'Bộ nhớ trình duyệt đã đầy (giới hạn 5MB). Hãy chọn ảnh nhỏ hơn hoặc dán Link ảnh trực tiếp!', 'danger');
+        return false;
+      }
     },
     getProduct(id) {
       return this.getProducts().find(p => p.id === id);
@@ -1424,7 +1431,7 @@
           products.unshift(prodData);
         }
       }
-      this.saveProducts(products);
+      if (!this.saveProducts(products)) return null;
       return prodData;
     },
     deleteProduct(id) {

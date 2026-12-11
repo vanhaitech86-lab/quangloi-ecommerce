@@ -154,6 +154,9 @@
             <button class="btn btn-secondary" id="btn-export-products-csv">
               <i class="fa-solid fa-file-csv"></i> Xuất CSV
             </button>
+            <button class="btn btn-secondary" id="btn-export-products-js" title="Tải file data/products.js mới nhất để đẩy lên GitHub cho toàn bộ khách hàng">
+              <i class="fa-solid fa-cloud-arrow-down"></i> Xuất products.js
+            </button>
             <button class="btn btn-primary" id="btn-open-add-product">
               <i class="fa-solid fa-plus"></i> Thêm Sản Phẩm Mới
             </button>
@@ -290,12 +293,12 @@
 
             <div class="form-group">
               <label class="form-label">Giá Niêm Yết (VNĐ)</label>
-              <input type="number" id="prod-old-price" class="form-control" min="0" step="10000" placeholder="VD: 4200000 (Để trống nếu không có)">
+              <input type="number" id="prod-old-price" class="form-control" min="0" step="any" placeholder="VD: 4200000 (Để trống nếu không có)">
             </div>
 
             <div class="form-group">
               <label class="form-label required">Giá Bán Thực Tế (VNĐ, 0 = Liên hệ)</label>
-              <input type="number" id="prod-price" class="form-control" required min="0" step="10000" placeholder="VD: 3550000">
+              <input type="number" id="prod-price" class="form-control" required min="0" step="any" placeholder="VD: 3550000">
             </div>
 
             <div class="form-group">
@@ -314,8 +317,21 @@
             </div>
 
             <div class="form-group col-span-2">
-              <label class="form-label">Link Ảnh Sản Phẩm (URL hoặc đường dẫn nội bộ)</label>
-              <input type="text" id="prod-image" class="form-control" placeholder="img/products/... hoặc https://...">
+              <label class="form-label">Ảnh Sản Phẩm (Tải ảnh từ máy tính hoặc dán Link ảnh URL)</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input type="text" id="prod-image" class="form-control" style="flex:1;min-width:220px" placeholder="https://... hoặc chọn ảnh trực tiếp từ máy tính">
+                <input type="file" id="prod-image-file" accept="image/*" style="display:none">
+                <button type="button" class="btn btn-secondary" id="btn-upload-prod-img" style="white-space:nowrap">
+                  <i class="fa-solid fa-upload"></i> Chọn ảnh từ máy tính
+                </button>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px">
+                <img id="prod-img-preview" src="../img/site/logo.png" alt="Xem trước ảnh" style="width:58px;height:58px;object-fit:contain;background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:3px;flex-shrink:0">
+                <div style="font-size:12px;color:#475569;line-height:1.45">
+                  <div id="prod-img-status" style="font-weight:700;color:#0f172a">Xem trước ảnh sản phẩm</div>
+                  <div>Hỗ trợ ảnh tải từ máy tính (khuyên dùng 800x800px), Link ảnh trực tiếp (.png/.jpg/.webp) hoặc Link Google Drive đã bật "Ai có liên kết đều xem được".</div>
+                </div>
+              </div>
             </div>
 
             <div class="form-group col-span-2">
@@ -392,10 +408,94 @@
     </div>
   </div>
 
-  <script src="../data/products.js"></script>
-  <script src="js/admin-core.js"></script>
+  <script src="../data/products.js?v=20261211"></script>
+  <script src="js/admin-core.js?v=20261211"></script>
   <script>
     let selectedProductIds = new Set();
+
+    function normalizeImgUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+      if (gd) return `https://drive.google.com/thumbnail?id=${gd[1]}&sz=w1000`;
+      return s;
+    }
+
+    function resolveAdminThumb(raw) {
+      const s = normalizeImgUrl(raw);
+      if (!s) return '../img/site/logo.png';
+      if (/^(https?:|data:)/i.test(s)) return s;
+      return '../' + s.replace(/^(\.\.\/)+/, '');
+    }
+
+    function updateProdImgPreview() {
+      const inp = document.getElementById('prod-image');
+      const prev = document.getElementById('prod-img-preview');
+      const st = document.getElementById('prod-img-status');
+      if (!inp || !prev || !st) return;
+      const raw = inp.value.trim();
+      if (!raw) {
+        prev.src = '../img/site/logo.png';
+        st.style.color = '#64748b';
+        st.textContent = 'Chưa có ảnh — sẽ dùng logo mặc định';
+        return;
+      }
+      if (/^([a-zA-Z]:\\|file:)/i.test(raw)) {
+        prev.src = '../img/site/logo.png';
+        st.style.color = '#dc2626';
+        st.textContent = 'Lỗi: Đường dẫn ổ cứng máy tính không hiển thị được trên web! Hãy bấm "Chọn ảnh từ máy tính" hoặc dán Link URL.';
+        return;
+      }
+      const normalized = normalizeImgUrl(raw);
+      if (normalized !== raw) inp.value = normalized;
+      const src = resolveAdminThumb(normalized);
+      st.style.color = '#0369a1';
+      st.textContent = 'Đang kiểm tra tải ảnh...';
+      prev.onload = () => {
+        st.style.color = '#15803d';
+        st.textContent = 'Ảnh hợp lệ — đã sẵn sàng lưu & hiển thị trên web!';
+      };
+      prev.onerror = () => {
+        prev.src = '../img/site/logo.png';
+        st.style.color = '#dc2626';
+        st.textContent = 'Không tải được ảnh từ link này! Hãy kiểm tra Direct Link hoặc bấm "Chọn ảnh từ máy tính".';
+      };
+      prev.src = src;
+    }
+
+    function handleLocalImageUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        const img = new Image();
+        img.onload = function () {
+          const maxSide = 700;
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) { h = Math.round(h * maxSide / w); w = maxSide; }
+            else { w = Math.round(w * maxSide / h); h = maxSide; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const isPng = /png/i.test(file.type);
+          let dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.84);
+          if (dataUrl.length > 180000) {
+            dataUrl = canvas.toDataURL('image/webp', 0.8) || canvas.toDataURL('image/jpeg', 0.78);
+          }
+          document.getElementById('prod-image').value = dataUrl;
+          updateProdImgPreview();
+          QLAdmin.showToast('Đã tải ảnh lên form', 'Hãy bấm "Lưu Sản Phẩm" bên dưới để áp dụng!', 'success');
+        };
+        img.onerror = function () {
+          QLAdmin.showToast('Lỗi đọc ảnh', 'File ảnh không hợp lệ!', 'danger');
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
 
     document.addEventListener('DOMContentLoaded', () => {
       renderProductsTable();
@@ -411,11 +511,21 @@
         renderProductsTable();
       });
 
-      // Export CSV
+      // Export CSV & JS
       document.getElementById('btn-export-products-csv').addEventListener('click', exportProductsToCSV);
+      document.getElementById('btn-export-products-js').addEventListener('click', exportProductsToJS);
 
       // Import CSV
       document.getElementById('input-import-csv').addEventListener('change', handleImportCSV);
+
+      // Image upload & preview
+      document.getElementById('btn-upload-prod-img').addEventListener('click', () => document.getElementById('prod-image-file').click());
+      document.getElementById('prod-image-file').addEventListener('change', function () {
+        if (this.files && this.files[0]) handleLocalImageUpload(this.files[0]);
+        this.value = '';
+      });
+      document.getElementById('prod-image').addEventListener('input', updateProdImgPreview);
+      document.getElementById('prod-image').addEventListener('change', updateProdImgPreview);
 
       // Add product
       document.getElementById('btn-open-add-product').addEventListener('click', () => openProductFormModal());
@@ -471,7 +581,7 @@
 
         const isChecked = selectedProductIds.has(p.id);
         const fallbackImg = '../img/site/logo.png';
-        const imgPath = p.image && !/^https?:|^data:/i.test(p.image) ? '../' + p.image.replace(/^(\.\.\/)+/, '') : (p.image || fallbackImg);
+        const imgPath = resolveAdminThumb(p.image);
 
         return `
           <tr>
@@ -566,8 +676,16 @@
         document.getElementById('prod-form-title').textContent = `Chỉnh Sửa Sản Phẩm [${p.id}]`;
         document.getElementById('prod-id').value = p.id;
         document.getElementById('prod-name').value = p.name || '';
-        document.getElementById('prod-category').value = p.category || 'may-in';
-        document.getElementById('prod-brand').value = p.brand || '';
+        const catSel = document.getElementById('prod-category');
+        const targetCat = p.category || 'may-in';
+        if (catSel && !Array.from(catSel.options).some(o => o.value === targetCat)) {
+          const opt = document.createElement('option');
+          opt.value = targetCat;
+          opt.textContent = targetCat === 'vat-tu' ? 'Vật tư - Linh kiện' : (targetCat === 'khac' ? 'Thiết bị khác' : targetCat);
+          catSel.appendChild(opt);
+        }
+        catSel.value = targetCat;
+        document.getElementById('prod-brand').value = p.brand || 'Chính hãng';
         document.getElementById('prod-price').value = p.price || 0;
         document.getElementById('prod-old-price').value = p.listPrice || p.oldPrice || '';
         document.getElementById('prod-stock').value = p.stock || 0;
@@ -587,6 +705,7 @@
         document.getElementById('prod-status').value = 'Còn hàng';
       }
 
+      updateProdImgPreview();
       modal.classList.add('show');
     }
 
@@ -599,12 +718,17 @@
       const id = document.getElementById('prod-id').value;
       const name = document.getElementById('prod-name').value.trim();
       const category = document.getElementById('prod-category').value;
-      const brand = document.getElementById('prod-brand').value.trim();
+      const brand = document.getElementById('prod-brand').value.trim() || 'Chính hãng';
       const price = parseInt(document.getElementById('prod-price').value, 10) || 0;
       const oldPrice = parseInt(document.getElementById('prod-old-price').value, 10) || 0;
       const stock = parseInt(document.getElementById('prod-stock').value, 10) || 0;
       const status = document.getElementById('prod-status').value;
-      const image = document.getElementById('prod-image').value.trim();
+      let image = document.getElementById('prod-image').value.trim();
+      if (/^([a-zA-Z]:\\|file:)/i.test(image)) {
+        QLAdmin.showToast('Link ảnh không hợp lệ', 'Không thể dùng đường dẫn ổ cứng (C:\\...). Vui lòng bấm "Chọn ảnh từ máy tính" hoặc dán Link ảnh URL!', 'danger');
+        return;
+      }
+      image = normalizeImgUrl(image);
       const videoUrl = document.getElementById('prod-video').value.trim();
       const catalogUrl = document.getElementById('prod-catalog').value.trim();
       const promoText = document.getElementById('prod-promo').value.trim();
@@ -632,10 +756,28 @@
         prodData.id = id;
       }
 
-      QLAdmin.DataStore.saveProduct(prodData);
-      QLAdmin.showToast('Thành công', `Đã lưu sản phẩm [${name}]!`, 'success');
+      const saved = QLAdmin.DataStore.saveProduct(prodData);
+      if (!saved) return;
+      QLAdmin.showToast('Thành công', `Đã lưu sản phẩm [${name}] trên trình duyệt này! Bấm "Xem Shop Web" để kiểm tra.`, 'success');
       closeProductFormModal();
       renderProductsTable();
+    }
+
+    function exportProductsToJS() {
+      const products = QLAdmin.DataStore.getProducts().map(p => ({
+        ...p,
+        image: p.image && !/^https?:|^data:/i.test(p.image) ? p.image.replace(/^(\.\.\/)+/, '') : p.image
+      }));
+      const content = 'window.QL_PRODUCTS = ' + JSON.stringify(products, null, 2) + ';\n';
+      const blob = new Blob([content], { type: 'application/javascript;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'products.js';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      QLAdmin.showToast('Đã xuất products.js', 'Chép đè vào thư mục data/products.js trên GitHub để cập nhật cho mọi thiết bị!', 'success');
     }
 
     function deleteProduct(id) {

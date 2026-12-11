@@ -190,8 +190,11 @@
   }
   function resolveImg(src) {
     if (!src) return ROOT + 'img/site/logo.png';
-    if (/^(https?:|data:)/i.test(src)) return src;
-    return ROOT + src.replace(/^(\.\.\/)+/, '');
+    var s = String(src).trim();
+    var gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+    if (gd) return 'https://drive.google.com/thumbnail?id=' + gd[1] + '&sz=w1000';
+    if (/^(https?:|data:)/i.test(s)) return s;
+    return ROOT + s.replace(/^(\.\.\/)+/, '');
   }
 
   /* ---------- Hệ thống Đo lường Hiệu quả Website (Web Analytics Engine) ---------- */
@@ -3143,5 +3146,15 @@
     initContactForm();
   }
   window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, Auth: QLAuth, openAuth: openAuthModal, openLead: openLead, products: P, money: money };
+  var INITIAL_PRODS_TS = localStorage.getItem('ql_products_updated_at') || '';
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'ql_products' || e.key === 'ql_products_updated_at') location.reload();
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && (localStorage.getItem('ql_products_updated_at') || '') !== INITIAL_PRODS_TS) location.reload();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && (localStorage.getItem('ql_products_updated_at') || '') !== INITIAL_PRODS_TS) location.reload();
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
