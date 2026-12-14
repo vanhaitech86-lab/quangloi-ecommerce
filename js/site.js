@@ -2704,8 +2704,54 @@
           return typeof x === 'string' ? { url: x, caption: '' } : { url: x.url || '', caption: x.caption || '' };
         }).filter(function (x) { return x.url; })
       : [];
-    var thumbItems = [{ url: p.image, caption: p.name }].concat(descImgs);
-    var pdThumbsHTML = descImgs.length
+    function sanitizeRichDescHTML(rawHtml) {
+      var box = document.createElement('div');
+      box.innerHTML = String(rawHtml || '');
+      box.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(function (el) { el.remove(); });
+      var allowed = { P: 1, DIV: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H2: 1, H3: 1, H4: 1, UL: 1, OL: 1, LI: 1, FIGURE: 1, FIGCAPTION: 1, IMG: 1, SPAN: 1 };
+      var extracted = [];
+      (function walk(node) {
+        Array.prototype.slice.call(node.childNodes).forEach(function (ch) {
+          if (ch.nodeType !== 1) return;
+          if (!allowed[ch.tagName]) {
+            var rep = document.createElement('span');
+            rep.textContent = ch.textContent || '';
+            ch.replaceWith(rep);
+            return;
+          }
+          Array.prototype.slice.call(ch.attributes).forEach(function (at) {
+            var nm = at.name.toLowerCase();
+            if (nm === 'style') {
+              var m = at.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+              if (m) ch.setAttribute('style', 'text-align:' + m[1].toLowerCase());
+              else ch.removeAttribute('style');
+            } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt')) {
+              // handled below
+            } else if (ch.tagName === 'FIGURE' && nm === 'class') {
+              ch.setAttribute('class', 'pd-desc-fig');
+            } else {
+              ch.removeAttribute(at.name);
+            }
+          });
+          if (ch.tagName === 'IMG') {
+            var src = ch.getAttribute('src') || '';
+            var resolved = resolveImg(src);
+            ch.setAttribute('src', resolved);
+            ch.setAttribute('loading', 'lazy');
+            var capNode = ch.closest('figure') && ch.closest('figure').querySelector('figcaption');
+            extracted.push({ url: src, caption: capNode ? capNode.textContent.trim() : (ch.getAttribute('alt') || '') });
+          }
+          walk(ch);
+        });
+      })(box);
+      return { html: box.innerHTML, images: extracted };
+    }
+    var richDescRes = (p.descriptionHtml && String(p.descriptionHtml).trim())
+      ? sanitizeRichDescHTML(p.descriptionHtml)
+      : null;
+    var allGalleryImgs = richDescRes ? richDescRes.images.concat(descImgs) : descImgs;
+    var thumbItems = [{ url: p.image, caption: p.name }].concat(allGalleryImgs);
+    var pdThumbsHTML = allGalleryImgs.length
       ? '<div class="pd-thumbs" id="pd-thumbs">' +
           thumbItems.map(function (it, idx) {
             return '<button type="button" class="pd-thumb' + (idx === 0 ? ' on' : '') + '" data-pd-src="' + esc(resolveImg(it.url)) + '" title="' + esc(it.caption || p.name) + '">' +
@@ -2714,25 +2760,31 @@
           }).join('') +
         '</div>'
       : '';
-    var descTextHTML = p.description
-      ? '<div class="pd-desc-text">' + esc(p.description).replace(/\[img:([^\]]+)\]/gi, function (_, u) {
-          return '</div><figure class="pd-desc-fig" style="margin:12px 0"><img loading="lazy" src="' + esc(resolveImg(u.trim())) + '" alt="' + esc(p.name) + '"></figure><div class="pd-desc-text">';
-        }) + '</div>'
-      : '';
-    var descGalleryHTML = descImgs.length
-      ? '<div class="pd-desc-gallery">' +
-          descImgs.map(function (it, idx) {
-            return '<figure class="pd-desc-fig">' +
-              '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || (p.name + ' - Ảnh ' + (idx + 1))) + '">' +
-              (it.caption ? '<figcaption>' + esc(it.caption) + '</figcaption>' : '') +
-            '</figure>';
-          }).join('') +
-        '</div>'
-      : '';
-    var descSectionHTML = (descTextHTML || descGalleryHTML)
+    var descBodyHTML = '';
+    if (richDescRes && richDescRes.html) {
+      descBodyHTML = '<div class="pd-desc-rich">' + richDescRes.html + '</div>';
+    } else {
+      var descTextHTML = p.description
+        ? '<div class="pd-desc-text">' + esc(p.description).replace(/\[img:([^\]]+)\]/gi, function (_, u) {
+            return '</div><figure class="pd-desc-fig" style="margin:12px 0"><img loading="lazy" src="' + esc(resolveImg(u.trim())) + '" alt="' + esc(p.name) + '"></figure><div class="pd-desc-text">';
+          }) + '</div>'
+        : '';
+      var descGalleryHTML = descImgs.length
+        ? '<div class="pd-desc-gallery">' +
+            descImgs.map(function (it, idx) {
+              return '<figure class="pd-desc-fig">' +
+                '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || (p.name + ' - Ảnh ' + (idx + 1))) + '">' +
+                (it.caption ? '<figcaption>' + esc(it.caption) + '</figcaption>' : '') +
+              '</figure>';
+            }).join('') +
+          '</div>'
+        : '';
+      descBodyHTML = descTextHTML + descGalleryHTML;
+    }
+    var descSectionHTML = descBodyHTML
       ? '<div class="pd-desc-block">' +
           '<h3 class="pd-desc-head"><i class="fa fa-picture-o"></i> Mô tả chi tiết &amp; Hình ảnh sản phẩm</h3>' +
-          descTextHTML + descGalleryHTML +
+          descBodyHTML +
         '</div>'
       : '';
     var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';

@@ -919,6 +919,8 @@
         videoUrl: p.videoUrl || '',
         specs: Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || ''),
         short: p.short || [],
+        description: p.description || '',
+        descriptionHtml: p.descriptionHtml || '',
         descImages: Array.isArray(p.descImages) ? p.descImages : [],
         origin: p.origin || ''
       }));
