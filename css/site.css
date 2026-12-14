@@ -795,11 +795,14 @@ input,select,textarea{font-family:inherit;font-size:14px;color:var(--ink)}
 .tabpane{display:none;background:#fff;padding:22px;border:1px solid var(--line);border-top:0;border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow-xs)}
 .tabpane.on{display:block}
 table.spec{width:100%;border-collapse:collapse;font-family:'Roboto','Be Vietnam Pro',Arial,sans-serif;font-size:13.8px}
-table.spec td{padding:10px 14px;border:1px solid var(--line);vertical-align:top;font-weight:400;color:#334155}
+table.spec td{padding:10px 14px;border:1px solid var(--line);vertical-align:top;font-weight:400;color:#334155;line-height:1.6}
 table.spec tr:nth-child(odd){background:#F8FAFC}
 table.spec td:first-child:not([colspan]){width:34%;font-weight:700;color:#0F172A}
-table.spec tr.spec-sec td{font-weight:700;color:#0F172A}
+table.spec tr.spec-sec td{font-weight:800;color:#0F172A;background:#E2E8F0;text-transform:uppercase;font-size:13px;letter-spacing:.2px}
 table.spec tr.spec-note td{font-weight:400;color:#334155}
+.spec-rich p{margin:0 0 4px}.spec-rich p:last-child{margin-bottom:0}
+.spec-rich h3,.spec-rich h4{margin:4px 0;color:#0F172A;font-weight:800}
+.spec-rich ul,.spec-rich ol{margin:4px 0 4px 18px}
 .speclist li{padding:7px 4px 7px 22px;border-bottom:1px dashed var(--line);position:relative}
 .speclist li:last-child{border-bottom:0}
 .speclist li::before{content:"\f00c";font-family:FontAwesome;color:var(--green);position:absolute;left:2px}

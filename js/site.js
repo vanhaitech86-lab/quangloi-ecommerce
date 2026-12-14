@@ -196,6 +196,51 @@
     if (/^(https?:|data:)/i.test(s)) return s;
     return ROOT + s.replace(/^(\.\.\/)+/, '');
   }
+  function sanitizeRichHTML(rawHtml) {
+    var box = document.createElement('div');
+    box.innerHTML = String(rawHtml || '');
+    box.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(function (el) { el.remove(); });
+    var allowed = { P: 1, DIV: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H2: 1, H3: 1, H4: 1, UL: 1, OL: 1, LI: 1, FIGURE: 1, FIGCAPTION: 1, IMG: 1, SPAN: 1 };
+    var extracted = [];
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (ch) {
+        if (ch.nodeType !== 1) return;
+        if (!allowed[ch.tagName]) {
+          var rep = document.createElement('span');
+          rep.textContent = ch.textContent || '';
+          ch.replaceWith(rep);
+          return;
+        }
+        Array.prototype.slice.call(ch.attributes).forEach(function (at) {
+          var nm = at.name.toLowerCase();
+          if (nm === 'style') {
+            var safeCss = [];
+            var ma = at.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+            if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
+            var mf = at.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
+            if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+            if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
+            else ch.removeAttribute('style');
+          } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt')) {
+            // handled below
+          } else if (ch.tagName === 'FIGURE' && nm === 'class') {
+            ch.setAttribute('class', 'pd-desc-fig');
+          } else {
+            ch.removeAttribute(at.name);
+          }
+        });
+        if (ch.tagName === 'IMG') {
+          var src = ch.getAttribute('src') || '';
+          ch.setAttribute('src', resolveImg(src));
+          ch.setAttribute('loading', 'lazy');
+          var capNode = ch.closest('figure') && ch.closest('figure').querySelector('figcaption');
+          extracted.push({ url: src, caption: capNode ? capNode.textContent.trim() : (ch.getAttribute('alt') || '') });
+        }
+        walk(ch);
+      });
+    })(box);
+    return { html: box.innerHTML, images: extracted };
+  }
 
   /* ---------- Hệ thống Đo lường Hiệu quả Website (Web Analytics Engine) ---------- */
   var Analytics = {
@@ -393,8 +438,17 @@
       });
     },
     parseSpecs: function (p) {
-      var arr = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []);
       var map = {}, extra = [];
+      if (Array.isArray(p.specItems) && p.specItems.length) {
+        p.specItems.forEach(function (it) {
+          if (!it || it.type === 'group') return;
+          var k = String(it.label || '').trim();
+          var v = String(it.valueText || '').replace(/\s*\n+\s*/g, '; ').trim();
+          if (k && v && k.length < 55) map[k] = v;
+        });
+        return { map: map, extra: extra };
+      }
+      var arr = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []);
       arr.forEach(function (line) {
         var idx = line.indexOf(':');
         if (idx > 0 && idx < 45) {
@@ -2159,7 +2213,15 @@
     var stInfo = getStatusInfo(p);
     var listPrice = p.listPrice || p.oldPrice || 0;
     var specRows = '';
-    if (Array.isArray(p.specs) && p.specs.length) {
+    if (Array.isArray(p.specItems) && p.specItems.length) {
+      specRows = p.specItems.map(function (it) {
+        if (!it) return '';
+        if (it.type === 'group') return it.label ? '<tr><td colspan="2" style="background:#E2E8F0;font-weight:700">' + esc(it.label) + '</td></tr>' : '';
+        var lbl = String(it.label || '').trim();
+        var val = it.valueHtml ? sanitizeRichHTML(it.valueHtml).html : esc(it.valueText || '').replace(/\n/g, '<br>');
+        return lbl ? '<tr><th>' + esc(lbl) + '</th><td>' + val + '</td></tr>' : '<tr><td colspan="2">' + val + '</td></tr>';
+      }).join('');
+    } else if (Array.isArray(p.specs) && p.specs.length) {
       specRows = p.specs.map(function (s) {
         if (Array.isArray(s)) return '<tr><th>' + esc(s[0]) + '</th><td>' + esc(s[1]) + '</td></tr>';
         var parts = String(s).split(':');
@@ -2586,8 +2648,24 @@
   }
 
   /* ---------- Trang chi tiết sản phẩm ---------- */
-  function specTable(lines) {
-    var arr = Array.isArray(lines) ? lines : (lines ? String(lines).split('\n') : []);
+  function specTable(pOrLines) {
+    if (pOrLines && !Array.isArray(pOrLines) && typeof pOrLines === 'object') {
+      if (Array.isArray(pOrLines.specItems) && pOrLines.specItems.length) {
+        return '<table class="spec"><tbody>' + pOrLines.specItems.map(function (it) {
+          if (!it) return '';
+          if (it.type === 'group') {
+            return it.label ? '<tr class="spec-sec"><td colspan="2">' + esc(it.label) + '</td></tr>' : '';
+          }
+          var lbl = String(it.label || '').trim();
+          var valHtml = it.valueHtml ? sanitizeRichHTML(it.valueHtml).html : esc(it.valueText || '').replace(/\n/g, '<br>');
+          if (!lbl && !valHtml) return '';
+          if (!lbl) return '<tr class="spec-note"><td colspan="2"><div class="spec-rich">' + valHtml + '</div></td></tr>';
+          return '<tr><td>' + esc(lbl) + '</td><td><div class="spec-rich">' + valHtml + '</div></td></tr>';
+        }).join('') + '</tbody></table>';
+      }
+      pOrLines = pOrLines.specs;
+    }
+    var arr = Array.isArray(pOrLines) ? pOrLines : (pOrLines ? String(pOrLines).split('\n') : []);
     if (!arr.length) return '<p class="note">Thông số kỹ thuật chi tiết đang được cập nhật. Quý khách vui lòng gọi <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> để được kỹ sư tư vấn trực tiếp.</p>';
     return '<table class="spec"><tbody>' + arr.map(function (l) {
       var txt = String(l || '').trim();
@@ -2704,54 +2782,8 @@
           return typeof x === 'string' ? { url: x, caption: '' } : { url: x.url || '', caption: x.caption || '' };
         }).filter(function (x) { return x.url; })
       : [];
-    function sanitizeRichDescHTML(rawHtml) {
-      var box = document.createElement('div');
-      box.innerHTML = String(rawHtml || '');
-      box.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(function (el) { el.remove(); });
-      var allowed = { P: 1, DIV: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H2: 1, H3: 1, H4: 1, UL: 1, OL: 1, LI: 1, FIGURE: 1, FIGCAPTION: 1, IMG: 1, SPAN: 1 };
-      var extracted = [];
-      (function walk(node) {
-        Array.prototype.slice.call(node.childNodes).forEach(function (ch) {
-          if (ch.nodeType !== 1) return;
-          if (!allowed[ch.tagName]) {
-            var rep = document.createElement('span');
-            rep.textContent = ch.textContent || '';
-            ch.replaceWith(rep);
-            return;
-          }
-          Array.prototype.slice.call(ch.attributes).forEach(function (at) {
-            var nm = at.name.toLowerCase();
-            if (nm === 'style') {
-              var safeCss = [];
-              var ma = at.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-              if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
-              var mf = at.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
-              if (mf) safeCss.push('font-size:' + mf[1] + 'px');
-              if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
-              else ch.removeAttribute('style');
-            } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt')) {
-              // handled below
-            } else if (ch.tagName === 'FIGURE' && nm === 'class') {
-              ch.setAttribute('class', 'pd-desc-fig');
-            } else {
-              ch.removeAttribute(at.name);
-            }
-          });
-          if (ch.tagName === 'IMG') {
-            var src = ch.getAttribute('src') || '';
-            var resolved = resolveImg(src);
-            ch.setAttribute('src', resolved);
-            ch.setAttribute('loading', 'lazy');
-            var capNode = ch.closest('figure') && ch.closest('figure').querySelector('figcaption');
-            extracted.push({ url: src, caption: capNode ? capNode.textContent.trim() : (ch.getAttribute('alt') || '') });
-          }
-          walk(ch);
-        });
-      })(box);
-      return { html: box.innerHTML, images: extracted };
-    }
     var richDescRes = (p.descriptionHtml && String(p.descriptionHtml).trim())
-      ? sanitizeRichDescHTML(p.descriptionHtml)
+      ? sanitizeRichHTML(p.descriptionHtml)
       : null;
     var allGalleryImgs = richDescRes ? richDescRes.images.concat(descImgs) : descImgs;
     var thumbItems = [{ url: p.image, caption: p.name }].concat(allGalleryImgs);
@@ -2872,7 +2904,7 @@
         }).join('') +
       '</aside></div>' +
       '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-list-alt"></i> Thông số &amp; Mô tả chi tiết</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
-      '<div class="tabpane on" id="t1">' + specTable(p.specs) + descSectionHTML + '</div>' +
+      '<div class="tabpane on" id="t1">' + specTable(p) + descSectionHTML + '</div>' +
       '<div class="tabpane" id="t4">' +
         '<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center">' +
           '<div style="aspect-ratio:16/9;background:#0F172A;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.15)">' +

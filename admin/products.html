@@ -55,6 +55,26 @@
       cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 6px rgba(220,38,38,.35);
     }
     .ql-ed-del:hover{background:#991b1b}
+    .ql-spec-rows{max-height:360px;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:#fff}
+    .ql-spec-row{
+      display:grid;grid-template-columns:minmax(150px,225px) minmax(0,1fr) auto;gap:8px;align-items:start;
+      padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;
+    }
+    .ql-spec-row.is-group{grid-template-columns:minmax(0,1fr) auto;background:#e2e8f0;border-color:#cbd5e1}
+    .ql-spec-lbl,.ql-spec-grp{
+      width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;
+      font-size:13px;font-weight:700;color:#0f172a;outline:none;
+    }
+    .ql-spec-grp{text-transform:uppercase;color:#0f172a;background:#f8fafc}
+    .ql-spec-val{
+      min-height:42px;max-height:170px;overflow-y:auto;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;
+      background:#fff;font-size:13.5px;line-height:1.55;color:#0f172a;outline:none;
+    }
+    .ql-spec-val:focus,.ql-spec-lbl:focus,.ql-spec-grp:focus{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.12)}
+    .ql-spec-val:empty:before{content:attr(data-placeholder);color:#94a3b8;font-weight:500;pointer-events:none}
+    .ql-spec-val p{margin:0 0 4px}.ql-spec-val ul,.ql-spec-val ol{margin:4px 0 4px 18px}
+    .ql-spec-acts{display:flex;gap:4px;align-items:center}
+    @media(max-width:720px){.ql-spec-row{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -399,8 +419,48 @@
             </div>
 
             <div class="form-group col-span-2">
-              <label class="form-label">Thông Số Kỹ Thuật (Mỗi dòng 1 thông số)</label>
-              <textarea id="prod-specs" class="form-control" rows="4" placeholder="Khổ giấy A4, A5&#10;Tốc độ in 18 trang/phút&#10;Cổng kết nối USB 2.0"></textarea>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                <label class="form-label" style="margin-bottom:0">Thông Số Kỹ Thuật Theo Hạng Mục (<span id="prod-specs-count">0</span> mục)</label>
+                <span style="font-size:12px;color:#1d4ed8;font-weight:700"><i class="fa-solid fa-layer-group"></i> 1 hạng mục có thể nhấn Enter xuống nhiều dòng (VD: UFR II, PCL, PS...)</span>
+              </div>
+              <textarea id="prod-specs" style="display:none"></textarea>
+              <div class="ql-ed-wrap">
+                <div class="ql-ed-bar" id="ql-spec-toolbar">
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="bold" title="In đậm"><i class="fa-solid fa-bold"></i></button>
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="italic" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
+                  <select id="ql-spec-fontsize" class="ql-ed-select" title="Chọn cỡ chữ">
+                    <option value="">Cỡ chữ</option>
+                    <option value="12px">12px (Nhỏ)</option>
+                    <option value="14px">14px (Chuẩn)</option>
+                    <option value="16px">16px (Vừa)</option>
+                    <option value="18px">18px (Lớn)</option>
+                    <option value="22px">22px (Rất lớn)</option>
+                    <option value="26px">26px (Tiêu đề)</option>
+                  </select>
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="formatBlock" data-val="H3" title="Tiêu đề mục"><b>H3</b></button>
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="insertUnorderedList" title="Danh sách gạch đầu dòng"><i class="fa-solid fa-list-ul"></i></button>
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="justifyCenter" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
+                  <button type="button" class="ql-ed-btn" data-spec-cmd="justifyLeft" title="Căn trái"><i class="fa-solid fa-align-left"></i></button>
+                  <button type="button" class="ql-ed-btn" id="btn-add-spec-row" style="border-color:#15803d;color:#15803d;background:#f0fdf4">
+                    <i class="fa-solid fa-plus"></i> Thêm hạng mục
+                  </button>
+                  <button type="button" class="ql-ed-btn" id="btn-add-spec-group" style="border-color:#1d4ed8;color:#1d4ed8;background:#eff6ff">
+                    <i class="fa-solid fa-heading"></i> Thêm nhóm tiêu đề
+                  </button>
+                  <button type="button" class="ql-ed-btn" id="btn-toggle-spec-bulk" title="Dán nhiều dòng dạng Tên: Giá trị để tách tự động">
+                    <i class="fa-solid fa-paste"></i> Nhập nhanh
+                  </button>
+                </div>
+                <div id="prod-spec-bulk-box" style="display:none;padding:10px;background:#f1f5f9;border-bottom:1px solid #e2e8f0">
+                  <textarea id="prod-spec-bulk-text" class="form-control" rows="3" placeholder="Dán nhanh từ Excel/Word dạng mỗi dòng 1 thông số (VD: Độ phân giải in: 1.200 x 600 dpi) rồi bấm Tách thành hạng mục..."></textarea>
+                  <div style="margin-top:6px;display:flex;gap:8px;justify-content:flex-end">
+                    <button type="button" class="btn btn-secondary" id="btn-apply-spec-bulk" style="padding:5px 12px;font-size:12px">
+                      <i class="fa-solid fa-wand-magic-sparkles"></i> Tách thành hạng mục
+                    </button>
+                  </div>
+                </div>
+                <div id="prod-spec-rows" class="ql-spec-rows"></div>
+              </div>
             </div>
 
             <div class="form-group col-span-2">
@@ -490,8 +550,8 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261214d"></script>
-  <script src="js/admin-core.js?v=20261214d"></script>
+  <script src="../data/products.js?v=20261214e"></script>
+  <script src="js/admin-core.js?v=20261214e"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -585,21 +645,279 @@
     }
 
     let savedDescRange = null;
+    let activeSpecCell = null;
+    let savedSpecRange = null;
 
     function getDescEditor() {
       return document.getElementById('prod-desc-editor');
     }
 
-    function saveDescSelection() {
-      const ed = getDescEditor();
-      if (!ed) return;
+    function captureRangeInside(container) {
+      if (!container) return null;
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0) {
         const r = sel.getRangeAt(0);
-        if (ed.contains(r.commonAncestorContainer)) {
-          savedDescRange = r.cloneRange();
+        if (container.contains(r.commonAncestorContainer)) return r.cloneRange();
+      }
+      return null;
+    }
+
+    function saveDescSelection() {
+      const r = captureRangeInside(getDescEditor());
+      if (r) savedDescRange = r;
+    }
+
+    function saveSpecSelection() {
+      const host = document.getElementById('prod-spec-rows');
+      if (!host) return;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const r = sel.getRangeAt(0);
+        const node = r.commonAncestorContainer;
+        const cell = node && (node.nodeType === 1 ? node : node.parentElement).closest('.ql-spec-val');
+        if (cell && host.contains(cell)) {
+          activeSpecCell = cell;
+          savedSpecRange = r.cloneRange();
         }
       }
+    }
+
+    function applyCmdToTarget(targetEl, savedRange, cmd, val) {
+      if (!targetEl) return savedRange;
+      targetEl.focus({ preventScroll: true });
+      const sel = window.getSelection();
+      if (savedRange && targetEl.contains(savedRange.commonAncestorContainer)) {
+        if (sel) { sel.removeAllRanges(); sel.addRange(savedRange); }
+      }
+      document.execCommand(cmd, false, val || null);
+      return captureRangeInside(targetEl) || savedRange;
+    }
+
+    function applyFontSizeToTarget(targetEl, savedRange, px) {
+      if (!targetEl || !px) return savedRange;
+      targetEl.focus({ preventScroll: true });
+      const sel = window.getSelection();
+      if (savedRange && targetEl.contains(savedRange.commonAncestorContainer)) {
+        if (sel) { sel.removeAllRanges(); sel.addRange(savedRange); }
+      }
+      const activeSel = window.getSelection();
+      if (activeSel && activeSel.rangeCount > 0 && !activeSel.getRangeAt(0).collapsed) {
+        document.execCommand('fontSize', false, '7');
+        targetEl.querySelectorAll('font[size="7"]').forEach(fn => {
+          const sp = document.createElement('span');
+          sp.style.fontSize = px;
+          while (fn.firstChild) sp.appendChild(fn.firstChild);
+          fn.replaceWith(sp);
+        });
+      } else {
+        const sp = document.createElement('span');
+        sp.style.fontSize = px;
+        const zw = document.createTextNode('\u200B');
+        sp.appendChild(zw);
+        if (activeSel && activeSel.rangeCount > 0 && targetEl.contains(activeSel.getRangeAt(0).commonAncestorContainer)) {
+          activeSel.getRangeAt(0).insertNode(sp);
+        } else {
+          targetEl.appendChild(sp);
+        }
+        const nr = document.createRange();
+        nr.setStart(zw, 1);
+        nr.collapse(true);
+        if (activeSel) { activeSel.removeAllRanges(); activeSel.addRange(nr); }
+      }
+      return captureRangeInside(targetEl) || savedRange;
+    }
+
+    function sanitizeRichContainer(sourceEl, allowImages) {
+      if (!sourceEl) return { html: '', text: '' };
+      const clone = sourceEl.cloneNode(true);
+      clone.querySelectorAll('.ql-ed-del, script, style, iframe, object, embed').forEach(el => el.remove());
+
+      const allowed = new Set(allowImages
+        ? ['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'FIGURE', 'FIGCAPTION', 'IMG', 'SPAN']
+        : ['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'SPAN']);
+
+      function cleanNode(node) {
+        Array.from(node.childNodes).forEach(ch => {
+          if (ch.nodeType === 1) {
+            if (!allowed.has(ch.tagName)) {
+              const rep = document.createElement('p');
+              rep.textContent = ch.textContent || '';
+              ch.replaceWith(rep);
+              return;
+            }
+            Array.from(ch.attributes).forEach(attr => {
+              const nm = attr.name.toLowerCase();
+              if (nm.startsWith('on') || nm === 'contenteditable' || nm === 'data-placeholder') {
+                ch.removeAttribute(attr.name);
+              } else if (nm === 'style') {
+                const safeCss = [];
+                const ma = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+                if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
+                const mf = attr.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
+                if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+                if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
+                else ch.removeAttribute('style');
+              } else if (allowImages && ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt' || nm === 'data-raw-src')) {
+                // kept below
+              } else if (allowImages && ch.tagName === 'FIGURE' && nm === 'class') {
+                ch.setAttribute('class', 'pd-desc-fig');
+              } else {
+                ch.removeAttribute(attr.name);
+              }
+            });
+            if (allowImages && ch.tagName === 'IMG') {
+              let raw = ch.getAttribute('data-raw-src') || ch.getAttribute('src') || '';
+              raw = normalizeImgUrl(raw);
+              if (!/^https?:|^data:/i.test(raw)) raw = raw.replace(/^(\.\.\/)+/, '');
+              ch.removeAttribute('data-raw-src');
+              ch.setAttribute('src', raw);
+            }
+            if (ch.tagName === 'FIGCAPTION' && !ch.textContent.trim()) {
+              ch.remove();
+              return;
+            }
+            cleanNode(ch);
+          }
+        });
+      }
+      cleanNode(clone);
+
+      const textParts = [];
+      clone.childNodes.forEach(n => {
+        if (n.nodeType === 1 && n.tagName === 'FIGURE') return;
+        const t = (n.textContent || '').replace(/\u200B/g, '').trim();
+        if (t) textParts.push(t);
+      });
+      const text = textParts.join('\n').trim();
+      const hasImg = allowImages && !!clone.querySelector('img');
+      const html = (text || hasImg) ? clone.innerHTML.replace(/\u200B/g, '').trim() : '';
+      return { html, text };
+    }
+
+    function updateSpecsCount() {
+      const host = document.getElementById('prod-spec-rows');
+      const cnt = document.getElementById('prod-specs-count');
+      if (host && cnt) cnt.textContent = String(host.querySelectorAll('.ql-spec-row').length);
+    }
+
+    function createSpecRowEl(item) {
+      const isGroup = item && item.type === 'group';
+      const row = document.createElement('div');
+      row.className = 'ql-spec-row' + (isGroup ? ' is-group' : '');
+
+      if (isGroup) {
+        const grpIn = document.createElement('input');
+        grpIn.type = 'text';
+        grpIn.className = 'ql-spec-grp';
+        grpIn.placeholder = 'Tên nhóm thông số (VD: CHỨC NĂNG IN MẠNG, CHỨC NĂNG SCAN...)';
+        grpIn.value = (item && item.label) || '';
+        row.appendChild(grpIn);
+      } else {
+        const lblIn = document.createElement('input');
+        lblIn.type = 'text';
+        lblIn.className = 'ql-spec-lbl';
+        lblIn.placeholder = 'Tên hạng mục (VD: Hệ điều hành)';
+        lblIn.value = (item && item.label) || '';
+
+        const valEd = document.createElement('div');
+        valEd.className = 'ql-spec-val';
+        valEd.setAttribute('contenteditable', 'true');
+        valEd.setAttribute('data-placeholder', 'Nhập chi tiết (Enter xuống nhiều dòng: VD UFR II: ..., PCL: ...)');
+        if (item && item.valueHtml) {
+          valEd.innerHTML = item.valueHtml;
+        } else if (item && item.valueText) {
+          String(item.valueText).split(/\r?\n/).forEach(line => {
+            const pEl = document.createElement('p');
+            pEl.textContent = line;
+            valEd.appendChild(pEl);
+          });
+        }
+        row.appendChild(lblIn);
+        row.appendChild(valEd);
+      }
+
+      const acts = document.createElement('div');
+      acts.className = 'ql-spec-acts';
+      acts.innerHTML = `
+        <button type="button" class="btn-action" data-spec-move="-1" title="Đưa lên" style="width:26px;height:26px;font-size:11px"><i class="fa-solid fa-arrow-up"></i></button>
+        <button type="button" class="btn-action" data-spec-move="1" title="Đưa xuống" style="width:26px;height:26px;font-size:11px"><i class="fa-solid fa-arrow-down"></i></button>
+        <button type="button" class="btn-action delete" data-spec-del title="Xóa dòng này" style="width:26px;height:26px;font-size:11px"><i class="fa-regular fa-trash-can"></i></button>
+      `;
+      row.appendChild(acts);
+      return row;
+    }
+
+    function parseRawLinesToSpecItems(lines) {
+      const arr = Array.isArray(lines) ? lines : (lines ? String(lines).split(/\r?\n/) : []);
+      const out = [];
+      arr.forEach(raw => {
+        const txt = String(raw || '').trim();
+        if (!txt) return;
+        const ci = txt.indexOf(':');
+        if (ci > 0 && ci < 60 && txt.length - ci > 1) {
+          out.push({ type: 'row', label: txt.slice(0, ci).trim(), valueText: txt.slice(ci + 1).trim() });
+        } else if (txt.length <= 75 && !/[.!?]$/.test(txt)) {
+          out.push({ type: 'group', label: txt });
+        } else {
+          out.push({ type: 'row', label: 'Thông tin chi tiết', valueText: txt });
+        }
+      });
+      return out;
+    }
+
+    function loadSpecsIntoBuilder(p) {
+      const host = document.getElementById('prod-spec-rows');
+      if (!host) return;
+      host.innerHTML = '';
+      activeSpecCell = null;
+      savedSpecRange = null;
+
+      let items = [];
+      if (p && Array.isArray(p.specItems) && p.specItems.length) {
+        items = p.specItems;
+      } else if (p && p.specs) {
+        items = parseRawLinesToSpecItems(p.specs);
+      }
+
+      if (!items.length) {
+        items = [{ type: 'row', label: '', valueText: '' }];
+      }
+      items.forEach(it => host.appendChild(createSpecRowEl(it)));
+      updateSpecsCount();
+    }
+
+    function serializeSpecsBuilder() {
+      const host = document.getElementById('prod-spec-rows');
+      if (!host) return { specItems: [], specsText: '' };
+      const specItems = [];
+      const textLines = [];
+
+      host.querySelectorAll('.ql-spec-row').forEach(row => {
+        if (row.classList.contains('is-group')) {
+          const grpIn = row.querySelector('.ql-spec-grp');
+          const lbl = grpIn ? grpIn.value.trim() : '';
+          if (lbl) {
+            specItems.push({ type: 'group', label: lbl });
+            textLines.push(lbl);
+          }
+          return;
+        }
+        const lblIn = row.querySelector('.ql-spec-lbl');
+        const valEd = row.querySelector('.ql-spec-val');
+        const lbl = lblIn ? lblIn.value.trim() : '';
+        const cleanVal = sanitizeRichContainer(valEd, false);
+        if (!lbl && !cleanVal.text) return;
+        specItems.push({
+          type: 'row',
+          label: lbl,
+          valueHtml: cleanVal.html,
+          valueText: cleanVal.text
+        });
+        const flatVal = cleanVal.text.replace(/\s*\n+\s*/g, '; ');
+        textLines.push(lbl ? `${lbl}: ${flatVal}` : flatVal);
+      });
+
+      return { specItems, specsText: textLines.join('\n') };
     }
 
     function updateDescImgCount() {
@@ -773,68 +1091,7 @@
     }
 
     function serializeDescEditor() {
-      const ed = getDescEditor();
-      if (!ed) return { html: '', text: '' };
-      const clone = ed.cloneNode(true);
-      clone.querySelectorAll('.ql-ed-del, script, style, iframe, object, embed').forEach(el => el.remove());
-
-      const allowed = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'H2', 'H3', 'H4', 'UL', 'OL', 'LI', 'FIGURE', 'FIGCAPTION', 'IMG', 'SPAN']);
-      function cleanNode(node) {
-        Array.from(node.childNodes).forEach(ch => {
-          if (ch.nodeType === 1) {
-            if (!allowed.has(ch.tagName)) {
-              const rep = document.createElement('p');
-              rep.textContent = ch.textContent || '';
-              ch.replaceWith(rep);
-              return;
-            }
-            Array.from(ch.attributes).forEach(attr => {
-              const nm = attr.name.toLowerCase();
-              if (nm.startsWith('on') || nm === 'contenteditable' || nm === 'data-placeholder') {
-                ch.removeAttribute(attr.name);
-              } else if (nm === 'style') {
-                const safeCss = [];
-                const ma = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-                if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
-                const mf = attr.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
-                if (mf) safeCss.push('font-size:' + mf[1] + 'px');
-                if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
-                else ch.removeAttribute('style');
-              } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt' || nm === 'data-raw-src')) {
-                // kept below
-              } else if (ch.tagName === 'FIGURE' && nm === 'class') {
-                ch.setAttribute('class', 'pd-desc-fig');
-              } else {
-                ch.removeAttribute(attr.name);
-              }
-            });
-            if (ch.tagName === 'IMG') {
-              let raw = ch.getAttribute('data-raw-src') || ch.getAttribute('src') || '';
-              raw = normalizeImgUrl(raw);
-              if (!/^https?:|^data:/i.test(raw)) raw = raw.replace(/^(\.\.\/)+/, '');
-              ch.removeAttribute('data-raw-src');
-              ch.setAttribute('src', raw);
-            }
-            if (ch.tagName === 'FIGCAPTION' && !ch.textContent.trim()) {
-              ch.remove();
-              return;
-            }
-            cleanNode(ch);
-          }
-        });
-      }
-      cleanNode(clone);
-
-      const textParts = [];
-      clone.childNodes.forEach(n => {
-        if (n.nodeType === 1 && n.tagName === 'FIGURE') return;
-        const t = (n.textContent || '').replace(/\u200B/g, '').trim();
-        if (t) textParts.push(t);
-      });
-      const text = textParts.join('\n').trim();
-      const hasImg = !!clone.querySelector('img');
-      const html = (text || hasImg) ? clone.innerHTML.replace(/\u200B/g, '').trim() : '';
-      return { html, text };
+      return sanitizeRichContainer(getDescEditor(), true);
     }
 
     function addDescImageByUrl() {
@@ -885,6 +1142,100 @@
       document.getElementById('prod-image').addEventListener('input', updateProdImgPreview);
       document.getElementById('prod-image').addEventListener('change', updateProdImgPreview);
 
+      // Specs Builder cursor tracking, rows, groups, bulk import & formatting toolbar
+      const specRowsHost = document.getElementById('prod-spec-rows');
+      if (specRowsHost) {
+        ['keyup', 'mouseup', 'touchend', 'input', 'focusin'].forEach(ev => specRowsHost.addEventListener(ev, saveSpecSelection));
+        document.addEventListener('selectionchange', saveSpecSelection);
+        specRowsHost.addEventListener('click', (e) => {
+          const delBtn = e.target.closest('[data-spec-del]');
+          if (delBtn) {
+            const row = delBtn.closest('.ql-spec-row');
+            if (row) {
+              row.remove();
+              if (!specRowsHost.querySelector('.ql-spec-row')) {
+                specRowsHost.appendChild(createSpecRowEl({ type: 'row', label: '', valueText: '' }));
+              }
+              updateSpecsCount();
+            }
+            return;
+          }
+          const mvBtn = e.target.closest('[data-spec-move]');
+          if (mvBtn) {
+            const dir = parseInt(mvBtn.getAttribute('data-spec-move'), 10);
+            const row = mvBtn.closest('.ql-spec-row');
+            if (!row) return;
+            if (dir < 0 && row.previousElementSibling) {
+              specRowsHost.insertBefore(row, row.previousElementSibling);
+            } else if (dir > 0 && row.nextElementSibling) {
+              specRowsHost.insertBefore(row.nextElementSibling, row);
+            }
+          }
+        });
+      }
+      document.getElementById('btn-add-spec-row').addEventListener('click', () => {
+        const row = createSpecRowEl({ type: 'row', label: '', valueText: '' });
+        specRowsHost.appendChild(row);
+        updateSpecsCount();
+        const inp = row.querySelector('.ql-spec-lbl');
+        if (inp) inp.focus();
+      });
+      document.getElementById('btn-add-spec-group').addEventListener('click', () => {
+        const row = createSpecRowEl({ type: 'group', label: '' });
+        specRowsHost.appendChild(row);
+        updateSpecsCount();
+        const inp = row.querySelector('.ql-spec-grp');
+        if (inp) inp.focus();
+      });
+      document.getElementById('btn-toggle-spec-bulk').addEventListener('click', () => {
+        const box = document.getElementById('prod-spec-bulk-box');
+        if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+      });
+      document.getElementById('btn-apply-spec-bulk').addEventListener('click', () => {
+        const raw = document.getElementById('prod-spec-bulk-text').value;
+        const parsed = parseRawLinesToSpecItems(raw);
+        if (!parsed.length) {
+          QLAdmin.showToast('Chưa có nội dung', 'Hãy dán danh sách thông số vào ô nhập nhanh trước!', 'warning');
+          return;
+        }
+        const onlyBlank = specRowsHost.children.length === 1 &&
+          !specRowsHost.querySelector('.ql-spec-lbl')?.value.trim() &&
+          !specRowsHost.querySelector('.ql-spec-val')?.textContent.trim();
+        if (onlyBlank) specRowsHost.innerHTML = '';
+        parsed.forEach(it => specRowsHost.appendChild(createSpecRowEl(it)));
+        updateSpecsCount();
+        document.getElementById('prod-spec-bulk-text').value = '';
+        document.getElementById('prod-spec-bulk-box').style.display = 'none';
+        QLAdmin.showToast('Đã tách hạng mục', `Đã thêm ${parsed.length} hạng mục vào bảng thông số!`, 'success');
+      });
+      document.querySelectorAll('.ql-ed-btn[data-spec-cmd]').forEach(btn => {
+        btn.addEventListener('mousedown', (e) => { e.preventDefault(); saveSpecSelection(); });
+        btn.addEventListener('click', () => {
+          const target = (activeSpecCell && specRowsHost.contains(activeSpecCell))
+            ? activeSpecCell
+            : specRowsHost.querySelector('.ql-spec-val');
+          if (!target) {
+            QLAdmin.showToast('Chưa chọn ô thông số', 'Hãy bấm chuột vào ô chi tiết thông số trước rồi chọn định dạng!', 'warning');
+            return;
+          }
+          savedSpecRange = applyCmdToTarget(target, savedSpecRange, btn.getAttribute('data-spec-cmd'), btn.getAttribute('data-val'));
+        });
+      });
+      const specFsSel = document.getElementById('ql-spec-fontsize');
+      if (specFsSel) {
+        specFsSel.addEventListener('mousedown', saveSpecSelection);
+        specFsSel.addEventListener('change', function () {
+          const px = this.value;
+          const target = (activeSpecCell && specRowsHost.contains(activeSpecCell))
+            ? activeSpecCell
+            : specRowsHost.querySelector('.ql-spec-val');
+          if (px && target) {
+            savedSpecRange = applyFontSizeToTarget(target, savedSpecRange, px);
+          }
+          this.value = '';
+        });
+      }
+
       // Rich Description Editor cursor tracking & formatting toolbar
       const descEd = getDescEditor();
       if (descEd) {
@@ -905,15 +1256,7 @@
       document.querySelectorAll('.ql-ed-btn[data-cmd]').forEach(btn => {
         btn.addEventListener('mousedown', (e) => { e.preventDefault(); saveDescSelection(); });
         btn.addEventListener('click', () => {
-          const ed = getDescEditor();
-          if (!ed) return;
-          ed.focus({ preventScroll: true });
-          if (savedDescRange && ed.contains(savedDescRange.commonAncestorContainer)) {
-            const sel = window.getSelection();
-            if (sel) { sel.removeAllRanges(); sel.addRange(savedDescRange); }
-          }
-          document.execCommand(btn.getAttribute('data-cmd'), false, btn.getAttribute('data-val') || null);
-          saveDescSelection();
+          savedDescRange = applyCmdToTarget(getDescEditor(), savedDescRange, btn.getAttribute('data-cmd'), btn.getAttribute('data-val'));
         });
       });
 
@@ -922,39 +1265,7 @@
         fsSel.addEventListener('mousedown', saveDescSelection);
         fsSel.addEventListener('change', function () {
           const px = this.value;
-          const ed = getDescEditor();
-          if (!px || !ed) return;
-          ed.focus({ preventScroll: true });
-          const sel = window.getSelection();
-          if (savedDescRange && ed.contains(savedDescRange.commonAncestorContainer)) {
-            if (sel) { sel.removeAllRanges(); sel.addRange(savedDescRange); }
-          }
-          const activeSel = window.getSelection();
-          if (activeSel && activeSel.rangeCount > 0 && !activeSel.getRangeAt(0).collapsed) {
-            document.execCommand('fontSize', false, '7');
-            ed.querySelectorAll('font[size="7"]').forEach(fn => {
-              const sp = document.createElement('span');
-              sp.style.fontSize = px;
-              while (fn.firstChild) sp.appendChild(fn.firstChild);
-              fn.replaceWith(sp);
-            });
-          } else {
-            const sp = document.createElement('span');
-            sp.style.fontSize = px;
-            const zw = document.createTextNode('\u200B');
-            sp.appendChild(zw);
-            if (activeSel && activeSel.rangeCount > 0 && ed.contains(activeSel.getRangeAt(0).commonAncestorContainer)) {
-              const r = activeSel.getRangeAt(0);
-              r.insertNode(sp);
-            } else {
-              ed.appendChild(sp);
-            }
-            const nr = document.createRange();
-            nr.setStart(zw, 1);
-            nr.collapse(true);
-            if (activeSel) { activeSel.removeAllRanges(); activeSel.addRange(nr); }
-          }
-          saveDescSelection();
+          if (px) savedDescRange = applyFontSizeToTarget(getDescEditor(), savedDescRange, px);
           this.value = '';
         });
       }
@@ -1150,7 +1461,7 @@
         document.getElementById('prod-video').value = p.videoUrl || (p.videoId ? `https://www.youtube.com/watch?v=${p.videoId}` : '');
         document.getElementById('prod-catalog').value = p.catalogUrl || '';
         document.getElementById('prod-promo').value = Array.isArray(p.promoText) ? p.promoText.join('\n') : (p.promoText || '');
-        document.getElementById('prod-specs').value = Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || '');
+        loadSpecsIntoBuilder(p);
         loadDescIntoEditor(p);
       } else {
         document.getElementById('prod-form-title').textContent = 'Thêm Sản Phẩm Mới';
@@ -1159,9 +1470,12 @@
         document.getElementById('prod-promo').value = '';
         document.getElementById('prod-stock').value = 10;
         document.getElementById('prod-status').value = 'Còn hàng';
+        loadSpecsIntoBuilder(null);
         loadDescIntoEditor(null);
       }
 
+      const specBulkBox = document.getElementById('prod-spec-bulk-box');
+      if (specBulkBox) specBulkBox.style.display = 'none';
       const descUrlIn = document.getElementById('prod-desc-img-url');
       if (descUrlIn) descUrlIn.value = '';
       updateProdImgPreview();
@@ -1191,7 +1505,9 @@
       const videoUrl = document.getElementById('prod-video').value.trim();
       const catalogUrl = document.getElementById('prod-catalog').value.trim();
       const promoText = document.getElementById('prod-promo').value.trim();
-      const specs = document.getElementById('prod-specs').value.trim();
+      const specRes = serializeSpecsBuilder();
+      const specs = specRes.specsText;
+      const specItems = specRes.specItems;
       const descData = serializeDescEditor();
       const description = descData.text;
       const descriptionHtml = descData.html;
@@ -1210,6 +1526,7 @@
         catalogUrl: catalogUrl || null,
         promoText: promoText || null,
         specs,
+        specItems: specItems.length ? specItems : null,
         description,
         descriptionHtml: descriptionHtml || null,
         descImages: null

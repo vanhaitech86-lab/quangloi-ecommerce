@@ -918,6 +918,7 @@
         image: p.image ? (p.image.startsWith('http') || p.image.startsWith('../') ? p.image : '../' + p.image) : '',
         videoUrl: p.videoUrl || '',
         specs: Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || ''),
+        specItems: Array.isArray(p.specItems) ? p.specItems : [],
         short: p.short || [],
         description: p.description || '',
         descriptionHtml: p.descriptionHtml || '',
