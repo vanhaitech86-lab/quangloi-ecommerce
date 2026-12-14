@@ -18,6 +18,11 @@
       color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:.15s;
     }
     .ql-ed-btn:hover{border-color:#1d4ed8;color:#1d4ed8;background:#eff6ff}
+    .ql-ed-select{
+      height:30px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;
+      color:#0f172a;font-size:12px;font-weight:700;cursor:pointer;outline:none;
+    }
+    .ql-ed-select:hover,.ql-ed-select:focus{border-color:#1d4ed8}
     .ql-ed-btn.ql-ed-imgbtn{border-color:#dc2626;color:#dc2626;background:#fef2f2}
     .ql-ed-btn.ql-ed-imgbtn:hover{background:#dc2626;color:#fff}
     .ql-ed-urlrow{
@@ -409,6 +414,15 @@
                 <div class="ql-ed-bar">
                   <button type="button" class="ql-ed-btn" data-cmd="bold" title="In đậm"><i class="fa-solid fa-bold"></i></button>
                   <button type="button" class="ql-ed-btn" data-cmd="italic" title="In nghiêng"><i class="fa-solid fa-italic"></i></button>
+                  <select id="ql-ed-fontsize" class="ql-ed-select" title="Chọn cỡ chữ">
+                    <option value="">Cỡ chữ</option>
+                    <option value="12px">12px (Nhỏ)</option>
+                    <option value="14px">14px (Chuẩn)</option>
+                    <option value="16px">16px (Vừa)</option>
+                    <option value="18px">18px (Lớn)</option>
+                    <option value="22px">22px (Rất lớn)</option>
+                    <option value="26px">26px (Tiêu đề)</option>
+                  </select>
                   <button type="button" class="ql-ed-btn" data-cmd="formatBlock" data-val="H3" title="Tiêu đề mục"><b>H3</b></button>
                   <button type="button" class="ql-ed-btn" data-cmd="insertUnorderedList" title="Danh sách gạch đầu dòng"><i class="fa-solid fa-list-ul"></i></button>
                   <button type="button" class="ql-ed-btn" data-cmd="justifyCenter" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
@@ -476,8 +490,8 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261214c"></script>
-  <script src="js/admin-core.js?v=20261214c"></script>
+  <script src="../data/products.js?v=20261214d"></script>
+  <script src="js/admin-core.js?v=20261214d"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -779,8 +793,12 @@
               if (nm.startsWith('on') || nm === 'contenteditable' || nm === 'data-placeholder') {
                 ch.removeAttribute(attr.name);
               } else if (nm === 'style') {
-                const m = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-                if (m) ch.setAttribute('style', 'text-align:' + m[1].toLowerCase());
+                const safeCss = [];
+                const ma = attr.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+                if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
+                const mf = attr.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
+                if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+                if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
                 else ch.removeAttribute('style');
               } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt' || nm === 'data-raw-src')) {
                 // kept below
@@ -810,12 +828,12 @@
       const textParts = [];
       clone.childNodes.forEach(n => {
         if (n.nodeType === 1 && n.tagName === 'FIGURE') return;
-        const t = (n.textContent || '').trim();
+        const t = (n.textContent || '').replace(/\u200B/g, '').trim();
         if (t) textParts.push(t);
       });
       const text = textParts.join('\n').trim();
       const hasImg = !!clone.querySelector('img');
-      const html = (text || hasImg) ? clone.innerHTML.trim() : '';
+      const html = (text || hasImg) ? clone.innerHTML.replace(/\u200B/g, '').trim() : '';
       return { html, text };
     }
 
@@ -898,6 +916,48 @@
           saveDescSelection();
         });
       });
+
+      const fsSel = document.getElementById('ql-ed-fontsize');
+      if (fsSel) {
+        fsSel.addEventListener('mousedown', saveDescSelection);
+        fsSel.addEventListener('change', function () {
+          const px = this.value;
+          const ed = getDescEditor();
+          if (!px || !ed) return;
+          ed.focus({ preventScroll: true });
+          const sel = window.getSelection();
+          if (savedDescRange && ed.contains(savedDescRange.commonAncestorContainer)) {
+            if (sel) { sel.removeAllRanges(); sel.addRange(savedDescRange); }
+          }
+          const activeSel = window.getSelection();
+          if (activeSel && activeSel.rangeCount > 0 && !activeSel.getRangeAt(0).collapsed) {
+            document.execCommand('fontSize', false, '7');
+            ed.querySelectorAll('font[size="7"]').forEach(fn => {
+              const sp = document.createElement('span');
+              sp.style.fontSize = px;
+              while (fn.firstChild) sp.appendChild(fn.firstChild);
+              fn.replaceWith(sp);
+            });
+          } else {
+            const sp = document.createElement('span');
+            sp.style.fontSize = px;
+            const zw = document.createTextNode('\u200B');
+            sp.appendChild(zw);
+            if (activeSel && activeSel.rangeCount > 0 && ed.contains(activeSel.getRangeAt(0).commonAncestorContainer)) {
+              const r = activeSel.getRangeAt(0);
+              r.insertNode(sp);
+            } else {
+              ed.appendChild(sp);
+            }
+            const nr = document.createRange();
+            nr.setStart(zw, 1);
+            nr.collapse(true);
+            if (activeSel) { activeSel.removeAllRanges(); activeSel.addRange(nr); }
+          }
+          saveDescSelection();
+          this.value = '';
+        });
+      }
 
       // Description images cursor-aware multi-upload & URL add
       const uploadDescBtn = document.getElementById('btn-upload-desc-imgs');

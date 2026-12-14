@@ -2722,8 +2722,12 @@
           Array.prototype.slice.call(ch.attributes).forEach(function (at) {
             var nm = at.name.toLowerCase();
             if (nm === 'style') {
-              var m = at.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
-              if (m) ch.setAttribute('style', 'text-align:' + m[1].toLowerCase());
+              var safeCss = [];
+              var ma = at.value.match(/text-align\s*:\s*(left|center|right|justify)/i);
+              if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
+              var mf = at.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
+              if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+              if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
               else ch.removeAttribute('style');
             } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt')) {
               // handled below
