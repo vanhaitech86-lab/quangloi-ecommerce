@@ -2699,6 +2699,42 @@
           (hiSpecs.length > 4 ? '<button type="button" class="pd-spec-toggle" id="pd-spec-toggle" aria-expanded="false">Xem thêm &gt;</button>' : '') +
         '</div>'
       : '';
+    var descImgs = Array.isArray(p.descImages)
+      ? p.descImages.filter(Boolean).map(function (x) {
+          return typeof x === 'string' ? { url: x, caption: '' } : { url: x.url || '', caption: x.caption || '' };
+        }).filter(function (x) { return x.url; })
+      : [];
+    var thumbItems = [{ url: p.image, caption: p.name }].concat(descImgs);
+    var pdThumbsHTML = descImgs.length
+      ? '<div class="pd-thumbs" id="pd-thumbs">' +
+          thumbItems.map(function (it, idx) {
+            return '<button type="button" class="pd-thumb' + (idx === 0 ? ' on' : '') + '" data-pd-src="' + esc(resolveImg(it.url)) + '" title="' + esc(it.caption || p.name) + '">' +
+              '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || p.name) + '">' +
+            '</button>';
+          }).join('') +
+        '</div>'
+      : '';
+    var descTextHTML = p.description
+      ? '<div class="pd-desc-text">' + esc(p.description).replace(/\[img:([^\]]+)\]/gi, function (_, u) {
+          return '</div><figure class="pd-desc-fig" style="margin:12px 0"><img loading="lazy" src="' + esc(resolveImg(u.trim())) + '" alt="' + esc(p.name) + '"></figure><div class="pd-desc-text">';
+        }) + '</div>'
+      : '';
+    var descGalleryHTML = descImgs.length
+      ? '<div class="pd-desc-gallery">' +
+          descImgs.map(function (it, idx) {
+            return '<figure class="pd-desc-fig">' +
+              '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || (p.name + ' - Ảnh ' + (idx + 1))) + '">' +
+              (it.caption ? '<figcaption>' + esc(it.caption) + '</figcaption>' : '') +
+            '</figure>';
+          }).join('') +
+        '</div>'
+      : '';
+    var descSectionHTML = (descTextHTML || descGalleryHTML)
+      ? '<div class="pd-desc-block">' +
+          '<h3 class="pd-desc-head"><i class="fa fa-picture-o"></i> Mô tả chi tiết &amp; Hình ảnh sản phẩm</h3>' +
+          descTextHTML + descGalleryHTML +
+        '</div>'
+      : '';
     var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';
     root.innerHTML =
       '<div class="pd"><div>' +
@@ -2707,6 +2743,7 @@
           '<button type="button" id="btn-view-vid"><i class="fa fa-play-circle"></i> Xem Video</button>' +
         '</div>' +
         '<div class="pd-img" id="pd-img"><img width="380" height="380" src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '"></div>' +
+        pdThumbsHTML +
         '<div class="pd-video-stage" id="pd-video-stage">' +
           '<iframe id="pd-video-iframe" title="Video giới thiệu ' + esc(p.name) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' +
           '<div class="pd-video-bar">' +
@@ -2778,8 +2815,8 @@
           '</div>';
         }).join('') +
       '</aside></div>' +
-      '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-list-alt"></i> Thông số kỹ thuật</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
-      '<div class="tabpane on" id="t1">' + specTable(p.specs) + '</div>' +
+      '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-list-alt"></i> Thông số &amp; Mô tả chi tiết</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
+      '<div class="tabpane on" id="t1">' + specTable(p.specs) + descSectionHTML + '</div>' +
       '<div class="tabpane" id="t4">' +
         '<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center">' +
           '<div style="aspect-ratio:16/9;background:#0F172A;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.15)">' +
@@ -2842,6 +2879,15 @@
     }
 
     root.addEventListener('click', function (e) {
+      var pdTh = e.target.closest('[data-pd-src]');
+      if (pdTh) {
+        var mainImg = $('#pd-img img');
+        if (mainImg) mainImg.src = pdTh.getAttribute('data-pd-src');
+        $$('.pd-thumb', root).forEach(function (b) { b.classList.remove('on'); });
+        pdTh.classList.add('on');
+        if (typeof setViewMode === 'function') setViewMode('2d');
+        return;
+      }
       var spTog = e.target.closest('#pd-spec-toggle');
       if (spTog) {
         var wrap = $('#pd-hi-specs-wrap');

@@ -919,6 +919,7 @@
         videoUrl: p.videoUrl || '',
         specs: Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || ''),
         short: p.short || [],
+        descImages: Array.isArray(p.descImages) ? p.descImages : [],
         origin: p.origin || ''
       }));
       localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(syncedProds));
