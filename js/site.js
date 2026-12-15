@@ -399,7 +399,7 @@
     },
     total: function () { return Cart.items().reduce(function (s, i) { return s + i.p.price * i.qty; }, 0); },
     count: function () { return Cart.get().reduce(function (s, i) { return s + i.qty; }, 0); },
-    badge: function () { $$('.cart-count').forEach(function (e) { var n = Cart.count(); e.textContent = n; e.style.display = n ? 'grid' : 'none'; }); }
+    badge: function () { $$('.cart-count').forEach(function (e) { var n = Cart.count(); e.textContent = n; e.style.display = 'inline-grid'; }); }
   };
 
   /* ---------- So sánh Sản phẩm & Điểm khác biệt (Kiểu thanh nổi 3 ô chọn + Thêm sản phẩm) ---------- */
@@ -819,19 +819,19 @@
         '</a>' +
         '<div class="search-wrap">' +
           '<form class="search" action="' + ROOT + 'pages/products.html" method="get" role="search">' +
-            '<select name="cat" aria-label="Chọn danh mục"><option value="">Tất cả danh mục</option>' +
+            '<input type="search" id="q-input" name="q" placeholder="Nhập từ khóa tìm kiếm..." autocomplete="off" value="' + esc(qs('q')) + '">' +
+            '<select name="cat" aria-label="Chọn danh mục"><option value="">Sản phẩm</option>' +
               CATS.filter(function (c) { return c.id !== 'cho-thue'; }).map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') +
             '</select>' +
-            '<input type="search" id="q-input" name="q" placeholder="Tìm máy photocopy Canon, Ricoh, máy in, máy scan..." autocomplete="off" value="' + esc(qs('q')) + '">' +
-            '<button type="submit"><i class="fa fa-search"></i> Tìm kiếm</button>' +
+            '<button type="submit" aria-label="Tìm kiếm"><i class="fa fa-search"></i></button>' +
           '</form>' +
           '<div class="suggest" id="q-suggest"></div>' +
         '</div>' +
         '<div class="h-actions">' +
-          '<a class="hotline" href="' + tel(CFG.hotline) + '" data-track="hotline"><span class="ic"><i class="fa fa-phone"></i></span><span><small>Hotline tư vấn 24/7</small><strong>' + CFG.hotline + '</strong></span></a>' +
-          '<button class="btn-quote-top" data-lead="Báo giá nhanh" data-title="Yêu cầu báo giá nhanh"><i class="fa fa-file-text-o"></i> Báo giá nhanh</button>' +
+          '<a class="hotline h-pill" href="' + tel(CFG.hotline) + '" data-track="hotline"><span class="ic"><i class="fa fa-phone"></i></span><span>HOTLINE ' + CFG.hotline + '</span></a>' +
+          '<button class="btn-quote-top h-pill" data-lead="Báo giá nhanh" data-title="Yêu cầu báo giá nhanh"><i class="fa fa-file-text-o"></i><span>BÁO GIÁ NHANH</span></button>' +
           '<button type="button" class="mob-auth-btn" data-open-auth aria-label="Đăng ký / Đăng nhập" title="Đăng ký / Đăng nhập"><i class="fa fa-user-circle"></i></button>' +
-          '<a class="cart-link" href="' + ROOT + 'pages/cart.html"><i class="fa fa-shopping-cart"></i><span>Giỏ hàng</span><span class="cart-count" style="display:none">0</span></a>' +
+          '<a class="cart-link h-pill" href="' + ROOT + 'pages/cart.html"><i class="fa fa-shopping-bag"></i><span>GIỎ HÀNG</span><span class="cart-count">0</span></a>' +
         '</div>' +
       '</div></header>' +
       '<nav class="nav" aria-label="Điều hướng chính"><div class="container">' +
