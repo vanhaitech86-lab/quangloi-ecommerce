@@ -2819,8 +2819,17 @@
     }
     var descSectionHTML = descBodyHTML
       ? '<div class="pd-desc-block">' +
-          '<h3 class="pd-desc-head"><i class="fa fa-picture-o"></i> Mô tả chi tiết &amp; Hình ảnh sản phẩm</h3>' +
+          '<h3 class="pd-desc-head">Mô tả sản phẩm</h3>' +
           descBodyHTML +
+        '</div>'
+      : '<div class="pd-desc-block"><h3 class="pd-desc-head">Mô tả sản phẩm</h3><p class="note">Nội dung mô tả sản phẩm đang được cập nhật. Quý khách vui lòng gọi <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> để được kỹ sư tư vấn trực tiếp.</p></div>';
+    var hasSpecData = (Array.isArray(p.specItems) && p.specItems.length) ||
+      (Array.isArray(p.specs) ? p.specs.length > 0 : !!(p.specs && String(p.specs).trim()));
+    var specCardHTML = hasSpecData
+      ? '<div class="pd-spec-card" id="pd-spec-card">' +
+          '<h3 class="pd-spec-title">Thông số kỹ thuật</h3>' +
+          '<div class="pd-spec-clip">' + specTable(p) + '</div>' +
+          '<button type="button" class="pd-spec-more" data-spec-modal>Xem thêm thông số <i class="fa fa-angle-double-down"></i></button>' +
         '</div>'
       : '';
     var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';
@@ -2840,6 +2849,7 @@
           '</div>' +
         '</div>' +
         '<p class="pd-hint" id="pd-hint"><i class="fa fa-picture-o"></i> Chọn <b>Hình ảnh sản phẩm</b> hoặc <b>Xem Video</b> giới thiệu thực tế</p>' +
+        specCardHTML +
       '</div>' +
       '<div><h1>' + esc(p.name) + '</h1>' +
       '<div class="pd-meta-bar">' +
@@ -2903,8 +2913,8 @@
           '</div>';
         }).join('') +
       '</aside></div>' +
-      '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-list-alt"></i> Thông số &amp; Mô tả chi tiết</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
-      '<div class="tabpane on" id="t1">' + specTable(p) + descSectionHTML + '</div>' +
+      '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-file-text-o"></i> Mô tả sản phẩm</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
+      '<div class="tabpane on" id="t1">' + descSectionHTML + '</div>' +
       '<div class="tabpane" id="t4">' +
         '<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center">' +
           '<div style="aspect-ratio:16/9;background:#0F172A;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.15)">' +
@@ -2974,6 +2984,23 @@
         $$('.pd-thumb', root).forEach(function (b) { b.classList.remove('on'); });
         pdTh.classList.add('on');
         if (typeof setViewMode === 'function') setViewMode('2d');
+        return;
+      }
+      var specMore = e.target.closest('[data-spec-modal]');
+      if (specMore) {
+        var sm = $('#spec-modal');
+        if (!sm) {
+          sm = document.createElement('div'); sm.id = 'spec-modal'; sm.className = 'modal'; document.body.appendChild(sm);
+          sm.addEventListener('click', function (ev) { if (ev.target === sm || ev.target.closest('[data-close]')) sm.classList.remove('open'); });
+          document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') sm.classList.remove('open'); });
+        }
+        sm.innerHTML =
+          '<div class="modal-card spec-modal-card">' +
+            '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+              '<h3>Thông số kỹ thuật</h3><p>' + esc(p.name) + '</p></div>' +
+            '<div class="modal-body">' + specTable(p) + '</div>' +
+          '</div>';
+        sm.classList.add('open');
         return;
       }
       var spTog = e.target.closest('#pd-spec-toggle');
