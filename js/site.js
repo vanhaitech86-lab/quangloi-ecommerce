@@ -2696,6 +2696,47 @@
   }
 
   /* ---------- Trang chi tiết sản phẩm ---------- */
+  function splitLegacySpecs(p) {
+    if (!p || Array.isArray(p.specItems) && p.specItems.length) return { specLines: p && p.specs || [], narrative: [] };
+    if ((p.description && String(p.description).trim()) || (p.descriptionHtml && String(p.descriptionHtml).trim())) {
+      return { specLines: p.specs || [], narrative: [] };
+    }
+    var arr = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split('\n') : []);
+    var lastKvIdx = -1, kvCount = 0;
+    for (var idx = 0; idx < arr.length; idx++) {
+      var t = String(arr[idx] || '').trim();
+      var ci = t.indexOf(':');
+      if (ci > 0 && ci < 45 && t.length - ci > 1 && !/^\*\d/.test(t)) {
+        lastKvIdx = idx;
+        kvCount++;
+      }
+    }
+    if (kvCount >= 4 && lastKvIdx >= 0 && arr.length - 1 - lastKvIdx >= 2) {
+      return { specLines: arr.slice(0, lastKvIdx + 1), narrative: arr.slice(lastKvIdx + 1) };
+    }
+    return { specLines: arr, narrative: [] };
+  }
+  function buildNarrativeHTMLFromLines(lines, p) {
+    var html = [], imgInserted = false;
+    lines.forEach(function (raw, idx) {
+      var t = String(raw || '').trim();
+      if (!t) return;
+      var isUpperHead = t === t.toUpperCase() && t.length >= 10 && /[A-ZÀ-Ỹ]/.test(t);
+      var isSubHead = !isUpperHead && t.length <= 92 && !/[.!?]$/.test(t) && !/^\*/.test(t) && (/[–\-:]/.test(t) || idx === 0);
+      if (isUpperHead) {
+        html.push('<h3 style="text-align:center;color:#2563EB;font-size:19px">' + esc(t) + '</h3>');
+      } else if (isSubHead) {
+        html.push('<h3 style="text-align:center;color:#2563EB;font-size:16px">' + esc(t) + '</h3>');
+      } else {
+        html.push('<p>' + esc(t) + '</p>');
+      }
+      if (!imgInserted && idx >= 1 && p && p.image) {
+        html.push('<figure class="pd-desc-fig"><img loading="lazy" src="' + esc(resolveImg(p.image)) + '" alt="' + esc(p.name) + '"><figcaption>' + esc(p.name) + '</figcaption></figure>');
+        imgInserted = true;
+      }
+    });
+    return '<div class="pd-desc-rich">' + html.join('') + '</div>';
+  }
   function specTable(pOrLines) {
     if (pOrLines && !Array.isArray(pOrLines) && typeof pOrLines === 'object') {
       if (Array.isArray(pOrLines.specItems) && pOrLines.specItems.length) {
@@ -2711,7 +2752,7 @@
           return '<tr><td>' + esc(lbl) + '</td><td><div class="spec-rich">' + valHtml + '</div></td></tr>';
         }).join('') + '</tbody></table>';
       }
-      pOrLines = pOrLines.specs;
+      pOrLines = splitLegacySpecs(pOrLines).specLines;
     }
     var arr = Array.isArray(pOrLines) ? pOrLines : (pOrLines ? String(pOrLines).split('\n') : []);
     if (!arr.length) return '<p class="note">Thông số kỹ thuật chi tiết đang được cập nhật. Quý khách vui lòng gọi <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> để được kỹ sư tư vấn trực tiếp.</p>';
@@ -2848,22 +2889,27 @@
     if (richDescRes && richDescRes.html) {
       descBodyHTML = '<div class="pd-desc-rich">' + richDescRes.html + '</div>';
     } else {
-      var descTextHTML = p.description
-        ? '<div class="pd-desc-text">' + esc(p.description).replace(/\[img:([^\]]+)\]/gi, function (_, u) {
-            return '</div><figure class="pd-desc-fig" style="margin:12px 0"><img loading="lazy" src="' + esc(resolveImg(u.trim())) + '" alt="' + esc(p.name) + '"></figure><div class="pd-desc-text">';
-          }) + '</div>'
-        : '';
-      var descGalleryHTML = descImgs.length
-        ? '<div class="pd-desc-gallery">' +
-            descImgs.map(function (it, idx) {
-              return '<figure class="pd-desc-fig">' +
-                '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || (p.name + ' - Ảnh ' + (idx + 1))) + '">' +
-                (it.caption ? '<figcaption>' + esc(it.caption) + '</figcaption>' : '') +
-              '</figure>';
-            }).join('') +
-          '</div>'
-        : '';
-      descBodyHTML = descTextHTML + descGalleryHTML;
+      var legacySplit = splitLegacySpecs(p);
+      if (legacySplit.narrative.length) {
+        descBodyHTML = buildNarrativeHTMLFromLines(legacySplit.narrative, p);
+      } else {
+        var descTextHTML = p.description
+          ? '<div class="pd-desc-text">' + esc(p.description).replace(/\[img:([^\]]+)\]/gi, function (_, u) {
+              return '</div><figure class="pd-desc-fig" style="margin:12px 0"><img loading="lazy" src="' + esc(resolveImg(u.trim())) + '" alt="' + esc(p.name) + '"></figure><div class="pd-desc-text">';
+            }) + '</div>'
+          : '';
+        var descGalleryHTML = descImgs.length
+          ? '<div class="pd-desc-gallery">' +
+              descImgs.map(function (it, idx) {
+                return '<figure class="pd-desc-fig">' +
+                  '<img loading="lazy" src="' + esc(resolveImg(it.url)) + '" alt="' + esc(it.caption || (p.name + ' - Ảnh ' + (idx + 1))) + '">' +
+                  (it.caption ? '<figcaption>' + esc(it.caption) + '</figcaption>' : '') +
+                '</figure>';
+              }).join('') +
+            '</div>'
+          : '';
+        descBodyHTML = descTextHTML + descGalleryHTML;
+      }
     }
     var descSectionHTML = descBodyHTML
       ? '<div class="pd-desc-block">' +

@@ -736,9 +736,9 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261218c"></script>
-  <script src="js/admin-core.js?v=20261218c"></script>
-  <script src="js/ai-catalog-agent.js?v=20261218c"></script>
+  <script src="../data/products.js?v=20261218d"></script>
+  <script src="js/admin-core.js?v=20261218d"></script>
+  <script src="js/ai-catalog-agent.js?v=20261218d"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1054,6 +1054,24 @@
       return out;
     }
 
+    function splitLegacySpecsForAdmin(p) {
+      if (!p || (Array.isArray(p.specItems) && p.specItems.length)) return { specs: p && p.specs || '', narrative: [] };
+      if ((p.description && String(p.description).trim()) || (p.descriptionHtml && String(p.descriptionHtml).trim())) {
+        return { specs: p.specs || '', narrative: [] };
+      }
+      const arr = Array.isArray(p.specs) ? p.specs : (p.specs ? String(p.specs).split(/\r?\n/) : []);
+      let lastKv = -1, kvCount = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const t = String(arr[i] || '').trim();
+        const ci = t.indexOf(':');
+        if (ci > 0 && ci < 45 && t.length - ci > 1 && !/^\*\d/.test(t)) { lastKv = i; kvCount++; }
+      }
+      if (kvCount >= 4 && lastKv >= 0 && arr.length - 1 - lastKv >= 2) {
+        return { specs: arr.slice(0, lastKv + 1), narrative: arr.slice(lastKv + 1) };
+      }
+      return { specs: arr, narrative: [] };
+    }
+
     function loadSpecsIntoBuilder(p) {
       const host = document.getElementById('prod-spec-rows');
       if (!host) return;
@@ -1065,7 +1083,7 @@
       if (p && Array.isArray(p.specItems) && p.specItems.length) {
         items = p.specItems;
       } else if (p && p.specs) {
-        items = parseRawLinesToSpecItems(p.specs);
+        items = parseRawLinesToSpecItems(splitLegacySpecsForAdmin(p).specs);
       }
 
       if (!items.length) {
@@ -1254,7 +1272,37 @@
         return;
       }
       ed.innerHTML = '';
-      const rawDesc = p ? (p.description || p.shortDesc || '') : '';
+      let rawDesc = p ? (p.description || p.shortDesc || '') : '';
+      if (!rawDesc && p) {
+        const nar = splitLegacySpecsForAdmin(p).narrative;
+        if (nar.length) {
+          let imgPut = false;
+          nar.forEach((line, idx) => {
+            const trimmed = String(line || '').trim();
+            if (!trimmed) return;
+            const isUpper = trimmed === trimmed.toUpperCase() && trimmed.length >= 10;
+            const isSub = !isUpper && trimmed.length <= 92 && !/[.!?]$/.test(trimmed) && !/^\*/.test(trimmed) && (/[–\-:]/.test(trimmed) || idx === 0);
+            if (isUpper || isSub) {
+              const h = document.createElement('h3');
+              h.style.textAlign = 'center';
+              h.style.color = '#2563EB';
+              h.style.fontSize = isUpper ? '19px' : '16px';
+              h.textContent = trimmed;
+              ed.appendChild(h);
+            } else {
+              const pEl = document.createElement('p');
+              pEl.textContent = trimmed;
+              ed.appendChild(pEl);
+            }
+            if (!imgPut && idx >= 1 && p.image) {
+              ed.appendChild(buildDescFigureEl(p.image, p.name || ''));
+              imgPut = true;
+            }
+          });
+          updateDescImgCount();
+          return;
+        }
+      }
       if (rawDesc) {
         String(rawDesc).split(/\r?\n/).forEach(line => {
           const trimmed = line.trim();
@@ -1796,9 +1844,26 @@
       document.getElementById('modal-product-form').classList.remove('show');
     }
 
+    function buildShortAndOriginFromSpecs(specItems, fallbackName, existingOrigin) {
+      const short = fallbackName ? [fallbackName] : [];
+      let origin = existingOrigin || '';
+      const skip = /^(ten san pham)$/i;
+      (specItems || []).forEach(it => {
+        if (!it || it.type === 'group') return;
+        const lbl = String(it.label || '').trim();
+        const val = String(it.valueText || '').replace(/\s*\n+\s*/g, ', ').trim();
+        if (!lbl || !val) return;
+        const nl = lbl.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+        if (nl.includes('xuat xu') && !origin) origin = val.replace(/\s*\(.*?\)/g, '').trim();
+        if (!skip.test(nl) && short.length < 7) short.push(`${lbl}: ${val}`);
+      });
+      return { short, origin };
+    }
+
     function handleSaveProduct(e) {
       e.preventDefault();
       const id = document.getElementById('prod-id').value;
+      const existing = id ? QLAdmin.DataStore.getProduct(id) : null;
       const name = document.getElementById('prod-name').value.trim();
       const category = document.getElementById('prod-category').value;
       const brand = document.getElementById('prod-brand').value.trim() || 'Chính hãng';
@@ -1823,10 +1888,12 @@
       const description = descData.text;
       const descriptionHtml = descData.html;
 
+      const so = buildShortAndOriginFromSpecs(specItems, name, existing && existing.origin);
       const prodData = {
         name,
         category,
         brand,
+        origin: so.origin || '',
         price,
         oldPrice: oldPrice > 0 ? oldPrice : null,
         listPrice: oldPrice > 0 ? oldPrice : null,
@@ -1837,6 +1904,7 @@
         catalogUrl: catalogUrl || null,
         catalogName: catalogName || null,
         promoText: promoText || null,
+        short: so.short,
         specs,
         specItems: specItems.length ? specItems : null,
         description,
@@ -2356,10 +2424,12 @@
           if (!finalName) return;
           const specItems = (ex && Array.isArray(ex.specItems)) ? ex.specItems : [];
           const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${it.label}: ${it.valueText}` : it.valueText)).join('\n');
+          const so = buildShortAndOriginFromSpecs(specItems, finalName, ex && ex.origin);
           QLAdmin.DataStore.saveProduct({
             name: finalName,
             category: row.category || (ex && ex.category) || 'may-photocopy',
             brand: row.brand || (ex && ex.brand) || 'Chính hãng',
+            origin: so.origin || '',
             price: row.price || (ex && ex.price) || 0,
             oldPrice: (row.oldPrice || (ex && ex.oldPrice) || 0) || null,
             listPrice: (row.oldPrice || (ex && ex.oldPrice) || 0) || null,
@@ -2368,6 +2438,7 @@
             image: row.image || (ex && ex.imageUrl) || 'img/site/logo.png',
             catalogUrl: row.url || null,
             promoText: (ex && Array.isArray(ex.promoText)) ? ex.promoText.join('\n') : null,
+            short: so.short,
             specs: specsText || row.notes || '',
             specItems: specItems.length ? specItems : null,
             description: (ex && ex.description) || row.notes || '',

@@ -308,14 +308,20 @@
 
   function buildRichDescriptionHtml(data, imgUrl) {
     const parts = [];
-    if (data.name) {
-      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:20px">${escapeHtml(data.name)}</h3>`);
-    }
+    const prodName = data.name || 'Thiết bị văn phòng chính hãng';
+    const upName = prodName.toUpperCase();
+    const banner = data.headline || `${upName} – VẬN HÀNH VƯỢT TRỘI VỚI KHẢ NĂNG TƯƠNG THÍCH CAO`;
+    parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:19px">${escapeHtml(banner)}</h3>`);
+
     const blocks = Array.isArray(data.descriptionSections) ? data.descriptionSections : [];
+    const secondImg = data.secondImageUrl || '';
+
     if (blocks.length) {
+      let insertedMain = false;
+      let insertedSecond = false;
       blocks.forEach((sec, idx) => {
         if (sec.heading) {
-          parts.push(`<h3 style="color:#1D4ED8;font-size:16px">${escapeHtml(sec.heading)}</h3>`);
+          parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(sec.heading)}</h3>`);
         }
         if (sec.text) {
           parts.push(`<p>${escapeHtml(sec.text)}</p>`);
@@ -323,20 +329,53 @@
         if (Array.isArray(sec.bullets) && sec.bullets.length) {
           parts.push('<ul>' + sec.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('') + '</ul>');
         }
-        if (idx === 0 && imgUrl) {
-          parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(data.name || 'Ảnh sản phẩm')}"><figcaption>${escapeHtml(data.name || '')}</figcaption></figure>`);
+        if (!insertedMain && idx === 0 && imgUrl) {
+          parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
+          insertedMain = true;
+        }
+        if (!insertedSecond && idx >= 2 && secondImg && secondImg !== imgUrl) {
+          parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Tính năng')}"><figcaption>Tổng quan tính năng ${escapeHtml(prodName)}</figcaption></figure>`);
+          insertedSecond = true;
         }
       });
+      if (!insertedMain && imgUrl) {
+        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
+      }
     } else {
       const catLabel = CAT_LABELS[data.category] || 'Thiết bị văn phòng';
-      parts.push(`<p><b>${escapeHtml(data.name || 'Sản phẩm')}</b> là dòng ${escapeHtml(catLabel.toLowerCase())} chính hãng ${escapeHtml(data.brand || '')}, được phân phối đầy đủ CO/CQ và bảo hành 12 tháng tại Công ty TNHH TM &amp; DV Quảng Lợi.</p>`);
+      const specMap = {};
+      (data.specItems || []).forEach(it => {
+        if (it && it.type !== 'group' && it.label && it.valueText) {
+          specMap[normStr(it.label)] = it.valueText;
+        }
+      });
+      const speedVal = specMap['toc do'] || specMap['toc do in / sao chup'] || 'tốc độ cao';
+      const resVal = specMap['do phan giai'] || '1.200 x 1.200 dpi';
+      const paperVal = specMap['kho giay'] || specMap['kho giay ho tro'] || 'A3 / A4';
+      const trayVal = specMap['khay giay tieu chuan'] || 'khay nạp giấy dung lượng lớn';
+      const memVal = specMap['bo nho ram'] || specMap['bo nho ram / o cung'] || 'hiệu năng ổn định';
+      const specialVal = specMap['chuc nang dac biet'] || 'vận hành thân thiện, tiết kiệm điện năng';
+
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(prodName)} – Thiết bị ${escapeHtml(catLabel.toLowerCase())} thiết kế hiện đại, dễ dàng thiết lập</h3>`);
+      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())} chính hãng ${escapeHtml(data.brand || '')}, đáp ứng tối đa nhu cầu xử lý tài liệu chuyên nghiệp trong các cơ quan Nhà nước, tập đoàn và văn phòng hiện đại.</p>`);
       if (imgUrl) {
-        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(data.name || 'Ảnh sản phẩm')}"><figcaption>${escapeHtml(data.name || '')}</figcaption></figure>`);
+        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
       }
-      if (Array.isArray(data.highlights) && data.highlights.length) {
-        parts.push('<h3 style="color:#1D4ED8;font-size:16px">Tính năng &amp; Ưu điểm nổi bật</h3>');
-        parts.push('<ul>' + data.highlights.map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
+      const featBullets = (Array.isArray(data.highlights) && data.highlights.length)
+        ? data.highlights
+        : [
+            `Tốc độ xử lý ấn tượng: ${speedVal}, khổ giấy ${paperVal}.`,
+            `Hệ thống nạp giấy chuyên nghiệp với ${trayVal}, vận hành bền bỉ liên tục.`,
+            `Cấu hình mạnh mẽ (${memVal}) cùng tính năng nổi bật: ${specialVal}.`
+          ];
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Hiệu suất vượt trội &amp; Chất lượng hình ảnh sắc nét</h3>`);
+      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến với độ phân giải <b>${escapeHtml(resVal)}</b>, thiết bị tái tạo sắc nét từng ký tự, bảng biểu và đồ họa kỹ thuật, hạn chế tối đa tình trạng kẹt giấy khi vận hành cường độ cao.</p>`);
+      parts.push('<ul>' + featBullets.map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
+      if (secondImg && secondImg !== imgUrl) {
+        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Thông số')}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
       }
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Cam kết chính hãng tại Tổng Đại Lý Quảng Lợi</h3>`);
+      parts.push(`<p>Quý khách mua <b>${escapeHtml(prodName)}</b> tại Công ty TNHH Thương mại và Dịch vụ Quảng Lợi được đảm bảo 100% hàng chính hãng đầy đủ chứng từ CO/CQ, hóa đơn GTGT (VAT), miễn phí giao lắp đặt &amp; hướng dẫn vận hành tận nơi tại Hà Nội, bảo hành 12 tháng. Hotline tư vấn kỹ thuật: <b>0913 524 260</b>.</p>`);
     }
     return parts.join('');
   }
@@ -357,16 +396,56 @@
       if (pm) price = parseInt(pm[1].replace(/[.,]/g, ''), 10) || 0;
     }
 
-    // Build specItems from tableSpecs or Key: Value lines
-    const specItems = [];
+    const standardProbes = [
+      ['Loại máy', /(?:loại máy|type|machine type)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
+      ['Chức năng chuẩn', /(?:chức năng chuẩn|functions|chức năng chính|tính năng)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
+      ['Tốc độ', /(?:tốc độ\s*(?:in|copy|sao chụp)?|print speed|copy speed|ppm)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
+      ['Khổ giấy', /(?:khổ giấy|paper size|media size|tối đa a\d)[^\n:]*[:\-]?\s*([^\n]{2,80})/i],
+      ['Bộ nhớ ram', /(?:bộ nhớ|memory|ram|ổ cứng|ssd|hdd)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
+      ['Khay giấy tiêu chuẩn', /(?:khay giấy tiêu chuẩn|khay chính|paper capacity|standard paper)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
+      ['Khay giấy tay', /(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]*[:\-]?\s*([^\n]{2,80})/i],
+      ['Độ phân giải', /(?:độ phân giải|resolution|dpi)[^\n:]*[:\-]?\s*([^\n]{4,85})/i],
+      ['Phóng to – thu nhỏ', /(?:phóng to|thu nhỏ|zoom|magnification)[^\n:]*[:\-]?\s*([^\n]{4,60})/i],
+      ['Bộ nạp và đảo mặt bản gốc', /(?:dadf|ardf|bộ nạp|nạp bản gốc)[^\n:]*[:\-]?\s*([^\n]{3,90})/i],
+      ['Bộ đảo bản sao', /(?:duplex|đảo bản sao|in hai mặt|2 mặt)[^\n:]*[:\-]?\s*([^\n]{3,80})/i],
+      ['Chức năng in', /(?:chức năng in|in qua mạng|ngôn ngữ in|pdl)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
+      ['Chức năng scan', /(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
+      ['Tốc độ scan', /(?:tốc độ scan|scan speed|ipm)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
+      ['Chuẩn kết nối', /(?:chuẩn kết nối|kết nối giao diện|interface|ethernet|usb|wifi)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
+      ['Chức năng đặc biệt', /(?:màn hình|cảm ứng|touchscreen|chức năng đặc biệt)[^\n:]*[:\-]?\s*([^\n]{4,120})/i],
+      ['Kích thước & Trọng lượng', /(?:kích thước|dimensions|trọng lượng|weight)[^\n:]*[:\-]?\s*([^\n]{5,100})/i],
+      ['Sử dụng mực', /(?:sử dụng mực|hộp mực|toner|cartridge|npg-|tk-)[^\n:]*[:\-]?\s*([^\n]{3,90})/i],
+      ['Xuất xứ', /(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]*[:\-]?\s*([^\n]{3,70})/i]
+    ];
+
+    const probedMap = new Map();
+    probedMap.set('Tên sản phẩm', name);
+    standardProbes.forEach(([lbl, rx]) => {
+      const m = text.match(rx);
+      if (m && m[1]) probedMap.set(lbl, m[1].trim());
+    });
+    if (!probedMap.has('Loại máy')) probedMap.set('Loại máy', (CAT_LABELS[category] || 'Thiết bị văn phòng') + ' chính hãng ' + brand);
+    if (!probedMap.has('Bảo hành')) probedMap.set('Bảo hành', '12 tháng (theo tiêu chuẩn nhà sản xuất)');
+
+    const specItems = [{ type: 'group', label: 'THÔNG SỐ KỸ THUẬT CHI TIẾT' }];
     const seenLbl = new Set();
+
+    // Put standard Quang Loi rows first (matching QL126 order)
+    probedMap.forEach((val, lbl) => {
+      const k = normStr(lbl);
+      if (val && !seenLbl.has(k)) {
+        seenLbl.add(k);
+        specItems.push({ type: 'row', label: lbl, valueText: val });
+      }
+    });
+
+    // Append table rows & Key: Value lines extracted directly from brochure/webpage
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
         const k = normStr(row.label);
         if (!seenLbl.has(k)) { seenLbl.add(k); specItems.push(row); }
       });
     }
-
     lines.forEach(line => {
       if (/^---\s*Trang/i.test(line)) return;
       const ci = line.indexOf(':');
@@ -380,47 +459,29 @@
       }
     });
 
-    // If few structured specs extracted, probe common technical keywords
-    const probeRules = [
-      ['Tốc độ in / sao chụp', /(?:tốc độ|speed|ppm)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
-      ['Khổ giấy hỗ trợ', /(?:khổ giấy|paper size)[^\n:]*[:\-]?\s*([^\n]{2,80})/i],
-      ['Độ phân giải', /(?:độ phân giải|resolution)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
-      ['Bộ nhớ RAM / Ổ cứng', /(?:bộ nhớ|memory|ram)[^\n:]*[:\-]?\s*([^\n]{3,80})/i],
-      ['Kết nối giao diện', /(?:kết nối|interface|cổng)[^\n:]*[:\-]?\s*([^\n]{3,90})/i],
-      ['Kích thước & Trọng lượng', /(?:kích thước|dimensions)[^\n:]*[:\-]?\s*([^\n]{5,90})/i]
-    ];
-    if (specItems.length < 4) {
-      probeRules.forEach(([lbl, rx]) => {
-        const m = text.match(rx);
-        if (m && m[1] && !seenLbl.has(normStr(lbl))) {
-          seenLbl.add(normStr(lbl));
-          specItems.push({ type: 'row', label: lbl, valueText: m[1].trim() });
-        }
-      });
-    }
-
-    if (specItems.length && specItems[0].type !== 'group') {
-      specItems.unshift({ type: 'group', label: 'THÔNG SỐ KỸ THUẬT CHÍNH' });
-    }
-
     const highlights = lines
-      .filter(l => l.length >= 22 && l.length <= 180 && !/^---\s*Trang/i.test(l) && !/^https?:/i.test(l))
-      .slice(0, 5);
+      .filter(l => l.length >= 24 && l.length <= 185 && !/^---\s*Trang/i.test(l) && !/^https?:/i.test(l) && l.indexOf(':') === -1)
+      .slice(0, 6);
 
     const imgUrl = hints.imageUrl || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || '';
+    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || '';
+    const origin = probedMap.get('Xuất xứ') || '';
     const data = {
       name,
       brand,
       category,
+      origin,
       price,
       oldPrice: Number(hints.oldPrice) || 0,
       specItems,
       highlights,
       imageUrl: imgUrl,
+      secondImageUrl: secondImg,
       promoText: [
-        'Hàng chính hãng 100%, đầy đủ CO/CQ & hóa đơn GTGT (VAT)',
-        'Miễn phí giao hàng, lắp đặt & hướng dẫn sử dụng nội thành Hà Nội',
-        'Bảo hành chính hãng 12 tháng, hỗ trợ kỹ thuật nhanh tận nơi'
+        'Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy',
+        'Miễn phí giao hàng, lắp đặt & cài đặt in/scan mạng nội thành Hà Nội',
+        'Tặng gói bảo trì định kỳ & hỗ trợ kỹ thuật tận nơi trong 12 tháng',
+        'Đầy đủ CO/CQ chứng nhận xuất xứ, chất lượng & hóa đơn GTGT (VAT)'
       ]
     };
     data.descriptionHtml = buildRichDescriptionHtml(data, imgUrl);
@@ -432,27 +493,54 @@
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
     const catList = Object.entries(CAT_LABELS).map(([k, v]) => `"${k}" (${v})`).join(', ');
     const prompt = [
-      'Bạn là Chuyên gia Kỹ thuật Thiết bị Văn phòng (Máy photocopy, Máy in, Máy scan, Máy hủy tài liệu, Máy hút ẩm) của Công ty Quảng Lợi.',
-      'Hãy đọc kỹ tài liệu/brochure/webpage đính kèm và trích xuất ĐẦY ĐỦ, CHÍNH XÁC thông tin sản phẩm bằng TIẾNG VIỆT thành một JSON thuần (không bọc markdown ```).',
+      'Bạn là Chuyên gia Kỹ thuật Thiết bị Văn phòng của Công ty TNHH TM & DV Quảng Lợi (quangloi.com.vn).',
+      'Hãy đọc kỹ tài liệu/brochure/webpage đính kèm và trích xuất ĐẦY ĐỦ thông số + bài mô tả theo ĐÚNG MẪU CHUẨN CỦA WEBSITE QUẢNG LỢI (giống trang sản phẩm Fujifilm Apeos 3560 / Canon iR2925i) bằng TIẾNG VIỆT thành 1 JSON thuần (không bọc markdown ```).',
       'Cấu trúc JSON bắt buộc:',
       '{',
-      '  "name": "Tên đầy đủ của sản phẩm (VD: Máy photocopy Canon iR 2925i)",',
+      '  "name": "Tên đầy đủ của sản phẩm (VD: Máy photocopy Fujifilm Apeos 3560)",',
       '  "brand": "Tên hãng (Canon, Fujifilm, Ricoh, Konica Minolta, Sharp, Kyocera, HP, Brother, Epson, Kodak, Plustek, Kosmen, Bingo...)",',
       '  "category": "Chọn 1 mã chính xác trong: ' + catList + '",',
+      '  "origin": "Xuất xứ (VD: Việt Nam, Nhật Bản, Hàn Quốc, Trung Quốc...)",',
       '  "price": 0,',
       '  "oldPrice": 0,',
+      '  "headline": "Tiêu đề nổi bật in hoa kiểu: MÁY PHOTOCOPY [TÊN MÁY] SỬ DỤNG VƯỢT TRỘI VỚI KHẢ NĂNG TƯƠNG THÍCH CAO",',
       '  "specItems": [',
       '    {"type": "group", "label": "THÔNG SỐ CHUNG"},',
-      '    {"type": "row", "label": "Tên hạng mục", "valueText": "Giá trị chi tiết (dùng \\n xuống dòng nếu 1 hạng mục có nhiều chuẩn như UFR II\\nPCL\\nPS)"},',
-      '    {"type": "group", "label": "CHỨC NĂNG IN / COPY / QUÉT (nếu có)"}',
+      '    {"type": "row", "label": "Tên sản phẩm", "valueText": "..."},',
+      '    {"type": "row", "label": "Loại máy", "valueText": "..."},',
+      '    {"type": "row", "label": "Chức năng chuẩn", "valueText": "..."},',
+      '    {"type": "row", "label": "Tốc độ", "valueText": "..."},',
+      '    {"type": "row", "label": "Khổ giấy", "valueText": "..."},',
+      '    {"type": "row", "label": "Bộ nhớ ram", "valueText": "..."},',
+      '    {"type": "row", "label": "Khay giấy tiêu chuẩn", "valueText": "..."},',
+      '    {"type": "row", "label": "Khay giấy tay", "valueText": "..."},',
+      '    {"type": "row", "label": "Độ phân giải", "valueText": "..."},',
+      '    {"type": "row", "label": "Phóng to – thu nhỏ", "valueText": "..."},',
+      '    {"type": "row", "label": "Bộ nạp và đảo mặt bản gốc", "valueText": "..."},',
+      '    {"type": "row", "label": "Bộ đảo bản sao", "valueText": "..."},',
+      '    {"type": "row", "label": "Chức năng in", "valueText": "..."},',
+      '    {"type": "row", "label": "Chức năng scan", "valueText": "..."},',
+      '    {"type": "row", "label": "Tốc độ scan", "valueText": "..."},',
+      '    {"type": "row", "label": "Chuẩn kết nối", "valueText": "..."},',
+      '    {"type": "row", "label": "Chức năng đặc biệt", "valueText": "..."},',
+      '    {"type": "row", "label": "Kích thước & Trọng lượng", "valueText": "..."},',
+      '    {"type": "row", "label": "Sử dụng mực", "valueText": "..."},',
+      '    {"type": "row", "label": "Xuất xứ", "valueText": "..."},',
+      '    {"type": "row", "label": "Bảo hành", "valueText": "12 tháng (theo số bản chụp / tiêu chuẩn NSX)"},',
+      '    {"type": "group", "label": "IN"},',
+      '    {"type": "row", "label": "Tốc độ in / Độ phân giải / Ngôn ngữ mô tả trang / Hệ điều hành...", "valueText": "Nếu 1 hạng mục có nhiều chuẩn (VD: UFR II\\nPCL6\\nPS), dùng \\n xuống dòng"},',
+      '    {"type": "group", "label": "COPY"},',
+      '    {"type": "group", "label": "QUÉT (SCAN)"}',
       '  ],',
       '  "descriptionSections": [',
-      '    {"heading": "Tổng quan sản phẩm", "text": "Đoạn giới thiệu hấp dẫn, chuyên nghiệp cho doanh nghiệp...", "bullets": []},',
-      '    {"heading": "Tính năng & hiệu suất nổi bật", "text": "", "bullets": ["Ý chính 1", "Ý chính 2", "Ý chính 3"]},',
-      '    {"heading": "Ứng dụng & Lợi ích đầu tư", "text": "Phân tích đối tượng sử dụng phù hợp...", "bullets": []}',
+      '    {"heading": "Thiết kế nhỏ gọn, hiện đại & dễ dàng thiết lập", "text": "Mô tả kiểu dáng, kích thước, khay giấy linh hoạt...", "bullets": ["Chi tiết thiết kế 1", "Chi tiết thiết kế 2"]},',
+      '    {"heading": "Chất lượng hình ảnh vượt trội & bản in sắc nét", "text": "Phân tích độ phân giải, công nghệ mực/đầu in LED hoặc Laser...", "bullets": ["Ưu điểm bản in 1", "Ưu điểm bản in 2"]},',
+      '    {"heading": "Khởi động và in ấn nhanh, mang lại hiệu suất cao hơn", "text": "Nêu các con số thời gian khởi động, bản đầu tiên, tốc độ in/scan 2 mặt...", "bullets": ["Hiệu suất 1", "Hiệu suất 2"]},',
+      '    {"heading": "Kết nối thông minh, bảo mật & dịch vụ hậu mãi tại Quảng Lợi", "text": "In qua mạng/di động, bảo mật PIN và cam kết CO/CQ, bảo hành 12 tháng tại Quảng Lợi.", "bullets": []}',
       '  ],',
-      '  "promoText": ["Ưu đãi 1", "Ưu đãi 2", "Ưu đãi 3"]',
+      '  "promoText": ["Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy", "Miễn phí giao hàng, lắp đặt nội thành Hà Nội", "Bảo hành chính hãng 12 tháng, đầy đủ CO/CQ & VAT"]',
       '}',
+      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị (VD máy in, máy scan, máy hủy tài liệu thì giữ đúng các thông số kỹ thuật đặc trưng của dòng máy đó, không bịa thông số không có trong tài liệu).',
       hints.name ? ('Gợi ý tên sản phẩm: ' + hints.name) : '',
       hints.brand ? ('Gợi ý hãng: ' + hints.brand) : '',
       hints.category ? ('Gợi ý danh mục: ' + hints.category) : ''
@@ -487,7 +575,9 @@
     parsed.category = mapCategoryInput(parsed.category) || hints.category || detectCategory(parsed.name || '', 'may-photocopy');
     parsed.brand = parsed.brand || hints.brand || detectBrand(parsed.name || '', 'Chính hãng');
     const imgUrl = hints.imageUrl || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || '';
+    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || '';
     parsed.imageUrl = imgUrl;
+    parsed.secondImageUrl = secondImg;
     parsed.descriptionHtml = buildRichDescriptionHtml(parsed, imgUrl);
     parsed.description = (parsed.descriptionSections || []).map(s => [s.heading, s.text, ...(s.bullets || [])].filter(Boolean).join('\n')).join('\n\n');
     return parsed;
