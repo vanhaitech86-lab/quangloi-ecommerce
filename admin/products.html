@@ -483,6 +483,14 @@
                     <option value="22px">22px (Rất lớn)</option>
                     <option value="26px">26px (Tiêu đề)</option>
                   </select>
+                  <select id="ql-ed-color" class="ql-ed-select" title="Màu chữ">
+                    <option value="">Màu chữ</option>
+                    <option value="#0F172A">Đen</option>
+                    <option value="#2563EB">Xanh dương</option>
+                    <option value="#DC2626">Đỏ</option>
+                    <option value="#15803D">Xanh lá</option>
+                    <option value="#EA580C">Cam</option>
+                  </select>
                   <button type="button" class="ql-ed-btn" data-cmd="formatBlock" data-val="H3" title="Tiêu đề mục"><b>H3</b></button>
                   <button type="button" class="ql-ed-btn" data-cmd="insertUnorderedList" title="Danh sách gạch đầu dòng"><i class="fa-solid fa-list-ul"></i></button>
                   <button type="button" class="ql-ed-btn" data-cmd="justifyCenter" title="Căn giữa"><i class="fa-solid fa-align-center"></i></button>
@@ -550,8 +558,8 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261216"></script>
-  <script src="js/admin-core.js?v=20261216"></script>
+  <script src="../data/products.js?v=20261218"></script>
+  <script src="js/admin-core.js?v=20261218"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -755,6 +763,8 @@
                 if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
                 const mf = attr.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
                 if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+                const mc = attr.value.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i);
+                if (mc) safeCss.push('color:' + mc[1]);
                 if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
                 else ch.removeAttribute('style');
               } else if (allowImages && ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt' || nm === 'data-raw-src')) {
@@ -1094,6 +1104,21 @@
       return sanitizeRichContainer(getDescEditor(), true);
     }
 
+    function insertDescFiles(files) {
+      let i = 0;
+      (function next() {
+        if (i >= files.length) {
+          QLAdmin.showToast('Đã chèn ảnh', `Đã chèn ${files.length} ảnh vào mô tả! Hãy bấm "Lưu Sản Phẩm".`, 'success');
+          return;
+        }
+        compressImageFileToDataUrl(files[i], 800, function (d) {
+          insertImageIntoDescEditor(d, '');
+          i++;
+          next();
+        });
+      })();
+    }
+
     function addDescImageByUrl() {
       const inp = document.getElementById('prod-desc-img-url');
       if (!inp) return;
@@ -1267,6 +1292,51 @@
           const px = this.value;
           if (px) savedDescRange = applyFontSizeToTarget(getDescEditor(), savedDescRange, px);
           this.value = '';
+        });
+      }
+
+      const colSel = document.getElementById('ql-ed-color');
+      if (colSel) {
+        colSel.addEventListener('mousedown', saveDescSelection);
+        colSel.addEventListener('change', function () {
+          const c = this.value;
+          const ed = getDescEditor();
+          if (c && ed) {
+            ed.focus({ preventScroll: true });
+            if (savedDescRange && ed.contains(savedDescRange.commonAncestorContainer)) {
+              const s = window.getSelection();
+              if (s) { s.removeAllRanges(); s.addRange(savedDescRange); }
+            }
+            document.execCommand('styleWithCSS', false, true);
+            document.execCommand('foreColor', false, c);
+            document.execCommand('styleWithCSS', false, false);
+            saveDescSelection();
+          }
+          this.value = '';
+        });
+      }
+      if (descEd) {
+        descEd.addEventListener('paste', (e) => {
+          const items = (e.clipboardData && e.clipboardData.items) || [];
+          const imgs = [];
+          for (const it of items) if (it.kind === 'file' && /^image\//.test(it.type)) imgs.push(it.getAsFile());
+          if (imgs.length) { e.preventDefault(); saveDescSelection(); insertDescFiles(imgs); }
+        });
+        descEd.addEventListener('dragover', (e) => {
+          if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) e.preventDefault();
+        });
+        descEd.addEventListener('drop', (e) => {
+          const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []).filter(f => /^image\//.test(f.type));
+          if (!files.length) return;
+          e.preventDefault();
+          let r = null;
+          if (document.caretRangeFromPoint) r = document.caretRangeFromPoint(e.clientX, e.clientY);
+          else if (document.caretPositionFromPoint) {
+            const pos = document.caretPositionFromPoint(e.clientX, e.clientY);
+            if (pos) { r = document.createRange(); r.setStart(pos.offsetNode, pos.offset); r.collapse(true); }
+          }
+          if (r && descEd.contains(r.commonAncestorContainer)) savedDescRange = r;
+          insertDescFiles(files);
         });
       }
 

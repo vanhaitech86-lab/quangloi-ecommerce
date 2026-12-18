@@ -219,6 +219,8 @@
             if (ma) safeCss.push('text-align:' + ma[1].toLowerCase());
             var mf = at.value.match(/font-size\s*:\s*(1[0-9]|2[0-9]|3[0-9]|4[0-8])px/i);
             if (mf) safeCss.push('font-size:' + mf[1] + 'px');
+            var mc = at.value.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))/i);
+            if (mc) safeCss.push('color:' + mc[1]);
             if (safeCss.length) ch.setAttribute('style', safeCss.join(';'));
             else ch.removeAttribute('style');
           } else if (ch.tagName === 'IMG' && (nm === 'src' || nm === 'alt')) {
@@ -2820,7 +2822,8 @@
     var descSectionHTML = descBodyHTML
       ? '<div class="pd-desc-block">' +
           '<h3 class="pd-desc-head">Mô tả sản phẩm</h3>' +
-          descBodyHTML +
+          '<div class="pd-desc-collapse" id="pd-desc-collapse">' + descBodyHTML + '</div>' +
+          '<div class="pd-desc-morewrap"><button type="button" class="pd-desc-more" data-desc-toggle>Xem thêm <i class="fa fa-angle-double-down"></i></button></div>' +
         '</div>'
       : '<div class="pd-desc-block"><h3 class="pd-desc-head">Mô tả sản phẩm</h3><p class="note">Nội dung mô tả sản phẩm đang được cập nhật. Quý khách vui lòng gọi <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> để được kỹ sư tư vấn trực tiếp.</p></div>';
     var hasSpecData = (Array.isArray(p.specItems) && p.specItems.length) ||
@@ -2830,6 +2833,7 @@
           '<h3 class="pd-spec-title">Thông số kỹ thuật</h3>' +
           '<div class="pd-spec-clip">' + specTable(p) + '</div>' +
           '<button type="button" class="pd-spec-more" data-spec-modal>Xem thêm thông số <i class="fa fa-angle-double-down"></i></button>' +
+          '<div class="pd-fb-wrap"><a class="pd-fb-share" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(location.href) + '"><i class="fa fa-facebook-square"></i> Share</a></div>' +
         '</div>'
       : '';
     var zaloLogoSvg = '<span class="pd-zalo-logo" aria-hidden="true"><svg viewBox="0 0 36 36" width="24" height="24"><path d="M18 4C10.268 4 4 9.505 4 16.3c0 3.748 1.91 7.1 4.92 9.354-.22 1.65-.89 3.455-2.06 4.748-.19.21-.05.55.23.51 2.41-.34 4.82-1.26 6.42-2.25A15.8 15.8 0 0 0 18 28.6c7.732 0 14-5.505 14-12.3S25.732 4 18 4z" fill="#fff"/><text x="18" y="19.5" text-anchor="middle" font-family="Arial,sans-serif" font-weight="800" font-size="9.5" fill="#0068FF">Zalo</text></svg></span>';
@@ -2913,9 +2917,9 @@
           '</div>';
         }).join('') +
       '</aside></div>' +
-      '<div class="tabs"><button class="on" data-tab="t1"><i class="fa fa-file-text-o"></i> Mô tả sản phẩm</button><button data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
-      '<div class="tabpane on" id="t1">' + descSectionHTML + '</div>' +
-      '<div class="tabpane" id="t4">' +
+      '<div class="pd-desc-layout"><div class="pd-desc-main">' + descSectionHTML + '</div><aside class="pd-rel-aside"><h3 class="pd-desc-head">Sản phẩm liên quan</h3><div id="pd-rel-aside-list"></div></aside></div><div class="tabs"><button class="on" data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
+      '' +
+      '<div class="tabpane on" id="t4">' +
         '<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center">' +
           '<div style="aspect-ratio:16/9;background:#0F172A;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(15,23,42,.15)">' +
             '<iframe style="width:100%;height:100%;border:0" loading="lazy" src="https://www.youtube.com/embed/' + vidId + '?rel=0" title="Video ' + esc(p.name) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>' +
@@ -2938,6 +2942,31 @@
     var rel = pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && (!p.brand || x.brand === p.brand); }));
     if (rel.length < 5) rel = rel.concat(pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && rel.indexOf(x) < 0; })));
     $('#pd-rel').innerHTML = grid(rel.slice(0, 5));
+    var relAside = $('#pd-rel-aside-list');
+    if (relAside) {
+      relAside.innerHTML = rel.slice(0, 4).map(function (x) {
+        return '<a class="pd-rel-item" href="' + plink(x) + '">' +
+          '<img loading="lazy" src="' + esc(resolveImg(x.image)) + '" alt="' + esc(x.name) + '">' +
+          '<div class="pd-rel-name">' + esc(x.name) + '</div>' +
+          '<div class="pd-rel-price">' + (x.price ? money(x.price) : 'Liên hệ báo giá') + '</div>' +
+          '<span class="pd-rel-btn">' + (x.price ? 'XEM CHI TIẾT' : 'LIÊN HỆ') + '</span>' +
+        '</a>';
+      }).join('');
+    }
+    var descCol = $('#pd-desc-collapse');
+    if (descCol) {
+      var descTogWrap = $('.pd-desc-morewrap');
+      $$('img', descCol).forEach(function (im) { im.loading = 'eager'; });
+      var measureDesc = function () {
+        if (descCol.classList.contains('open')) return;
+        var need = descCol.scrollHeight > 400 || !!descCol.querySelector('img');
+        descCol.classList.toggle('fits', !need);
+        if (descTogWrap) descTogWrap.style.display = need ? '' : 'none';
+      };
+      measureDesc();
+      $$('img', descCol).forEach(function (im) { im.addEventListener('load', measureDesc); });
+      window.addEventListener('load', measureDesc);
+    }
 
     // Hỗ trợ trực tuyến với số thứ tự nhảy tự động (Auto-rotating sales order)
     var supSalesHost = $('#pd-sup-sales');
@@ -2984,6 +3013,16 @@
         $$('.pd-thumb', root).forEach(function (b) { b.classList.remove('on'); });
         pdTh.classList.add('on');
         if (typeof setViewMode === 'function') setViewMode('2d');
+        return;
+      }
+      var dTog = e.target.closest('[data-desc-toggle]');
+      if (dTog) {
+        var dcc = $('#pd-desc-collapse');
+        if (dcc) {
+          var isOpen = dcc.classList.toggle('open');
+          dTog.innerHTML = isOpen ? 'Thu gọn <i class="fa fa-angle-double-up"></i>' : 'Xem thêm <i class="fa fa-angle-double-down"></i>';
+          if (!isOpen) { var lay = $('.pd-desc-layout'); if (lay && lay.scrollIntoView) lay.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        }
         return;
       }
       var specMore = e.target.closest('[data-spec-modal]');
