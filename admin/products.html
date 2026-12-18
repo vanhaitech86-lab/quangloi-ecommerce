@@ -75,6 +75,31 @@
     .ql-spec-val p{margin:0 0 4px}.ql-spec-val ul,.ql-spec-val ol{margin:4px 0 4px 18px}
     .ql-spec-acts{display:flex;gap:4px;align-items:center}
     @media(max-width:720px){.ql-spec-row{grid-template-columns:1fr}}
+    .ql-ai-box{
+      margin-bottom:16px;padding:13px 15px;border-radius:12px;
+      background:linear-gradient(135deg,#EEF2FF 0%,#F0F9FF 60%,#FEF2F2 100%);
+      border:1.5px solid #818CF8;box-shadow:0 4px 14px rgba(79,70,229,.08);
+    }
+    .ql-ai-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .ql-ai-title{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13.5px;color:#1E1B4B}
+    .ql-ai-badge{
+      display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;
+      background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;font-size:11px;font-weight:700;
+    }
+    .ql-ai-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .btn-ai{
+      background:linear-gradient(135deg,#4F46E5,#7C3AED);color:#fff;border:0;
+      display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;
+      font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;box-shadow:0 4px 12px rgba(79,70,229,.25);transition:.18s;
+    }
+    .btn-ai:hover{filter:brightness(1.08);transform:translateY(-1px)}
+    .btn-ai:disabled{opacity:.6;cursor:wait;transform:none}
+    .ql-ai-status{margin-top:8px;font-size:12px;font-weight:600;color:#312E81;display:none}
+    .ql-ai-status.show{display:block}
+    .ql-ai-bar{height:5px;border-radius:4px;background:#E0E7FF;overflow:hidden;margin-top:6px;display:none}
+    .ql-ai-bar.show{display:block}
+    .ql-ai-bar>i{display:block;height:100%;width:45%;background:linear-gradient(90deg,#4F46E5,#EC4899);animation:qlAiInd 1.1s infinite ease-in-out}
+    @keyframes qlAiInd{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
   </style>
 </head>
 <body>
@@ -220,6 +245,15 @@
             <button class="btn btn-secondary" onclick="document.getElementById('input-import-csv').click()">
               <i class="fa-solid fa-file-import"></i> Nhập CSV
             </button>
+            <button class="btn btn-secondary" id="btn-download-ai-template" title="Tải file Excel mẫu có sẵn các cột Danh mục, Hãng, Link Catalog">
+              <i class="fa-solid fa-file-excel" style="color:#15803d"></i> Tải Template Mẫu
+            </button>
+            <button class="btn-ai" id="btn-open-batch-ai" title="Nhập hàng loạt từ Template hoặc danh sách Link để AI tự điền toàn bộ">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Nhập Link / Template Tự Động (AI)
+            </button>
+            <button class="btn btn-secondary" id="btn-open-ai-cfg" title="Cấu hình Gemini API Key để AI đọc PDF scan & viết mô tả nâng cao">
+              <i class="fa-solid fa-robot" style="color:#4F46E5"></i> Cài Đặt AI
+            </button>
             <button class="btn btn-secondary" id="btn-export-products-csv">
               <i class="fa-solid fa-file-csv"></i> Xuất CSV
             </button>
@@ -333,6 +367,35 @@
       </div>
       <form id="form-product">
         <div class="modal-body">
+          <!-- AI CATALOG AGENT BAR -->
+          <div class="ql-ai-box">
+            <div class="ql-ai-head">
+              <div class="ql-ai-title">
+                <span class="ql-ai-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> AI Agent Tự Động</span>
+                <span>Quét Catalog / Brochure / Link Sản Phẩm &amp; Tự Điền Toàn Bộ Form</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button type="button" class="ql-ed-btn" id="btn-ai-toggle-paste"><i class="fa-solid fa-paste"></i> Hoặc dán văn bản</button>
+                <button type="button" class="ql-ed-btn" id="btn-ai-cfg-inline"><i class="fa-solid fa-key"></i> <span id="ai-mode-label">Cấu hình Gemini AI</span></button>
+              </div>
+            </div>
+            <div class="ql-ai-row">
+              <input type="text" id="ai-agent-url" class="form-control" style="flex:1;min-width:220px;background:#fff" placeholder="Dán Link Catalog PDF, Link Google Drive hoặc Link sản phẩm hãng...">
+              <input type="file" id="ai-agent-file" accept=".pdf,.png,.jpg,.jpeg,.webp,.html,.htm,.txt,application/pdf,image/*" style="display:none">
+              <button type="button" class="btn btn-secondary" id="btn-ai-pick-file" style="white-space:nowrap;background:#fff">
+                <i class="fa-solid fa-file-pdf" style="color:#dc2626"></i> Tải PDF / Brochure từ máy
+              </button>
+              <button type="button" class="btn-ai" id="btn-ai-scan-fill">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> AI Quét &amp; Tự Động Điền
+              </button>
+            </div>
+            <div id="ai-agent-paste-wrap" style="display:none;margin-top:8px">
+              <textarea id="ai-agent-paste-text" class="form-control" rows="3" style="background:#fff" placeholder="Nếu website hãng chặn tải link tự động, copy (Ctrl+A, Ctrl+C) nội dung thông số từ web/PDF dán vào đây rồi bấm 'AI Quét & Tự Động Điền'..."></textarea>
+            </div>
+            <div class="ql-ai-bar" id="ai-agent-progress"><i></i></div>
+            <div class="ql-ai-status" id="ai-agent-status"></div>
+          </div>
+
           <input type="hidden" id="prod-id">
           <div class="form-grid">
             <div class="form-group col-span-2">
@@ -415,6 +478,9 @@
                 <input type="file" id="prod-catalog-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,application/pdf" style="display:none">
                 <button type="button" class="btn btn-secondary" id="btn-upload-catalog" style="white-space:nowrap">
                   <i class="fa-solid fa-file-arrow-up"></i> Tải file catalog từ máy tính
+                </button>
+                <button type="button" class="btn-ai" id="btn-ai-scan-catalog-field" title="Dùng AI Agent đọc file/link Catalog ở ô này để tự điền Thông số & Mô tả">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Quét Catalog này
                 </button>
               </div>
               <div id="prod-catalog-status" style="margin-top:6px;font-size:12.5px;color:#475569"></div>
@@ -565,8 +631,114 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261218b"></script>
-  <script src="js/admin-core.js?v=20261218b"></script>
+  <!-- MODAL: AI CONFIG -->
+  <div id="modal-ai-config" class="modal-backdrop">
+    <div class="modal-box" style="max-width:560px">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-robot" style="color:#4F46E5"></i>
+          <span>Cấu Hình AI Agent Đọc Catalog (Gemini AI)</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeAIConfigModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#1E3A8A;margin-bottom:14px;line-height:1.5">
+          <b>Lưu ý:</b> Ngay cả khi <b>không nhập API Key</b>, hệ thống vẫn tự tách được thông số, ảnh trang đầu PDF và tạo mô tả cơ bản miễn phí. Khi nhập <b>Gemini API Key (miễn phí từ Google AI Studio)</b>, AI sẽ đọc hiểu cả <b>PDF scan/ảnh chụp bảng thông số</b>, phân nhóm thông số chuẩn và tự viết bài mô tả bán hàng tiếng Việt chuyên nghiệp!
+        </div>
+        <div class="form-group" style="margin-bottom:12px">
+          <label class="form-label">Gemini API Key (Lưu riêng trên trình duyệt máy này)</label>
+          <input type="password" id="ai-cfg-key" class="form-control" placeholder="Dán key dạng AIzaSy...">
+          <div style="font-size:11.5px;color:#64748b;margin-top:4px">
+            Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#2563EB;font-weight:700">aistudio.google.com/apikey</a>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Model AI xử lý</label>
+          <select id="ai-cfg-model" class="form-control">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Nhanh &amp; Đọc PDF/Ảnh chuẩn nhất - Khuyên dùng)</option>
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash (Dự phòng)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeAIConfigModal()">Đóng</button>
+        <button type="button" class="btn-ai" id="btn-save-ai-cfg"><i class="fa-solid fa-floppy-disk"></i> Lưu Cấu Hình AI</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BATCH TEMPLATE & LINK AUTO-IMPORT (AI) -->
+  <div id="modal-batch-ai" class="modal-backdrop">
+    <div class="modal-box modal-lg" style="max-width:1050px">
+      <div class="modal-header">
+        <div class="modal-title">
+          <i class="fa-solid fa-wand-magic-sparkles" style="color:#4F46E5"></i>
+          <span>Nhập Sản Phẩm Tự Động Từ Template / Danh Sách Link Catalog (AI Agent)</span>
+        </div>
+        <button class="btn-close-modal" onclick="closeBatchAIModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px">
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px">
+            <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:6px">Cách 1: Tải lên Template Excel (.xlsx) / CSV đã điền</div>
+            <input type="file" id="batch-template-file" accept=".xlsx,.xls,.csv" style="display:none">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-secondary" onclick="QLAIAgent.downloadProductTemplate()" style="font-size:12px">
+                <i class="fa-solid fa-download"></i> Tải Template mẫu
+              </button>
+              <button type="button" class="btn btn-primary" onclick="document.getElementById('batch-template-file').click()" style="font-size:12px">
+                <i class="fa-solid fa-file-import"></i> Tải Template lên hệ thống
+              </button>
+            </div>
+          </div>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px">
+            <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:6px">Cách 2: Dán nhanh nhiều Link Catalog / Link sản phẩm (mỗi dòng 1 link)</div>
+            <div style="display:flex;gap:8px">
+              <textarea id="batch-links-text" class="form-control" rows="2" style="flex:1;font-size:12px" placeholder="https://.../catalog-canon-ir2925i.pdf&#10;https://.../may-photocopy-ricoh-im3500"></textarea>
+              <button type="button" class="btn btn-secondary" id="btn-parse-batch-links" style="white-space:nowrap;font-size:12px">
+                <i class="fa-solid fa-list-check"></i> Nạp Link
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="batch-ai-summary" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:8px;margin-bottom:10px;font-size:12.5px;font-weight:700;color:#312E81">
+          <span id="batch-ai-count-txt">0 dòng sẵn sàng</span>
+          <button type="button" class="btn-ai" id="btn-run-batch-ai">
+            <i class="fa-solid fa-play"></i> Chạy AI Quét &amp; Tự Tạo Thông Số + Mô Tả Tất Cả
+          </button>
+        </div>
+
+        <div class="table-responsive" style="max-height:360px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th style="width:42px;text-align:center">#</th>
+                <th>Danh Mục (Tự chọn/Sửa)</th>
+                <th>Hãng</th>
+                <th>Tên Sản Phẩm &amp; Link Nguồn</th>
+                <th>Giá (VNĐ)</th>
+                <th>Trạng Thái AI Quét</th>
+              </tr>
+            </thead>
+            <tbody id="batch-ai-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:28px;color:#64748b">Hãy tải lên file Template đã điền hoặc dán danh sách Link ở trên để hệ thống đọc và thêm tự động!</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeBatchAIModal()">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btn-commit-batch-ai" disabled>
+          <i class="fa-solid fa-cloud-arrow-up"></i> Lưu Sản Phẩm Đã Quét Vào Danh Mục
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../data/products.js?v=20261218c"></script>
+  <script src="js/admin-core.js?v=20261218c"></script>
+  <script src="js/ai-catalog-agent.js?v=20261218c"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1126,7 +1298,7 @@
       })();
     }
 
-    let catalogData = { url: '', name: '' };
+    let catalogData = { url: '', name: '', fileObj: null };
 
     function renderCatalogStatus() {
       const st = document.getElementById('prod-catalog-status');
@@ -1142,10 +1314,10 @@
     function loadCatalogField(url, name) {
       const inp = document.getElementById('prod-catalog');
       if (/^data:/i.test(url || '')) {
-        catalogData = { url: url, name: name || 'File catalog' };
+        catalogData = { url: url, name: name || 'File catalog', fileObj: null };
         inp.value = '';
       } else {
-        catalogData = { url: '', name: '' };
+        catalogData = { url: '', name: '', fileObj: null };
         inp.value = url || '';
       }
       renderCatalogStatus();
@@ -1159,15 +1331,16 @@
     function handleCatalogFile(file) {
       if (!file) return;
       if (file.size > 2.5 * 1024 * 1024) {
-        QLAdmin.showToast('File quá lớn', 'File catalog lớn hơn 2.5MB. Hãy tải lên Google Drive (bật "Ai có liên kết đều xem được") rồi dán Link vào ô bên cạnh!', 'danger');
+        catalogData.fileObj = file;
+        QLAdmin.showToast('File > 2.5MB', 'Vẫn có thể bấm "Quét Catalog này" để AI điền thông số/mô tả; để cho khách tải file > 2.5MB hãy dán link Google Drive!', 'warning');
         return;
       }
       const reader = new FileReader();
       reader.onload = function (ev) {
-        catalogData = { url: ev.target.result, name: file.name };
+        catalogData = { url: ev.target.result, name: file.name, fileObj: file };
         document.getElementById('prod-catalog').value = '';
         renderCatalogStatus();
-        QLAdmin.showToast('Đã tải file catalog', 'Hãy bấm "Lưu Sản Phẩm" để áp dụng!', 'success');
+        QLAdmin.showToast('Đã tải file catalog', 'Có thể bấm "Quét Catalog này" để AI tự điền thông số & mô tả!', 'success');
       };
       reader.onerror = function () { QLAdmin.showToast('Lỗi đọc file', 'Không đọc được file catalog!', 'danger'); };
       reader.readAsDataURL(file);
@@ -1614,6 +1787,7 @@
       if (specBulkBox) specBulkBox.style.display = 'none';
       const descUrlIn = document.getElementById('prod-desc-img-url');
       if (descUrlIn) descUrlIn.value = '';
+      if (typeof resetAIAgentPanel === 'function') resetAIAgentPanel();
       updateProdImgPreview();
       modal.classList.add('show');
     }
@@ -1859,6 +2033,358 @@
     }
 
     syncCategoryDropdowns();
+
+    // =========================================================================
+    // AI CATALOG AGENT & TEMPLATE BATCH AUTO-IMPORTER WIRING
+    // =========================================================================
+    let pendingAIFile = null;
+    let batchRows = [];
+
+    function refreshAIModeBadge() {
+      const lbl = document.getElementById('ai-mode-label');
+      if (!lbl || !window.QLAIAgent) return;
+      const cfg = QLAIAgent.getAIConfig();
+      lbl.textContent = (cfg.apiKey && cfg.apiKey.length > 10)
+        ? `Gemini AI: Đã kích hoạt (${cfg.model})`
+        : 'Cấu hình Gemini AI (Đang dùng tách cục bộ)';
+    }
+
+    function setAIStatus(msg, busy, isErr) {
+      const st = document.getElementById('ai-agent-status');
+      const bar = document.getElementById('ai-agent-progress');
+      if (bar) bar.classList.toggle('show', !!busy);
+      if (st) {
+        st.textContent = msg || '';
+        st.style.color = isErr ? '#dc2626' : '#312E81';
+        st.classList.toggle('show', !!msg);
+      }
+    }
+
+    function resetAIAgentPanel() {
+      pendingAIFile = null;
+      const urlIn = document.getElementById('ai-agent-url'); if (urlIn) urlIn.value = '';
+      const pasteIn = document.getElementById('ai-agent-paste-text'); if (pasteIn) pasteIn.value = '';
+      const pasteWrap = document.getElementById('ai-agent-paste-wrap'); if (pasteWrap) pasteWrap.style.display = 'none';
+      setAIStatus('', false, false);
+      refreshAIModeBadge();
+    }
+
+    function applyAIResultToForm(res, hints, sourceUrl) {
+      if (res.name && !document.getElementById('prod-name').value.trim()) {
+        document.getElementById('prod-name').value = res.name;
+      } else if (res.name) {
+        document.getElementById('prod-name').value = res.name;
+      }
+      if (res.category) {
+        const catSel = document.getElementById('prod-category');
+        if (catSel && Array.from(catSel.options).some(o => o.value === res.category)) {
+          catSel.value = res.category;
+        }
+      }
+      if (res.brand) document.getElementById('prod-brand').value = res.brand;
+      if (res.price && Number(res.price) > 0) document.getElementById('prod-price').value = Number(res.price);
+      if (res.oldPrice && Number(res.oldPrice) > 0) document.getElementById('prod-old-price').value = Number(res.oldPrice);
+
+      const curImg = document.getElementById('prod-image').value.trim();
+      if (res.imageUrl && (!curImg || curImg === 'img/site/logo.png')) {
+        document.getElementById('prod-image').value = res.imageUrl;
+        updateProdImgPreview();
+      }
+
+      if (hints && hints.catalogDataUrl && !getCatalogFieldValue()) {
+        loadCatalogField(hints.catalogDataUrl, hints.catalogFileName || 'catalog.pdf');
+      } else if (sourceUrl && !getCatalogFieldValue()) {
+        loadCatalogField(sourceUrl, '');
+      }
+
+      if (Array.isArray(res.promoText) && res.promoText.length && !document.getElementById('prod-promo').value.trim()) {
+        document.getElementById('prod-promo').value = res.promoText.join('\n');
+      }
+
+      if (Array.isArray(res.specItems) && res.specItems.length) {
+        loadSpecsIntoBuilder({ specItems: res.specItems });
+      }
+      if (res.descriptionHtml || res.description) {
+        loadDescIntoEditor({ descriptionHtml: res.descriptionHtml || '', description: res.description || '' });
+      }
+    }
+
+    async function triggerSingleAIScan(explicitFile, explicitUrl) {
+      const btn = document.getElementById('btn-ai-scan-fill');
+      const btnCat = document.getElementById('btn-ai-scan-catalog-field');
+      const urlVal = (explicitUrl !== undefined ? explicitUrl : document.getElementById('ai-agent-url').value.trim());
+      const pasteVal = (document.getElementById('ai-agent-paste-text')?.value || '').trim();
+      const fileToUse = explicitFile || pendingAIFile;
+
+      if (!fileToUse && !urlVal && !pasteVal) {
+        QLAdmin.showToast('Thiếu nguồn dữ liệu', 'Hãy dán Link Catalog/Sản phẩm, chọn file PDF/Brochure hoặc dán văn bản thông số!', 'warning');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      if (btnCat) btnCat.disabled = true;
+      setAIStatus('AI Agent đang khởi động...', true, false);
+
+      try {
+        const hints = {
+          name: document.getElementById('prod-name').value.trim(),
+          brand: document.getElementById('prod-brand').value.trim()
+        };
+        const out = await QLAIAgent.runCatalogAgent({
+          file: fileToUse,
+          url: urlVal,
+          rawText: pasteVal,
+          hints,
+          onStatus: (m) => setAIStatus(m, true, false)
+        });
+        applyAIResultToForm(out.result, out.hints, urlVal);
+        const specCount = (out.result.specItems || []).filter(x => x.type !== 'group').length;
+        const modeTxt = out.mode === 'gemini' ? 'Gemini AI' : 'Bộ tách cục bộ thông minh';
+        setAIStatus(`✓ Hoàn tất (${modeTxt}): Đã tự điền Tên SP, Danh mục, Hãng, ${specCount} hạng mục thông số, Mô tả & Ảnh! Kiểm tra lại rồi bấm "Lưu Sản Phẩm".`, false, false);
+        QLAdmin.showToast('AI Agent hoàn tất', `Đã tự động điền ${specCount} thông số & mô tả sản phẩm!`, 'success');
+      } catch (err) {
+        setAIStatus('⚠ ' + err.message, false, true);
+        QLAdmin.showToast('Không thể quét tự động', err.message, 'danger');
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnCat) btnCat.disabled = false;
+      }
+    }
+
+    function openAIConfigModal() {
+      const cfg = QLAIAgent.getAIConfig();
+      document.getElementById('ai-cfg-key').value = cfg.apiKey || '';
+      document.getElementById('ai-cfg-model').value = cfg.model || 'gemini-2.5-flash';
+      document.getElementById('modal-ai-config').classList.add('show');
+    }
+
+    function closeAIConfigModal() {
+      document.getElementById('modal-ai-config').classList.remove('show');
+    }
+
+    function openBatchAIModal() {
+      renderBatchTable();
+      document.getElementById('modal-batch-ai').classList.add('show');
+    }
+
+    function closeBatchAIModal() {
+      document.getElementById('modal-batch-ai').classList.remove('show');
+    }
+
+    function renderBatchTable() {
+      const tb = document.getElementById('batch-ai-tbody');
+      const sum = document.getElementById('batch-ai-summary');
+      const cntTxt = document.getElementById('batch-ai-count-txt');
+      const commitBtn = document.getElementById('btn-commit-batch-ai');
+      if (!tb) return;
+
+      if (!batchRows.length) {
+        tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:28px;color:#64748b">Hãy tải lên file Template đã điền hoặc dán danh sách Link ở trên để hệ thống đọc và thêm tự động!</td></tr>';
+        if (sum) sum.style.display = 'none';
+        if (commitBtn) commitBtn.disabled = true;
+        return;
+      }
+
+      if (sum) sum.style.display = 'flex';
+      const doneCnt = batchRows.filter(r => r.status === 'done').length;
+      if (cntTxt) cntTxt.textContent = `Tổng ${batchRows.length} dòng · Đã quét xong: ${doneCnt}/${batchRows.length}`;
+      if (commitBtn) commitBtn.disabled = doneCnt === 0 && !batchRows.some(r => r.name);
+
+      const cats = QLAdmin.DataStore.getCategories();
+      tb.innerHTML = batchRows.map((row, idx) => {
+        const effCat = (row.extracted && row.extracted.category) || row.category || 'may-photocopy';
+        const effBrand = (row.extracted && row.extracted.brand) || row.brand || 'Chính hãng';
+        const effName = (row.extracted && row.extracted.name) || row.name || '(Sẽ lấy từ link/catalog)';
+        const effPrice = (row.extracted && row.extracted.price) || row.price || 0;
+        let badge = '<span class="badge badge-secondary">Chờ AI quét</span>';
+        if (row.status === 'running') badge = '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Đang quét...</span>';
+        else if (row.status === 'done') {
+          const sc = (row.extracted?.specItems || []).filter(x => x.type !== 'group').length;
+          badge = `<span class="badge badge-success">✓ Xong (${sc} thông số)</span>`;
+        } else if (row.status === 'error') {
+          badge = `<span class="badge badge-danger" title="${QLAdmin.escapeHTML(row.error)}">⚠ ${QLAdmin.escapeHTML((row.error || 'Lỗi').slice(0, 40))}</span>`;
+        }
+        const catOpts = cats.map(c => `<option value="${c.id}" ${c.id === effCat ? 'selected' : ''}>${QLAdmin.escapeHTML(c.name)}</option>`).join('');
+        return `
+          <tr>
+            <td style="text-align:center;font-weight:700">${idx + 1}</td>
+            <td>
+              <select class="form-control" style="padding:4px 6px;font-size:12px" onchange="updateBatchRowCat(${idx}, this.value)">${catOpts}</select>
+            </td>
+            <td><input type="text" class="form-control" style="padding:4px 6px;font-size:12px;width:95px" value="${QLAdmin.escapeHTML(effBrand)}" onchange="updateBatchRowBrand(${idx}, this.value)"></td>
+            <td>
+              <div style="font-weight:700;font-size:12.5px;color:#0f172a">${QLAdmin.escapeHTML(effName)}</div>
+              ${row.url ? `<div style="font-size:11px;color:#2563eb;word-break:break-all">${QLAdmin.escapeHTML(row.url.slice(0, 75))}</div>` : ''}
+            </td>
+            <td style="font-weight:700;color:#dc2626">${effPrice ? QLAdmin.formatVND(effPrice) : 'Liên hệ'}</td>
+            <td>${badge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateBatchRowCat(idx, val) {
+      if (!batchRows[idx]) return;
+      batchRows[idx].category = val;
+      if (batchRows[idx].extracted) batchRows[idx].extracted.category = val;
+    }
+
+    function updateBatchRowBrand(idx, val) {
+      if (!batchRows[idx]) return;
+      batchRows[idx].brand = val;
+      if (batchRows[idx].extracted) batchRows[idx].extracted.brand = val;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      refreshAIModeBadge();
+
+      document.getElementById('btn-download-ai-template')?.addEventListener('click', () => QLAIAgent.downloadProductTemplate());
+      document.getElementById('btn-open-batch-ai')?.addEventListener('click', openBatchAIModal);
+      document.getElementById('btn-open-ai-cfg')?.addEventListener('click', openAIConfigModal);
+      document.getElementById('btn-ai-cfg-inline')?.addEventListener('click', openAIConfigModal);
+
+      document.getElementById('btn-save-ai-cfg')?.addEventListener('click', () => {
+        QLAIAgent.saveAIConfig({
+          apiKey: document.getElementById('ai-cfg-key').value.trim(),
+          model: document.getElementById('ai-cfg-model').value
+        });
+        refreshAIModeBadge();
+        closeAIConfigModal();
+        QLAdmin.showToast('Đã lưu cấu hình AI', 'Trình quét Gemini AI đã sẵn sàng!', 'success');
+      });
+
+      document.getElementById('btn-ai-toggle-paste')?.addEventListener('click', () => {
+        const w = document.getElementById('ai-agent-paste-wrap');
+        if (w) w.style.display = w.style.display === 'none' ? 'block' : 'none';
+      });
+
+      document.getElementById('btn-ai-pick-file')?.addEventListener('click', () => document.getElementById('ai-agent-file').click());
+      document.getElementById('ai-agent-file')?.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+          pendingAIFile = this.files[0];
+          triggerSingleAIScan(pendingAIFile, '');
+        }
+        this.value = '';
+      });
+
+      document.getElementById('btn-ai-scan-fill')?.addEventListener('click', () => triggerSingleAIScan());
+      document.getElementById('btn-ai-scan-catalog-field')?.addEventListener('click', () => {
+        const u = document.getElementById('prod-catalog').value.trim();
+        if (catalogData.fileObj) triggerSingleAIScan(catalogData.fileObj, '');
+        else if (u) triggerSingleAIScan(null, u);
+        else QLAdmin.showToast('Chưa có Catalog', 'Hãy dán Link Catalog hoặc chọn file PDF từ máy tính trước!', 'warning');
+      });
+
+      document.getElementById('batch-template-file')?.addEventListener('change', async function () {
+        const f = this.files && this.files[0];
+        this.value = '';
+        if (!f) return;
+        try {
+          batchRows = await QLAIAgent.parseTemplateFile(f);
+          renderBatchTable();
+          QLAdmin.showToast('Đã đọc Template', `Nạp thành công ${batchRows.length} sản phẩm! Bấm "Chạy AI Quét" để tự tạo thông số & mô tả.`, 'success');
+        } catch (err) {
+          QLAdmin.showToast('Lỗi đọc Template', err.message, 'danger');
+        }
+      });
+
+      document.getElementById('btn-parse-batch-links')?.addEventListener('click', () => {
+        const raw = document.getElementById('batch-links-text').value;
+        const urls = raw.split(/\r?\n/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
+        if (!urls.length) {
+          QLAdmin.showToast('Chưa có link hợp lệ', 'Mỗi dòng dán 1 link bắt đầu bằng http:// hoặc https://', 'warning');
+          return;
+        }
+        urls.forEach(u => {
+          batchRows.push({
+            rowIndex: batchRows.length + 1,
+            category: QLAIAgent.detectCategory(u, 'may-photocopy'),
+            brand: QLAIAgent.detectBrand(u, ''),
+            name: '', price: 0, oldPrice: 0, stock: 10, url: u, image: '', notes: '',
+            status: 'pending', extracted: null, error: ''
+          });
+        });
+        document.getElementById('batch-links-text').value = '';
+        renderBatchTable();
+      });
+
+      document.getElementById('btn-run-batch-ai')?.addEventListener('click', async function () {
+        if (!batchRows.length) return;
+        this.disabled = true;
+        for (let i = 0; i < batchRows.length; i++) {
+          const row = batchRows[i];
+          if (row.status === 'done') continue;
+          row.status = 'running';
+          renderBatchTable();
+          try {
+            const rawTxt = [row.name, row.notes].filter(Boolean).join('\n');
+            const out = await QLAIAgent.runCatalogAgent({
+              url: row.url || '',
+              rawText: row.url ? '' : rawTxt,
+              hints: {
+                name: row.name,
+                brand: row.brand,
+                category: row.category,
+                price: row.price,
+                oldPrice: row.oldPrice,
+                imageUrl: row.image
+              }
+            });
+            if (row.category) out.result.category = row.category;
+            if (row.brand) out.result.brand = row.brand;
+            if (row.name) out.result.name = row.name;
+            if (row.price) out.result.price = row.price;
+            if (row.oldPrice) out.result.oldPrice = row.oldPrice;
+            if (row.image) out.result.imageUrl = row.image;
+            row.extracted = out.result;
+            row.status = 'done';
+          } catch (err) {
+            row.status = 'error';
+            row.error = err.message;
+          }
+          renderBatchTable();
+        }
+        this.disabled = false;
+        QLAdmin.showToast('Quét hoàn tất', 'Kiểm tra danh mục rồi bấm "Lưu Sản Phẩm Đã Quét Vào Danh Mục"!', 'success');
+      });
+
+      document.getElementById('btn-commit-batch-ai')?.addEventListener('click', () => {
+        let added = 0;
+        batchRows.forEach(row => {
+          const ex = row.extracted;
+          const finalName = (ex && ex.name) || row.name;
+          if (!finalName) return;
+          const specItems = (ex && Array.isArray(ex.specItems)) ? ex.specItems : [];
+          const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${it.label}: ${it.valueText}` : it.valueText)).join('\n');
+          QLAdmin.DataStore.saveProduct({
+            name: finalName,
+            category: row.category || (ex && ex.category) || 'may-photocopy',
+            brand: row.brand || (ex && ex.brand) || 'Chính hãng',
+            price: row.price || (ex && ex.price) || 0,
+            oldPrice: (row.oldPrice || (ex && ex.oldPrice) || 0) || null,
+            listPrice: (row.oldPrice || (ex && ex.oldPrice) || 0) || null,
+            stock: row.stock || 10,
+            status: 'Còn hàng',
+            image: row.image || (ex && ex.imageUrl) || 'img/site/logo.png',
+            catalogUrl: row.url || null,
+            promoText: (ex && Array.isArray(ex.promoText)) ? ex.promoText.join('\n') : null,
+            specs: specsText || row.notes || '',
+            specItems: specItems.length ? specItems : null,
+            description: (ex && ex.description) || row.notes || '',
+            descriptionHtml: (ex && ex.descriptionHtml) || null
+          });
+          added++;
+        });
+        if (!added) {
+          QLAdmin.showToast('Chưa có sản phẩm hợp lệ', 'Hãy chạy AI Quét trước khi lưu!', 'warning');
+          return;
+        }
+        batchRows = [];
+        closeBatchAIModal();
+        renderProductsTable();
+        QLAdmin.showToast('Thành công', `Đã tự động thêm ${added} sản phẩm vào các danh mục!`, 'success');
+      });
+    });
   </script>
 </body>
 </html>
