@@ -408,9 +408,16 @@
               <input type="text" id="prod-video" class="form-control" placeholder="VD: https://www.youtube.com/watch?v=... (Không bắt buộc)">
             </div>
 
-            <div class="form-group">
-              <label class="form-label">Link Catalog PDF / Datasheet (Tùy chọn)</label>
-              <input type="text" id="prod-catalog" class="form-control" placeholder="URL file PDF hoặc để trống để tự tạo bảng in Catalog">
+            <div class="form-group col-span-2">
+              <label class="form-label">Catalog / Datasheet (Chọn file từ máy tính hoặc dán Link) — khách phải để lại Họ tên + SĐT mới tải được</label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input type="text" id="prod-catalog" class="form-control" style="flex:1;min-width:220px" placeholder="Dán Link catalog (PDF/Google Drive) hoặc để trống để tự tạo bảng in Catalog">
+                <input type="file" id="prod-catalog-file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,application/pdf" style="display:none">
+                <button type="button" class="btn btn-secondary" id="btn-upload-catalog" style="white-space:nowrap">
+                  <i class="fa-solid fa-file-arrow-up"></i> Tải file catalog từ máy tính
+                </button>
+              </div>
+              <div id="prod-catalog-status" style="margin-top:6px;font-size:12.5px;color:#475569"></div>
             </div>
 
             <div class="form-group">
@@ -558,8 +565,8 @@
     </div>
   </div>
 
-  <script src="../data/products.js?v=20261218"></script>
-  <script src="js/admin-core.js?v=20261218"></script>
+  <script src="../data/products.js?v=20261218b"></script>
+  <script src="js/admin-core.js?v=20261218b"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1119,6 +1126,53 @@
       })();
     }
 
+    let catalogData = { url: '', name: '' };
+
+    function renderCatalogStatus() {
+      const st = document.getElementById('prod-catalog-status');
+      if (!st) return;
+      if (catalogData.url) {
+        st.innerHTML = '<i class="fa-solid fa-file-pdf" style="color:#dc2626"></i> <b>' + QLAdmin.escapeHTML(catalogData.name || 'File catalog') + '</b> đã tải lên — ' +
+          '<button type="button" id="btn-clear-catalog-file" style="color:#dc2626;font-weight:700;background:none;border:0;cursor:pointer;text-decoration:underline">Xóa file</button>';
+      } else {
+        st.textContent = 'Chưa tải file. Có thể dán Link (Google Drive/PDF) hoặc bấm nút bên cạnh để chọn file từ máy tính (tối đa ~2.5MB).';
+      }
+    }
+
+    function loadCatalogField(url, name) {
+      const inp = document.getElementById('prod-catalog');
+      if (/^data:/i.test(url || '')) {
+        catalogData = { url: url, name: name || 'File catalog' };
+        inp.value = '';
+      } else {
+        catalogData = { url: '', name: '' };
+        inp.value = url || '';
+      }
+      renderCatalogStatus();
+    }
+
+    function getCatalogFieldValue() {
+      if (catalogData.url) return catalogData.url;
+      return document.getElementById('prod-catalog').value.trim();
+    }
+
+    function handleCatalogFile(file) {
+      if (!file) return;
+      if (file.size > 2.5 * 1024 * 1024) {
+        QLAdmin.showToast('File quá lớn', 'File catalog lớn hơn 2.5MB. Hãy tải lên Google Drive (bật "Ai có liên kết đều xem được") rồi dán Link vào ô bên cạnh!', 'danger');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        catalogData = { url: ev.target.result, name: file.name };
+        document.getElementById('prod-catalog').value = '';
+        renderCatalogStatus();
+        QLAdmin.showToast('Đã tải file catalog', 'Hãy bấm "Lưu Sản Phẩm" để áp dụng!', 'success');
+      };
+      reader.onerror = function () { QLAdmin.showToast('Lỗi đọc file', 'Không đọc được file catalog!', 'danger'); };
+      reader.readAsDataURL(file);
+    }
+
     function addDescImageByUrl() {
       const inp = document.getElementById('prod-desc-img-url');
       if (!inp) return;
@@ -1340,6 +1394,18 @@
         });
       }
 
+      document.getElementById('btn-upload-catalog').addEventListener('click', () => document.getElementById('prod-catalog-file').click());
+      document.getElementById('prod-catalog-file').addEventListener('change', function () {
+        if (this.files && this.files[0]) handleCatalogFile(this.files[0]);
+        this.value = '';
+      });
+      document.getElementById('prod-catalog').addEventListener('input', function () {
+        if (this.value.trim() && catalogData.url) { catalogData = { url: '', name: '' }; renderCatalogStatus(); }
+      });
+      document.getElementById('prod-catalog-status').addEventListener('click', (e) => {
+        if (e.target.closest('#btn-clear-catalog-file')) { catalogData = { url: '', name: '' }; renderCatalogStatus(); }
+      });
+
       // Description images cursor-aware multi-upload & URL add
       const uploadDescBtn = document.getElementById('btn-upload-desc-imgs');
       uploadDescBtn.addEventListener('mousedown', saveDescSelection);
@@ -1529,14 +1595,14 @@
         document.getElementById('prod-status').value = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
         document.getElementById('prod-image').value = p.image || '';
         document.getElementById('prod-video').value = p.videoUrl || (p.videoId ? `https://www.youtube.com/watch?v=${p.videoId}` : '');
-        document.getElementById('prod-catalog').value = p.catalogUrl || '';
+        loadCatalogField(p.catalogUrl || '', p.catalogName || '');
         document.getElementById('prod-promo').value = Array.isArray(p.promoText) ? p.promoText.join('\n') : (p.promoText || '');
         loadSpecsIntoBuilder(p);
         loadDescIntoEditor(p);
       } else {
         document.getElementById('prod-form-title').textContent = 'Thêm Sản Phẩm Mới';
         document.getElementById('prod-id').value = '';
-        document.getElementById('prod-catalog').value = '';
+        loadCatalogField('', '');
         document.getElementById('prod-promo').value = '';
         document.getElementById('prod-stock').value = 10;
         document.getElementById('prod-status').value = 'Còn hàng';
@@ -1573,7 +1639,8 @@
       }
       image = normalizeImgUrl(image);
       const videoUrl = document.getElementById('prod-video').value.trim();
-      const catalogUrl = document.getElementById('prod-catalog').value.trim();
+      const catalogUrl = getCatalogFieldValue();
+      const catalogName = catalogData.url ? catalogData.name : '';
       const promoText = document.getElementById('prod-promo').value.trim();
       const specRes = serializeSpecsBuilder();
       const specs = specRes.specsText;
@@ -1594,6 +1661,7 @@
         image: image || 'img/site/logo.png',
         videoUrl: videoUrl || null,
         catalogUrl: catalogUrl || null,
+        catalogName: catalogName || null,
         promoText: promoText || null,
         specs,
         specItems: specItems.length ? specItems : null,
