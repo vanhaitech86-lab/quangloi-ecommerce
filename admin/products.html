@@ -143,6 +143,12 @@
               <span>Sản Phẩm</span>
             </a>
           </li>
+          <li class="nav-item">
+            <a href="content.html" class="nav-link">
+              <i class="fa-solid fa-palette"></i>
+              <span>Quản Lý Nội Dung Web</span>
+            </a>
+          </li>
         </ul>
 
         <div class="nav-section-title">Tài Sản & Khách Hàng</div>
@@ -737,8 +743,8 @@
   </div>
 
   <script src="../data/products.js?v=20261218d"></script>
-  <script src="js/admin-core.js?v=20261218d"></script>
-  <script src="js/ai-catalog-agent.js?v=20261218d"></script>
+  <script src="js/admin-core.js?v=20261219a"></script>
+  <script src="js/ai-catalog-agent.js?v=20261219a"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -2264,11 +2270,15 @@
         const effBrand = (row.extracted && row.extracted.brand) || row.brand || 'Chính hãng';
         const effName = (row.extracted && row.extracted.name) || row.name || '(Sẽ lấy từ link/catalog)';
         const effPrice = (row.extracted && row.extracted.price) || row.price || 0;
+        const effImg = row.image || (row.extracted && row.extracted.imageUrl) || '';
+        const effImgSrc = effImg ? (/^(data:|https?:|blob:|\.\.\/)/i.test(effImg) ? effImg : '../' + effImg.replace(/^\/+/, '')) : '';
         let badge = '<span class="badge badge-secondary">Chờ AI quét</span>';
         if (row.status === 'running') badge = '<span class="badge badge-warning"><i class="fa-solid fa-spinner fa-spin"></i> Đang quét...</span>';
         else if (row.status === 'done') {
           const sc = (row.extracted?.specItems || []).filter(x => x.type !== 'group').length;
-          badge = `<span class="badge badge-success">✓ Xong (${sc} thông số)</span>`;
+          const hasImg = !!effImg;
+          const hasDesc = !!(row.extracted?.descriptionHtml);
+          badge = `<span class="badge badge-success">✓ ${sc} thông số${hasImg ? ' · Có ảnh' : ''}${hasDesc ? ' · Có mô tả' : ''}</span>`;
         } else if (row.status === 'error') {
           badge = `<span class="badge badge-danger" title="${QLAdmin.escapeHTML(row.error)}">⚠ ${QLAdmin.escapeHTML((row.error || 'Lỗi').slice(0, 40))}</span>`;
         }
@@ -2281,8 +2291,13 @@
             </td>
             <td><input type="text" class="form-control" style="padding:4px 6px;font-size:12px;width:95px" value="${QLAdmin.escapeHTML(effBrand)}" onchange="updateBatchRowBrand(${idx}, this.value)"></td>
             <td>
-              <div style="font-weight:700;font-size:12.5px;color:#0f172a">${QLAdmin.escapeHTML(effName)}</div>
-              ${row.url ? `<div style="font-size:11px;color:#2563eb;word-break:break-all">${QLAdmin.escapeHTML(row.url.slice(0, 75))}</div>` : ''}
+              <div style="display:flex;align-items:center;gap:8px">
+                ${effImgSrc ? `<img src="${QLAdmin.escapeHTML(effImgSrc)}" style="width:42px;height:42px;object-fit:contain;border:1px solid #e2e8f0;border-radius:6px;background:#fff;flex-shrink:0" onerror="this.style.display='none'" alt="">` : ''}
+                <div style="min-width:0">
+                  <div style="font-weight:700;font-size:12.5px;color:#0f172a">${QLAdmin.escapeHTML(effName)}</div>
+                  ${row.url ? `<div style="font-size:11px;color:#2563eb;word-break:break-all">${QLAdmin.escapeHTML(row.url.slice(0, 75))}</div>` : ''}
+                </div>
+              </div>
             </td>
             <td style="font-weight:700;color:#dc2626">${effPrice ? QLAdmin.formatVND(effPrice) : 'Liên hệ'}</td>
             <td>${badge}</td>
@@ -2388,7 +2403,8 @@
             const rawTxt = [row.name, row.notes].filter(Boolean).join('\n');
             const out = await QLAIAgent.runCatalogAgent({
               url: row.url || '',
-              rawText: row.url ? '' : rawTxt,
+              rawText: rawTxt,
+              allowFallback: true,
               hints: {
                 name: row.name,
                 brand: row.brand,

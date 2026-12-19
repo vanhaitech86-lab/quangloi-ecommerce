@@ -49,6 +49,12 @@
               <span>Sản Phẩm</span>
             </a>
           </li>
+          <li class="nav-item">
+            <a href="content.html" class="nav-link">
+              <i class="fa-solid fa-palette"></i>
+              <span>Quản Lý Nội Dung Web</span>
+            </a>
+          </li>
         </ul>
 
         <div class="nav-section-title">Tài Sản & Khách Hàng</div>
@@ -478,7 +484,7 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js"></script>
+  <script src="js/admin-core.js?v=20261219a"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
@@ -729,6 +735,7 @@
         version: "1.0",
         exportDate: new Date().toISOString(),
         settings: QLAdmin.DataStore.getSettings(),
+        siteCms: JSON.parse(localStorage.getItem('ql_site_cms') || 'null'),
         orders: QLAdmin.DataStore.getOrders(),
         customers: QLAdmin.DataStore.getCustomers(),
         products: QLAdmin.DataStore.getProducts(),
@@ -764,6 +771,10 @@
           if (data.devices) QLAdmin.DataStore.saveDevices(data.devices);
           if (data.leads) QLAdmin.DataStore.saveLeads(data.leads);
           if (data.settings) QLAdmin.DataStore.saveSettings(data.settings);
+          if (data.siteCms) {
+            localStorage.setItem('ql_site_cms', JSON.stringify(data.siteCms));
+            localStorage.setItem('ql_site_cms_updated_at', String(Date.now()));
+          }
 
           QLAdmin.showToast('Khôi phục thành công', 'Toàn bộ dữ liệu hệ thống đã được phục hồi!', 'success');
           setTimeout(() => window.location.reload(), 1000);

@@ -1,7 +1,10 @@
 /**
- * QUẢNG LỢI E-COMMERCE - AI CATALOG AGENT & TEMPLATE BATCH IMPORTER
- * Tự động quét file PDF/Ảnh/HTML hoặc Link Catalog/Sản phẩm -> tạo Thông số kỹ thuật,
- * Mô tả chi tiết, Ảnh đại diện & phân loại Danh mục tự động.
+ * QUẢNG LỢI E-COMMERCE - AI CATALOG AGENT & TEMPLATE BATCH IMPORTER (v2.0)
+ * Tự động bóc tách Ảnh sản phẩm, Thông số kỹ thuật phân nhóm & Mô tả chi tiết
+ * chuẩn bố cục sản phẩm Quảng Lợi (mẫu chuẩn QL126 / Canon iR2925i) từ:
+ *  - File Catalog / Brochure PDF, Ảnh, HTML
+ *  - Link Catalog PDF / Link trang sản phẩm web
+ *  - File Template Excel (.xlsx) / CSV nhập hàng loạt
  */
 (function (window) {
   'use strict';
@@ -15,7 +18,7 @@
     'Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Sharp', 'Kyocera',
     'Toshiba', 'Xerox', 'HP', 'Brother', 'Epson', 'Pantum', 'Oki', 'Samsung',
     'Lexmark', 'Plustek', 'Kodak', 'Fujitsu', 'Avision', 'Kosmen', 'FujiE',
-    'Kasami', 'Coway', 'Bingo', 'Magitech', 'Silicon', 'Ziba', 'Balion', 'Newland'
+    'Kasami', 'Coway', 'Bingo', 'Magitech', 'Silicon', 'Ziba', 'Balion', 'Newland', 'Olivetti'
   ];
 
   const CAT_LABELS = {
@@ -51,6 +54,10 @@
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/đ/g, 'd');
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
   function loadScriptOnce(src, globalCheck) {
@@ -112,6 +119,59 @@
     return s;
   }
 
+  function isNoiseImageUrl(u) {
+    const low = String(u || '').toLowerCase();
+    if (!low || low.startsWith('data:image/svg') || low.startsWith('data:image/gif')) return true;
+    return /(logo|favicon|icon|avatar|facebook|fb-|zalo|youtube|twitter|instagram|badge|spinner|loading|placeholder|1x1|pixel|bo-cong-thuong|bct|thong-bao|payment|visa|mastercard|cart|flag|star|rating|arrow|btn|button|banner-ads|close\.png|check\.png)/.test(low);
+  }
+
+  function scoreProductImage(u, nameHint) {
+    const low = String(u || '').toLowerCase();
+    if (isNoiseImageUrl(low)) return -100;
+    let sc = 0;
+    if (/\.(jpe?g|png|webp)(\?|$)/i.test(low)) sc += 15;
+    if (/(product|san-pham|sanpham|uploads|media|catalog|images|img\/products)/i.test(low)) sc += 25;
+    if (/(thumb|small|mini|50x50|60x60|80x80|100x100)/i.test(low)) sc -= 12;
+    if (/(large|big|full|origin|800|1000|1200)/i.test(low)) sc += 12;
+    const tokens = normStr(nameHint).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && /\d/.test(w));
+    tokens.forEach(t => { if (low.includes(t)) sc += 30; });
+    return sc;
+  }
+
+  function rankImages(imgList, nameHint) {
+    const uniq = [];
+    const seen = new Set();
+    (imgList || []).forEach(u => {
+      const clean = String(u || '').trim();
+      if (!clean || seen.has(clean) || isNoiseImageUrl(clean)) return;
+      seen.add(clean);
+      uniq.push(clean);
+    });
+    return uniq
+      .map(u => ({ u, sc: scoreProductImage(u, nameHint) }))
+      .filter(x => x.sc > -50)
+      .sort((a, b) => b.sc - a.sc)
+      .map(x => x.u)
+      .slice(0, 8);
+  }
+
+  function nameFromUrlSlug(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      const segs = u.pathname.split('/').filter(Boolean);
+      const last = decodeURIComponent(segs[segs.length - 1] || '')
+        .replace(/\.(html?|php|aspx?|pdf|jpe?g|png|webp)$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b(id|sp|p)\d+\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (last.length >= 4 && !/^(index|home|product|products|catalog|download)$/i.test(last)) {
+        return last.replace(/\b([a-z])/g, (m, c) => c.toUpperCase());
+      }
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+
   function detectCategory(text, fallback) {
     const n = normStr(text);
     if (!n) return fallback || 'may-photocopy';
@@ -149,19 +209,20 @@
     return fallback || '';
   }
 
+  /* ==================== PDF EXTRACTOR (TEXT + COVER & PAGE-2 IMAGES) ==================== */
   async function extractPdfDetails(arrayBuffer) {
     const pdfjs = await ensurePdfJs();
     const doc = await pdfjs.getDocument({ data: arrayBuffer }).promise;
     const total = Math.min(doc.numPages, 8);
     let fullText = '';
     let firstPageImg = '';
+    let secondPageImg = '';
 
     for (let i = 1; i <= total; i++) {
       const page = await doc.getPage(i);
       const tc = await page.getTextContent();
-      // Preserve line breaks by comparing Y coordinates
       let lastY = null;
-      let pageLines = [];
+      const pageLines = [];
       let curLine = '';
       for (const it of tc.items) {
         const y = it.transform ? Math.round(it.transform[5]) : 0;
@@ -176,92 +237,262 @@
       if (curLine.trim()) pageLines.push(curLine.trim());
       fullText += `\n--- Trang ${i} ---\n` + pageLines.join('\n');
 
-      if (i === 1) {
+      if (i === 1 || i === 2) {
         try {
-          const vp = page.getViewport({ scale: 1.2 });
+          const vp = page.getViewport({ scale: 1.35 });
           const canvas = document.createElement('canvas');
-          const maxW = 700;
+          const maxW = i === 1 ? 760 : 680;
           const ratio = vp.width > maxW ? maxW / vp.width : 1;
           canvas.width = Math.round(vp.width * ratio);
           canvas.height = Math.round(vp.height * ratio);
-          const svp = page.getViewport({ scale: 1.2 * ratio });
+          const svp = page.getViewport({ scale: 1.35 * ratio });
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: svp }).promise;
-          let dUrl = canvas.toDataURL('image/jpeg', 0.8);
-          if (dUrl.length > 160000) dUrl = canvas.toDataURL('image/jpeg', 0.65);
-          firstPageImg = dUrl;
+          let dUrl = canvas.toDataURL('image/jpeg', 0.82);
+          if (dUrl.length > 180000) dUrl = canvas.toDataURL('image/jpeg', 0.66);
+          if (i === 1) firstPageImg = dUrl;
+          else secondPageImg = dUrl;
         } catch (e) { /* ignore render fail */ }
       }
     }
-    return { text: fullText.trim(), firstPageImg, numPages: doc.numPages };
+    return { text: fullText.trim(), firstPageImg, secondPageImg, numPages: doc.numPages };
   }
 
+  /* ==================== HTML EXTRACTOR (JSON-LD + OG + TABLES + DL + LISTS) ==================== */
   function extractFromHtml(htmlStr, pageUrl) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(htmlStr, 'text/html');
+
+    const resolveRel = (u) => {
+      try { return new URL(String(u || '').trim(), pageUrl).href; } catch (e) { return String(u || '').trim(); }
+    };
+
+    let ldName = '', ldBrand = '', ldPrice = 0, ldDesc = '';
+    const rawImages = [];
+
+    // 1. Parse JSON-LD Product Schema (most Vietnamese e-commerce sites include this!)
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(sc => {
+      try {
+        const obj = JSON.parse(sc.textContent || '');
+        const nodes = Array.isArray(obj) ? obj : (obj['@graph'] || [obj]);
+        nodes.forEach(n => {
+          if (!n || typeof n !== 'object') return;
+          const t = String(n['@type'] || '').toLowerCase();
+          if (t.includes('product')) {
+            if (n.name && !ldName) ldName = String(n.name).trim();
+            if (n.description && !ldDesc) ldDesc = String(n.description).replace(/<[^>]+>/g, ' ').trim();
+            if (n.brand) ldBrand = typeof n.brand === 'string' ? n.brand : (n.brand.name || '');
+            if (n.image) {
+              const imgs = Array.isArray(n.image) ? n.image : [n.image];
+              imgs.forEach(im => {
+                const u = typeof im === 'string' ? im : (im && im.url);
+                if (u) rawImages.push(resolveRel(u));
+              });
+            }
+            if (n.offers) {
+              const off = Array.isArray(n.offers) ? n.offers[0] : n.offers;
+              const pr = parseInt(String(off && (off.price || off.lowPrice) || '').replace(/[^\d]/g, ''), 10) || 0;
+              if (pr > 10000) ldPrice = pr;
+            }
+          }
+        });
+      } catch (e) { /* ignore invalid JSON-LD */ }
+    });
+
     const title = (
+      ldName ||
       doc.querySelector('h1')?.textContent ||
       doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
       doc.title || ''
-    ).replace(/\s+/g, ' ').trim();
+    ).replace(/\s+/g, ' ').replace(/\s*[\-|–|]\s*(Quảng Lợi|An Phát|Phúc Anh|HACOM|Nguyễn Kim|Canon|Ricoh).*$/i, '').trim();
 
     const metaDesc = (
+      ldDesc ||
       doc.querySelector('meta[name="description"]')?.getAttribute('content') ||
       doc.querySelector('meta[property="og:description"]')?.getAttribute('content') || ''
     ).trim();
 
-    const resolveRel = (u) => {
-      try { return new URL(u, pageUrl).href; } catch (e) { return u; }
-    };
+    const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content')
+      || doc.querySelector('meta[name="twitter:image"]')?.getAttribute('content');
+    if (ogImg) rawImages.push(resolveRel(ogImg));
 
-    const images = [];
-    const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content');
-    if (ogImg) images.push(resolveRel(ogImg));
     doc.querySelectorAll('img').forEach(im => {
-      const src = im.getAttribute('data-src') || im.getAttribute('data-lazy-src') || im.getAttribute('src') || '';
-      if (!src || /^data:image\/svg/i.test(src)) return;
-      if (/logo|icon|avatar|facebook|zalo|badge|spinner|loading|banner-ads/i.test(src)) return;
-      const abs = resolveRel(src);
-      if (!images.includes(abs)) images.push(abs);
+      const cands = [
+        im.getAttribute('data-original'),
+        im.getAttribute('data-large-image'),
+        im.getAttribute('data-zoom-image'),
+        im.getAttribute('data-src'),
+        im.getAttribute('data-lazy-src'),
+        im.getAttribute('src')
+      ];
+      const srcset = im.getAttribute('srcset') || im.getAttribute('data-srcset') || '';
+      if (srcset) {
+        const parts = srcset.split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
+        if (parts.length) cands.unshift(parts[parts.length - 1]);
+      }
+      const picked = cands.find(u => u && !/^data:image\/(svg|gif)/i.test(u));
+      if (picked) rawImages.push(resolveRel(picked));
     });
 
-    // Extract tables cleanly as spec items
+    const images = rankImages(rawImages, title);
+
+    // 2. Extract specs from <table>, <dl>, and key-value <li>
     const tableSpecs = [];
+    const seenSpec = new Set();
+    const pushSpec = (lbl, val) => {
+      const l = String(lbl || '').replace(/\s+/g, ' ').replace(/[:：]+$/, '').trim();
+      const v = String(val || '').replace(/\s+/g, ' ').trim();
+      if (!l || !v || l.length > 70 || v.length > 550) return;
+      if (/^(sản phẩm|giá|mua ngay|liên hệ|chia sẻ|bình luận)$/i.test(l)) return;
+      const k = normStr(l);
+      if (seenSpec.has(k)) return;
+      seenSpec.add(k);
+      tableSpecs.push({ type: 'row', label: l, valueText: v });
+    };
+
     doc.querySelectorAll('table tr').forEach(tr => {
       const cells = Array.from(tr.querySelectorAll('th, td')).map(c => c.textContent.replace(/\s+/g, ' ').trim());
-      if (cells.length >= 2 && cells[0] && cells[1] && cells[0].length < 70 && cells[1].length < 500) {
-        tableSpecs.push({ type: 'row', label: cells[0].replace(/:$/, ''), valueText: cells[1] });
+      if (cells.length >= 2) pushSpec(cells[0], cells.slice(1).join(' · '));
+    });
+    doc.querySelectorAll('dl').forEach(dl => {
+      const dts = dl.querySelectorAll('dt');
+      const dds = dl.querySelectorAll('dd');
+      for (let i = 0; i < Math.min(dts.length, dds.length); i++) {
+        pushSpec(dts[i].textContent, dds[i].textContent);
+      }
+    });
+    doc.querySelectorAll('li').forEach(li => {
+      const txt = li.textContent.replace(/\s+/g, ' ').trim();
+      const ci = txt.indexOf(':');
+      if (ci > 2 && ci < 42 && txt.length < 240) {
+        pushSpec(txt.slice(0, ci), txt.slice(ci + 1));
       }
     });
 
-    // Remove noisy layout sections for cleaner text extraction
     doc.querySelectorAll('script, style, nav, footer, header, noscript, iframe, svg').forEach(el => el.remove());
     const rawText = (doc.body ? doc.body.innerText || doc.body.textContent : '')
       .split(/\r?\n/)
       .map(l => l.replace(/\s+/g, ' ').trim())
       .filter(Boolean)
-      .slice(0, 260)
+      .slice(0, 320)
       .join('\n');
 
-    return { title, metaDesc, images: images.slice(0, 6), tableSpecs, text: rawText };
+    return { title, brand: ldBrand, price: ldPrice, metaDesc, images, tableSpecs, text: rawText };
   }
 
+  /* ==================== MARKDOWN EXTRACTOR (FOR JINA READER r.jina.ai) ==================== */
+  function extractFromMarkdown(mdStr, pageUrl) {
+    const md = String(mdStr || '');
+    const resolveRel = (u) => {
+      try { return new URL(String(u || '').trim(), pageUrl).href; } catch (e) { return String(u || '').trim(); }
+    };
+
+    let title = '';
+    const mTitle = md.match(/^Title:\s*(.+)$/m) || md.match(/^#\s+(.+)$/m);
+    if (mTitle) {
+      title = mTitle[1].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s*[\-|–|]\s*(Quảng Lợi|An Phát|Phúc Anh|HACOM|Canon|Ricoh).*$/i, '').trim();
+    }
+
+    // Extract ALL markdown images: ![alt](url) and raw image URLs
+    const rawImages = [];
+    const imgRx = /!\[[^\]]*\]\((https?:\/\/[^)\s]+(?:\.[^)\s]+)?)\)/gi;
+    let im;
+    while ((im = imgRx.exec(md)) !== null) {
+      rawImages.push(resolveRel(im[1]));
+    }
+    const bareImgRx = /(https?:\/\/[^\s"'<>()]+\.(?:jpe?g|png|webp)(?:\?[^\s"'<>()]*)?)/gi;
+    while ((im = bareImgRx.exec(md)) !== null) {
+      rawImages.push(resolveRel(im[1]));
+    }
+    const images = rankImages(rawImages, title);
+
+    // Extract Markdown tables: | Label | Value |
+    const tableSpecs = [];
+    const seenSpec = new Set();
+    const lines = md.split(/\r?\n/);
+    const cleanTextLines = [];
+
+    for (const rawLine of lines) {
+      const l = rawLine.trim();
+      if (!l) continue;
+      if (/^(Title:|URL Source:|Markdown Content:|Published Time:)/i.test(l)) continue;
+      if (/^\|[\s\-:|]+\|$/.test(l)) continue; // table divider
+
+      if (l.startsWith('|') && l.endsWith('|')) {
+        const cols = l.slice(1, -1).split('|').map(c => c.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim());
+        if (cols.length >= 2 && cols[0] && cols[1] && cols[0].length < 70 && cols[1].length < 500) {
+          const k = normStr(cols[0].replace(/:$/, ''));
+          if (!seenSpec.has(k) && !/^(thong so|hang muc|chi tiet|ten|mo ta)$/i.test(k)) {
+            seenSpec.add(k);
+            tableSpecs.push({ type: 'row', label: cols[0].replace(/:$/, ''), valueText: cols[1] });
+          }
+        }
+        continue;
+      }
+
+      // Clean markdown links/images for readable text
+      const cleaned = l
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/^[#>*\-\s]+/, '')
+        .replace(/[*_`]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned.length >= 4) cleanTextLines.push(cleaned);
+    }
+
+    return {
+      title,
+      images,
+      tableSpecs,
+      text: cleanTextLines.slice(0, 320).join('\n')
+    };
+  }
+
+  /* ==================== MULTI-STRATEGY REMOTE FETCHER ==================== */
   async function fetchRemoteResource(rawUrl, onStatus) {
     const url = normalizeTargetUrl(rawUrl);
+    const isLikelyPdf = /\.pdf(\?|$)/i.test(url) || /drive\.google\.com\/uc\?export=download/i.test(url);
+
+    // 1. Check if URL points to a product on THIS website (e.g. product-detail.html?id=QL126)
+    try {
+      const parsedU = new URL(url);
+      const pid = parsedU.searchParams.get('id');
+      if (pid && window.QLAdmin && window.QLAdmin.DataStore) {
+        const localHit = window.QLAdmin.DataStore.getProducts().find(p => p.id === pid);
+        if (localHit) {
+          return { kind: 'local-product', product: localHit, url };
+        }
+      }
+    } catch (e) { /* ignore */ }
+
     const attempts = [
-      { url, mode: 'direct' },
-      { url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url), mode: 'proxy' },
-      { url: 'https://corsproxy.io/?' + encodeURIComponent(url), mode: 'proxy' }
+      { url, mode: 'direct', type: 'raw' },
+      { url: 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), mode: 'codetabs', type: 'raw' },
+      { url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url), mode: 'allorigins-raw', type: 'raw' },
+      { url: 'https://corsproxy.io/?url=' + encodeURIComponent(url), mode: 'corsproxy', type: 'raw' }
     ];
+    if (!isLikelyPdf) {
+      attempts.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(url), mode: 'allorigins-json', type: 'json-wrap' });
+    }
 
     let lastErr = null;
     for (const att of attempts) {
       try {
-        if (onStatus) onStatus(att.mode === 'direct' ? 'Đang tải link trực tiếp...' : 'Đang tải qua cổng trung gian vượt CORS...');
+        if (onStatus) onStatus(att.mode === 'direct' ? 'Đang tải link trực tiếp...' : `Đang đọc trang nguồn (${att.mode})...`);
         const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 16000);
+        const tid = setTimeout(() => ctrl.abort(), 14000);
         const res = await fetch(att.url, { signal: ctrl.signal });
         clearTimeout(tid);
         if (!res.ok) { lastErr = new Error('HTTP ' + res.status); continue; }
+
+        if (att.type === 'json-wrap') {
+          const j = await res.json();
+          if (j && typeof j.contents === 'string' && j.contents.length > 150) {
+            return { kind: 'html', text: j.contents, url };
+          }
+          continue;
+        }
+
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         const buf = await res.arrayBuffer();
         const bytes = new Uint8Array(buf);
@@ -269,15 +500,16 @@
         const isPdf = ct.includes('pdf') || headAscii === '%PDF-' || /\.pdf(\?|$)/i.test(url);
         const isImg = ct.startsWith('image/') || /\.(png|jpe?g|webp)(\?|$)/i.test(url);
 
-        if (isPdf) {
+        if (isPdf && bytes.length > 400 && headAscii === '%PDF-') {
           return { kind: 'pdf', bytes, url, mimeType: 'application/pdf' };
         }
-        if (isImg) {
+        if (isImg && bytes.length > 400) {
           const mime = ct.startsWith('image/') ? ct.split(';')[0] : 'image/jpeg';
           return { kind: 'image', bytes, url, mimeType: mime };
         }
         const txt = new TextDecoder('utf-8').decode(bytes);
-        if (txt.length > 80) {
+        // Ignore Cloudflare challenge / tiny error pages
+        if (txt.length > 250 && !/Just a moment\.\.\.|Attention Required! \| Cloudflare|Access Denied/i.test(txt.slice(0, 2000))) {
           return { kind: 'html', text: txt, url };
         }
       } catch (e) {
@@ -285,27 +517,28 @@
       }
     }
 
-    // Last resort for web pages (not PDFs): Jina AI Markdown reader (CORS-friendly)
-    if (!/\.pdf(\?|$)/i.test(url)) {
-      try {
-        if (onStatus) onStatus('Đang đọc nội dung trang qua Jina Reader...');
-        const res = await fetch('https://r.jina.ai/' + url);
-        if (res.ok) {
-          const md = await res.text();
-          if (md && md.length > 120) {
-            return { kind: 'text', text: md, url };
-          }
+    // Jina AI Reader: works great on both web pages AND public PDF links!
+    try {
+      if (onStatus) onStatus('Đang bóc tách nội dung & hình ảnh qua Jina Reader...');
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 18000);
+      const res = await fetch('https://r.jina.ai/' + url, {
+        signal: ctrl.signal,
+        headers: { 'Accept': 'text/plain' }
+      });
+      clearTimeout(tid);
+      if (res.ok) {
+        const md = await res.text();
+        if (md && md.length > 120) {
+          return { kind: 'markdown', text: md, url };
         }
-      } catch (e) { /* ignore */ }
-    }
+      }
+    } catch (e) { lastErr = e; }
 
-    throw lastErr || new Error('Không tải được link (website nguồn chặn truy cập tự động). Hãy tải file PDF về máy hoặc copy nội dung dán vào ô Văn bản!');
+    throw lastErr || new Error('Website nguồn chặn đọc tự động (CORS/Cloudflare)');
   }
 
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
+  /* ==================== UNIFORM QUẢNG LỢI FORMATTER (QL126 STANDARD) ==================== */
   function buildRichDescriptionHtml(data, imgUrl) {
     const parts = [];
     const prodName = data.name || 'Thiết bị văn phòng chính hãng';
@@ -349,73 +582,96 @@
           specMap[normStr(it.label)] = it.valueText;
         }
       });
-      const speedVal = specMap['toc do'] || specMap['toc do in / sao chup'] || 'tốc độ cao';
-      const resVal = specMap['do phan giai'] || '1.200 x 1.200 dpi';
-      const paperVal = specMap['kho giay'] || specMap['kho giay ho tro'] || 'A3 / A4';
+      const speedVal = specMap['toc do'] || specMap['toc do in'] || specMap['toc do in / sao chup'] || 'tốc độ cao, ổn định';
+      const resVal = specMap['do phan giai'] || 'sắc nét tiêu chuẩn hãng';
+      const paperVal = specMap['kho giay'] || specMap['kho giay ho tro'] || 'A3 / A4 linh hoạt';
       const trayVal = specMap['khay giay tieu chuan'] || 'khay nạp giấy dung lượng lớn';
-      const memVal = specMap['bo nho ram'] || specMap['bo nho ram / o cung'] || 'hiệu năng ổn định';
-      const specialVal = specMap['chuc nang dac biet'] || 'vận hành thân thiện, tiết kiệm điện năng';
+      const memVal = specMap['bo nho ram'] || specMap['bo nho'] || 'cấu hình xử lý ổn định';
+      const connVal = specMap['chuan ket noi'] || specMap['ket noi'] || 'USB / Mạng LAN tiện lợi';
 
-      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(prodName)} – Thiết bị ${escapeHtml(catLabel.toLowerCase())} thiết kế hiện đại, dễ dàng thiết lập</h3>`);
-      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())} chính hãng ${escapeHtml(data.brand || '')}, đáp ứng tối đa nhu cầu xử lý tài liệu chuyên nghiệp trong các cơ quan Nhà nước, tập đoàn và văn phòng hiện đại.</p>`);
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(prodName)} – Thiết kế hiện đại, dễ dàng thiết lập</h3>`);
+      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())} chính hãng <b>${escapeHtml(data.brand || 'Quảng Lợi')}</b>, được thiết kế tối ưu cho môi trường làm việc chuyên nghiệp tại các cơ quan Nhà nước, tập đoàn, trường học và doanh nghiệp hiện đại.</p>`);
       if (imgUrl) {
         parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
       }
-      const featBullets = (Array.isArray(data.highlights) && data.highlights.length)
-        ? data.highlights
+
+      const featBullets = (Array.isArray(data.highlights) && data.highlights.length >= 2)
+        ? data.highlights.slice(0, 6)
         : [
-            `Tốc độ xử lý ấn tượng: ${speedVal}, khổ giấy ${paperVal}.`,
-            `Hệ thống nạp giấy chuyên nghiệp với ${trayVal}, vận hành bền bỉ liên tục.`,
-            `Cấu hình mạnh mẽ (${memVal}) cùng tính năng nổi bật: ${specialVal}.`
+            `Tốc độ xử lý ấn tượng: ${speedVal}, hỗ trợ khổ giấy ${paperVal}.`,
+            `Hệ thống nạp giấy chuyên nghiệp với ${trayVal}, hạn chế tối đa kẹt giấy.`,
+            `Cấu hình mạnh mẽ (${memVal}), hỗ trợ kết nối ${connVal}.`,
+            `Độ phân giải ${resVal}, cho bản in văn bản và bảng biểu sắc nét đồng đều.`
           ];
       parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Hiệu suất vượt trội &amp; Chất lượng hình ảnh sắc nét</h3>`);
-      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến với độ phân giải <b>${escapeHtml(resVal)}</b>, thiết bị tái tạo sắc nét từng ký tự, bảng biểu và đồ họa kỹ thuật, hạn chế tối đa tình trạng kẹt giấy khi vận hành cường độ cao.</p>`);
+      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến của <b>${escapeHtml(data.brand || 'hãng')}</b>, <b>${escapeHtml(prodName)}</b> mang lại tốc độ vận hành nhanh chóng, tiết kiệm điện năng và tối ưu chi phí trên từng bản in.</p>`);
       parts.push('<ul>' + featBullets.map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
+
       if (secondImg && secondImg !== imgUrl) {
-        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Thông số')}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
+        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Tổng quan')}"><figcaption>Chi tiết ${escapeHtml(prodName)}</figcaption></figure>`);
       }
+
       parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Cam kết chính hãng tại Tổng Đại Lý Quảng Lợi</h3>`);
-      parts.push(`<p>Quý khách mua <b>${escapeHtml(prodName)}</b> tại Công ty TNHH Thương mại và Dịch vụ Quảng Lợi được đảm bảo 100% hàng chính hãng đầy đủ chứng từ CO/CQ, hóa đơn GTGT (VAT), miễn phí giao lắp đặt &amp; hướng dẫn vận hành tận nơi tại Hà Nội, bảo hành 12 tháng. Hotline tư vấn kỹ thuật: <b>0913 524 260</b>.</p>`);
+      parts.push(`<p>Quý khách mua <b>${escapeHtml(prodName)}</b> tại <b>Công ty TNHH Thương mại và Dịch vụ Quảng Lợi</b> được đảm bảo 100% hàng chính hãng đầy đủ chứng từ CO/CQ, hóa đơn GTGT (VAT), miễn phí giao lắp đặt &amp; hướng dẫn vận hành tận nơi tại Hà Nội, bảo hành chính hãng 12 tháng. Hotline tư vấn kỹ thuật &amp; báo giá dự án: <b>0913 524 260 · 0977277516 · 0987782626 · 0345887622</b>.</p>`);
     }
     return parts.join('');
+  }
+
+  function findSimilarCatalogProduct(name, brand, category) {
+    if (!window.QLAdmin || !window.QLAdmin.DataStore) return null;
+    const all = window.QLAdmin.DataStore.getProducts();
+    const tokens = normStr(name).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && /\d/.test(w));
+    if (!tokens.length) return null;
+    let best = null, bestSc = 0;
+    for (const p of all) {
+      const pn = normStr(p.name);
+      let sc = 0;
+      tokens.forEach(t => { if (pn.includes(t)) sc += 10; });
+      if (brand && normStr(p.brand) === normStr(brand)) sc += 2;
+      if (sc > bestSc) { bestSc = sc; best = p; }
+    }
+    return bestSc >= 10 ? best : null;
   }
 
   function localSmartExtract(rawText, hints) {
     const text = String(rawText || '').trim();
     const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const firstNonEmpty = lines.find(l => !/^---\s*Trang/i.test(l) && l.length >= 4 && l.length <= 120) || '';
-    const name = hints.name || hints.title || firstNonEmpty || 'Sản phẩm văn phòng mới';
-    const combined = [name, text.slice(0, 1800), hints.url || ''].join('\n');
+    const firstNonEmpty = lines.find(l => !/^---\s*Trang/i.test(l) && l.length >= 5 && l.length <= 125 && !/^https?:/i.test(l)) || '';
+    const slugName = hints.url ? nameFromUrlSlug(hints.url) : '';
+    const name = hints.name || hints.title || slugName || firstNonEmpty || 'Thiết bị văn phòng chính hãng';
+    const combined = [name, text.slice(0, 2400), hints.url || ''].join('\n');
     const brand = hints.brand || detectBrand(combined, 'Chính hãng');
     const category = hints.category || detectCategory(combined, 'may-photocopy');
 
-    // Parse price if visible (e.g., "25.500.000 đ")
+    // If user didn't get an image from web, try matching same model in local catalog
+    const similarProd = findSimilarCatalogProduct(name, brand, category);
+
     let price = Number(hints.price) || 0;
     if (!price) {
-      const pm = text.match(/(\d{1,3}(?:[.,]\d{3}){2,3})\s*(?:đ|vnd|vnđ)/i);
+      const pm = text.match(/(\d{1,3}(?:[.,]\d{3}){2,3})\s*(?:đ|₫|vnd|vnđ)/i);
       if (pm) price = parseInt(pm[1].replace(/[.,]/g, ''), 10) || 0;
     }
 
     const standardProbes = [
-      ['Loại máy', /(?:loại máy|type|machine type)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
-      ['Chức năng chuẩn', /(?:chức năng chuẩn|functions|chức năng chính|tính năng)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
-      ['Tốc độ', /(?:tốc độ\s*(?:in|copy|sao chụp)?|print speed|copy speed|ppm)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
-      ['Khổ giấy', /(?:khổ giấy|paper size|media size|tối đa a\d)[^\n:]*[:\-]?\s*([^\n]{2,80})/i],
-      ['Bộ nhớ ram', /(?:bộ nhớ|memory|ram|ổ cứng|ssd|hdd)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
-      ['Khay giấy tiêu chuẩn', /(?:khay giấy tiêu chuẩn|khay chính|paper capacity|standard paper)[^\n:]*[:\-]?\s*([^\n]{3,85})/i],
-      ['Khay giấy tay', /(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]*[:\-]?\s*([^\n]{2,80})/i],
-      ['Độ phân giải', /(?:độ phân giải|resolution|dpi)[^\n:]*[:\-]?\s*([^\n]{4,85})/i],
-      ['Phóng to – thu nhỏ', /(?:phóng to|thu nhỏ|zoom|magnification)[^\n:]*[:\-]?\s*([^\n]{4,60})/i],
-      ['Bộ nạp và đảo mặt bản gốc', /(?:dadf|ardf|bộ nạp|nạp bản gốc)[^\n:]*[:\-]?\s*([^\n]{3,90})/i],
-      ['Bộ đảo bản sao', /(?:duplex|đảo bản sao|in hai mặt|2 mặt)[^\n:]*[:\-]?\s*([^\n]{3,80})/i],
-      ['Chức năng in', /(?:chức năng in|in qua mạng|ngôn ngữ in|pdl)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
-      ['Chức năng scan', /(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
-      ['Tốc độ scan', /(?:tốc độ scan|scan speed|ipm)[^\n:]*[:\-]?\s*([^\n]{4,80})/i],
-      ['Chuẩn kết nối', /(?:chuẩn kết nối|kết nối giao diện|interface|ethernet|usb|wifi)[^\n:]*[:\-]?\s*([^\n]{4,95})/i],
-      ['Chức năng đặc biệt', /(?:màn hình|cảm ứng|touchscreen|chức năng đặc biệt)[^\n:]*[:\-]?\s*([^\n]{4,120})/i],
-      ['Kích thước & Trọng lượng', /(?:kích thước|dimensions|trọng lượng|weight)[^\n:]*[:\-]?\s*([^\n]{5,100})/i],
-      ['Sử dụng mực', /(?:sử dụng mực|hộp mực|toner|cartridge|npg-|tk-)[^\n:]*[:\-]?\s*([^\n]{3,90})/i],
-      ['Xuất xứ', /(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]*[:\-]?\s*([^\n]{3,70})/i]
+      ['Loại máy', /(?:loại máy|dòng máy|type|machine type)[^\n:]{0,25}[:\-]\s*([^\n]{4,95})/i],
+      ['Chức năng chuẩn', /(?:chức năng chuẩn|chức năng chính|chức năng|functions)[^\n:]{0,20}[:\-]\s*([^\n]{4,110})/i],
+      ['Tốc độ', /(?:tốc độ\s*(?:in|copy|sao chụp|quét)?|print speed|copy speed)[^\n:]{0,20}[:\-]\s*([^\n]{3,95})/i],
+      ['Khổ giấy', /(?:khổ giấy|kích thước giấy|paper size|media size)[^\n:]{0,20}[:\-]\s*([^\n]{2,95})/i],
+      ['Bộ nhớ ram', /(?:bộ nhớ|memory|ram|ổ cứng|ssd|hdd)[^\n:]{0,20}[:\-]\s*([^\n]{3,95})/i],
+      ['Khay giấy tiêu chuẩn', /(?:khay giấy tiêu chuẩn|khay giấy chính|khay chính|paper capacity|standard paper)[^\n:]{0,25}[:\-]\s*([^\n]{3,95})/i],
+      ['Khay giấy tay', /(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]{0,25}[:\-]\s*([^\n]{2,90})/i],
+      ['Độ phân giải', /(?:độ phân giải|resolution)[^\n:]{0,20}[:\-]\s*([^\n]{4,95})/i],
+      ['Phóng to – thu nhỏ', /(?:phóng to|thu nhỏ|zoom|magnification)[^\n:]{0,20}[:\-]\s*([^\n]{4,70})/i],
+      ['Bộ nạp và đảo mặt bản gốc', /(?:dadf|ardf|bộ nạp|nạp bản gốc)[^\n:]{0,25}[:\-]\s*([^\n]{3,100})/i],
+      ['Bộ đảo bản sao', /(?:duplex|đảo bản sao|in 2 mặt|in hai mặt)[^\n:]{0,25}[:\-]\s*([^\n]{2,90})/i],
+      ['Chức năng in', /(?:chức năng in|in qua mạng|ngôn ngữ in|ngôn ngữ mô tả trang|pdl)[^\n:]{0,25}[:\-]\s*([^\n]{4,110})/i],
+      ['Chức năng scan', /(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]{0,25}[:\-]\s*([^\n]{4,110})/i],
+      ['Tốc độ scan', /(?:tốc độ scan|tốc độ quét|scan speed)[^\n:]{0,20}[:\-]\s*([^\n]{4,90})/i],
+      ['Chuẩn kết nối', /(?:chuẩn kết nối|kết nối giao diện|cổng kết nối|kết nối|interface)[^\n:]{0,25}[:\-]\s*([^\n]{4,115})/i],
+      ['Chức năng đặc biệt', /(?:màn hình|bảng điều khiển|chức năng đặc biệt)[^\n:]{0,25}[:\-]\s*([^\n]{4,125})/i],
+      ['Kích thước & Trọng lượng', /(?:kích thước|dimensions|trọng lượng|weight)[^\n:]{0,25}[:\-]\s*([^\n]{5,115})/i],
+      ['Sử dụng mực', /(?:sử dụng mực|hộp mực|mực in|toner|cartridge)[^\n:]{0,25}[:\-]\s*([^\n]{3,95})/i],
+      ['Xuất xứ', /(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]{0,20}[:\-]\s*([^\n]{3,75})/i]
     ];
 
     const probedMap = new Map();
@@ -424,13 +680,27 @@
       const m = text.match(rx);
       if (m && m[1]) probedMap.set(lbl, m[1].trim());
     });
+
+    // Also pull from extracted HTML/Markdown tableSpecs into probedMap if missing
+    if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
+      hints.tableSpecs.forEach(row => {
+        const lk = normStr(row.label);
+        if (!probedMap.has('Tốc độ') && /toc do/.test(lk)) probedMap.set('Tốc độ', row.valueText);
+        else if (!probedMap.has('Khổ giấy') && /kho giay|paper size/.test(lk)) probedMap.set('Khổ giấy', row.valueText);
+        else if (!probedMap.has('Độ phân giải') && /do phan giai|resolution/.test(lk)) probedMap.set('Độ phân giải', row.valueText);
+        else if (!probedMap.has('Chuẩn kết nối') && /ket noi|interface/.test(lk)) probedMap.set('Chuẩn kết nối', row.valueText);
+        else if (!probedMap.has('Bộ nhớ ram') && /bo nho|ram|memory/.test(lk)) probedMap.set('Bộ nhớ ram', row.valueText);
+        else if (!probedMap.has('Chức năng chuẩn') && /chuc nang/.test(lk)) probedMap.set('Chức năng chuẩn', row.valueText);
+        else if (!probedMap.has('Xuất xứ') && /xuat xu|origin/.test(lk)) probedMap.set('Xuất xứ', row.valueText);
+      });
+    }
+
     if (!probedMap.has('Loại máy')) probedMap.set('Loại máy', (CAT_LABELS[category] || 'Thiết bị văn phòng') + ' chính hãng ' + brand);
-    if (!probedMap.has('Bảo hành')) probedMap.set('Bảo hành', '12 tháng (theo tiêu chuẩn nhà sản xuất)');
+    if (!probedMap.has('Bảo hành')) probedMap.set('Bảo hành', '12 tháng chính hãng tại Quảng Lợi');
 
     const specItems = [{ type: 'group', label: 'THÔNG SỐ KỸ THUẬT CHI TIẾT' }];
     const seenLbl = new Set();
 
-    // Put standard Quang Loi rows first (matching QL126 order)
     probedMap.forEach((val, lbl) => {
       const k = normStr(lbl);
       if (val && !seenLbl.has(k)) {
@@ -439,33 +709,62 @@
       }
     });
 
-    // Append table rows & Key: Value lines extracted directly from brochure/webpage
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
         const k = normStr(row.label);
-        if (!seenLbl.has(k)) { seenLbl.add(k); specItems.push(row); }
+        if (k && row.valueText && !seenLbl.has(k)) {
+          seenLbl.add(k);
+          specItems.push({ type: 'row', label: row.label, valueText: row.valueText });
+        }
       });
     }
+
     lines.forEach(line => {
       if (/^---\s*Trang/i.test(line)) return;
       const ci = line.indexOf(':');
       if (ci > 1 && ci < 48 && line.length - ci > 2 && !/^https?$/i.test(line.slice(0, ci))) {
         const lbl = line.slice(0, ci).trim();
         const val = line.slice(ci + 1).trim();
-        if (val && val.length < 350 && !seenLbl.has(normStr(lbl))) {
-          seenLbl.add(normStr(lbl));
+        const k = normStr(lbl);
+        if (val && val.length < 360 && !seenLbl.has(k) && !/^(gia|lien he|hotline|email|dia chi|chia se|luot xem)$/i.test(k)) {
+          seenLbl.add(k);
           specItems.push({ type: 'row', label: lbl, valueText: val });
         }
       }
     });
 
-    const highlights = lines
-      .filter(l => l.length >= 24 && l.length <= 185 && !/^---\s*Trang/i.test(l) && !/^https?:/i.test(l) && l.indexOf(':') === -1)
-      .slice(0, 6);
+    // If still very few specs and a matching model exists in catalog, enrich with its specs
+    if (specItems.length <= 5 && similarProd && similarProd.specs) {
+      const simLines = Array.isArray(similarProd.specs) ? similarProd.specs : String(similarProd.specs).split(/\r?\n/);
+      simLines.forEach(l => {
+        const ci = String(l).indexOf(':');
+        if (ci > 1 && ci < 45) {
+          const lbl = l.slice(0, ci).trim(), val = l.slice(ci + 1).trim();
+          const k = normStr(lbl);
+          if (val && !seenLbl.has(k)) { seenLbl.add(k); specItems.push({ type: 'row', label: lbl, valueText: val }); }
+        }
+      });
+    }
 
-    const imgUrl = hints.imageUrl || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || '';
-    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || '';
-    const origin = probedMap.get('Xuất xứ') || '';
+    const highlights = [];
+    if (hints.metaDesc && hints.metaDesc.length >= 25) highlights.push(hints.metaDesc.slice(0, 220));
+    lines.forEach(l => {
+      if (highlights.length >= 6) return;
+      if (l.length >= 28 && l.length <= 195 && !/^---\s*Trang/i.test(l) && !/^https?:/i.test(l) && l.indexOf(':') === -1 && !/^(trang chủ|danh mục|giỏ hàng|đăng nhập)/i.test(l)) {
+        highlights.push(l);
+      }
+    });
+
+    const imgUrl = hints.imageUrl
+      || (Array.isArray(hints.images) && hints.images[0])
+      || hints.pdfThumb
+      || (similarProd && similarProd.image)
+      || '';
+    const secondImg = (Array.isArray(hints.images) && hints.images[1])
+      || hints.pdfThumb2
+      || '';
+    const origin = probedMap.get('Xuất xứ') || (similarProd && similarProd.origin) || '';
+
     const data = {
       name,
       brand,
@@ -485,7 +784,8 @@
       ]
     };
     data.descriptionHtml = buildRichDescriptionHtml(data, imgUrl);
-    data.description = lines.filter(l => !/^---\s*Trang/i.test(l)).slice(0, 12).join('\n');
+    data.description = [hints.metaDesc].concat(highlights).filter(Boolean).join('\n\n')
+      || `${name} chính hãng ${brand}, đầy đủ CO/CQ, bảo hành 12 tháng tại Công ty Quảng Lợi.`;
     return data;
   }
 
@@ -494,7 +794,7 @@
     const catList = Object.entries(CAT_LABELS).map(([k, v]) => `"${k}" (${v})`).join(', ');
     const prompt = [
       'Bạn là Chuyên gia Kỹ thuật Thiết bị Văn phòng của Công ty TNHH TM & DV Quảng Lợi (quangloi.com.vn).',
-      'Hãy đọc kỹ tài liệu/brochure/webpage đính kèm và trích xuất ĐẦY ĐỦ thông số + bài mô tả theo ĐÚNG MẪU CHUẨN CỦA WEBSITE QUẢNG LỢI (giống trang sản phẩm Fujifilm Apeos 3560 / Canon iR2925i) bằng TIẾNG VIỆT thành 1 JSON thuần (không bọc markdown ```).',
+      'Hãy đọc kỹ tài liệu/brochure/webpage đính kèm và trích xuất ĐẦY ĐỦ thông số + bài mô tả theo ĐÚNG MẪU CHUẨN CỦA WEBSITE QUẢNG LỢI (giống trang sản phẩm Fujifilm Apeos 3560 QL126 / Canon iR2925i) bằng TIẾNG VIỆT thành 1 JSON thuần (không bọc markdown ```).',
       'Cấu trúc JSON bắt buộc:',
       '{',
       '  "name": "Tên đầy đủ của sản phẩm (VD: Máy photocopy Fujifilm Apeos 3560)",',
@@ -526,46 +826,37 @@
       '    {"type": "row", "label": "Kích thước & Trọng lượng", "valueText": "..."},',
       '    {"type": "row", "label": "Sử dụng mực", "valueText": "..."},',
       '    {"type": "row", "label": "Xuất xứ", "valueText": "..."},',
-      '    {"type": "row", "label": "Bảo hành", "valueText": "12 tháng (theo số bản chụp / tiêu chuẩn NSX)"},',
+      '    {"type": "row", "label": "Bảo hành", "valueText": "12 tháng (theo tiêu chuẩn NSX)"},',
       '    {"type": "group", "label": "IN"},',
-      '    {"type": "row", "label": "Tốc độ in / Độ phân giải / Ngôn ngữ mô tả trang / Hệ điều hành...", "valueText": "Nếu 1 hạng mục có nhiều chuẩn (VD: UFR II\\nPCL6\\nPS), dùng \\n xuống dòng"},',
       '    {"type": "group", "label": "COPY"},',
       '    {"type": "group", "label": "QUÉT (SCAN)"}',
       '  ],',
       '  "descriptionSections": [',
-      '    {"heading": "Thiết kế nhỏ gọn, hiện đại & dễ dàng thiết lập", "text": "Mô tả kiểu dáng, kích thước, khay giấy linh hoạt...", "bullets": ["Chi tiết thiết kế 1", "Chi tiết thiết kế 2"]},',
-      '    {"heading": "Chất lượng hình ảnh vượt trội & bản in sắc nét", "text": "Phân tích độ phân giải, công nghệ mực/đầu in LED hoặc Laser...", "bullets": ["Ưu điểm bản in 1", "Ưu điểm bản in 2"]},',
-      '    {"heading": "Khởi động và in ấn nhanh, mang lại hiệu suất cao hơn", "text": "Nêu các con số thời gian khởi động, bản đầu tiên, tốc độ in/scan 2 mặt...", "bullets": ["Hiệu suất 1", "Hiệu suất 2"]},',
-      '    {"heading": "Kết nối thông minh, bảo mật & dịch vụ hậu mãi tại Quảng Lợi", "text": "In qua mạng/di động, bảo mật PIN và cam kết CO/CQ, bảo hành 12 tháng tại Quảng Lợi.", "bullets": []}',
+      '    {"heading": "Thiết kế nhỏ gọn, hiện đại & dễ dàng thiết lập", "text": "Mô tả kiểu dáng, kích thước, khay giấy...", "bullets": ["Ưu điểm 1", "Ưu điểm 2"]},',
+      '    {"heading": "Chất lượng hình ảnh vượt trội & bản in sắc nét", "text": "Phân tích độ phân giải, công nghệ in/mực...", "bullets": ["Ưu điểm 1", "Ưu điểm 2"]},',
+      '    {"heading": "Khởi động nhanh & hiệu suất vận hành cao", "text": "Tốc độ in/scan 2 mặt, nạp giấy tự động...", "bullets": ["Hiệu suất 1", "Hiệu suất 2"]},',
+      '    {"heading": "Kết nối thông minh & cam kết chính hãng tại Quảng Lợi", "text": "Kết nối LAN/Wi-Fi, bảo mật và cam kết CO/CQ, VAT, bảo hành 12 tháng tại Quảng Lợi.", "bullets": []}',
       '  ],',
       '  "promoText": ["Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy", "Miễn phí giao hàng, lắp đặt nội thành Hà Nội", "Bảo hành chính hãng 12 tháng, đầy đủ CO/CQ & VAT"]',
       '}',
-      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị (VD máy in, máy scan, máy hủy tài liệu thì giữ đúng các thông số kỹ thuật đặc trưng của dòng máy đó, không bịa thông số không có trong tài liệu).',
+      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị, không bịa đặt thông số sai sự thật.',
       hints.name ? ('Gợi ý tên sản phẩm: ' + hints.name) : '',
       hints.brand ? ('Gợi ý hãng: ' + hints.brand) : '',
       hints.category ? ('Gợi ý danh mục: ' + hints.category) : ''
     ].filter(Boolean).join('\n');
 
     const reqParts = parts.concat([{ text: prompt }]);
-    const body = {
-      contents: [{ parts: reqParts }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json'
-      }
-    };
-
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify({
+        contents: [{ parts: reqParts }],
+        generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+      })
     });
     if (!res.ok) {
       let msg = 'Gemini HTTP ' + res.status;
-      try {
-        const ej = await res.json();
-        if (ej.error && ej.error.message) msg = ej.error.message;
-      } catch (e) { /* ignore */ }
+      try { const ej = await res.json(); if (ej.error && ej.error.message) msg = ej.error.message; } catch (e) { /* ignore */ }
       throw new Error(msg);
     }
     const json = await res.json();
@@ -575,7 +866,7 @@
     parsed.category = mapCategoryInput(parsed.category) || hints.category || detectCategory(parsed.name || '', 'may-photocopy');
     parsed.brand = parsed.brand || hints.brand || detectBrand(parsed.name || '', 'Chính hãng');
     const imgUrl = hints.imageUrl || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || '';
-    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || '';
+    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || hints.pdfThumb2 || '';
     parsed.imageUrl = imgUrl;
     parsed.secondImageUrl = secondImg;
     parsed.descriptionHtml = buildRichDescriptionHtml(parsed, imgUrl);
@@ -584,17 +875,18 @@
   }
 
   /**
-   * Core AI Agent pipeline: takes { file, url, rawText, hints }, returns structured product data
+   * Core AI Agent pipeline: takes { file, url, rawText, hints, allowFallback }, returns structured product data
    */
-  async function runCatalogAgent({ file, url, rawText, hints = {}, onStatus }) {
+  async function runCatalogAgent({ file, url, rawText, hints = {}, onStatus, allowFallback = true }) {
     const aiCfg = getAIConfig();
     const hasGemini = !!(aiCfg.apiKey && aiCfg.apiKey.trim().length > 10);
     const geminiParts = [];
     let collectedText = String(rawText || '').trim();
     const mergedHints = Object.assign({}, hints);
     if (url) mergedHints.url = normalizeTargetUrl(url);
+    let fetchWarning = '';
 
-    // 1. Acquire content from File or URL
+    // 1. Acquire content from File
     if (file) {
       if (onStatus) onStatus(`Đang đọc file [${file.name}]...`);
       const lower = file.name.toLowerCase();
@@ -603,8 +895,9 @@
         const bytes = new Uint8Array(buf);
         try {
           const pdfInfo = await extractPdfDetails(buf);
-          collectedText = [collectedText, pdfInfo.text].filter(Boolean).join('\n');
+          collectedText = [pdfInfo.text, collectedText].filter(Boolean).join('\n');
           if (pdfInfo.firstPageImg) mergedHints.pdfThumb = pdfInfo.firstPageImg;
+          if (pdfInfo.secondPageImg) mergedHints.pdfThumb2 = pdfInfo.secondPageImg;
         } catch (e) { /* fallback to Gemini inline_data */ }
         if (bytes.length <= 18 * 1024 * 1024) {
           geminiParts.push({ inline_data: { mime_type: 'application/pdf', data: uint8ToBase64(bytes) } });
@@ -623,65 +916,103 @@
         if (/\.(html?|xhtml)$/i.test(lower)) {
           const parsedHtml = extractFromHtml(txt, '');
           mergedHints.title = mergedHints.title || parsedHtml.title;
+          mergedHints.brand = mergedHints.brand || parsedHtml.brand;
+          mergedHints.price = mergedHints.price || parsedHtml.price;
+          mergedHints.metaDesc = parsedHtml.metaDesc;
           mergedHints.tableSpecs = parsedHtml.tableSpecs;
           mergedHints.images = parsedHtml.images;
-          collectedText = [collectedText, parsedHtml.text].filter(Boolean).join('\n');
+          collectedText = [parsedHtml.text, collectedText].filter(Boolean).join('\n');
         } else {
-          collectedText = [collectedText, txt].filter(Boolean).join('\n');
+          collectedText = [txt, collectedText].filter(Boolean).join('\n');
         }
-      }
-    } else if (url && !collectedText) {
-      const res = await fetchRemoteResource(url, onStatus);
-      mergedHints.catalogUrl = normalizeTargetUrl(url);
-      if (res.kind === 'pdf') {
-        if (onStatus) onStatus('Đang giải mã PDF Catalog...');
-        try {
-          const pdfInfo = await extractPdfDetails(res.bytes.buffer);
-          collectedText = pdfInfo.text;
-          if (pdfInfo.firstPageImg) mergedHints.pdfThumb = pdfInfo.firstPageImg;
-        } catch (e) { /* ignore */ }
-        if (res.bytes.length <= 18 * 1024 * 1024) {
-          geminiParts.push({ inline_data: { mime_type: 'application/pdf', data: uint8ToBase64(res.bytes) } });
-        }
-      } else if (res.kind === 'image') {
-        const b64 = uint8ToBase64(res.bytes);
-        mergedHints.imageUrl = mergedHints.imageUrl || res.url;
-        geminiParts.push({ inline_data: { mime_type: res.mimeType, data: b64 } });
-      } else if (res.kind === 'html') {
-        const h = extractFromHtml(res.text, res.url);
-        mergedHints.title = h.title;
-        mergedHints.images = h.images;
-        mergedHints.tableSpecs = h.tableSpecs;
-        collectedText = h.text;
-        if (h.tableSpecs.length) {
-          collectedText += '\nBảng thông số:\n' + h.tableSpecs.map(r => `${r.label}: ${r.valueText}`).join('\n');
-        }
-      } else {
-        collectedText = res.text;
       }
     }
 
-    // 2. Run Gemini AI if configured, otherwise Local Smart Parser
+    // 2. Acquire content from URL (ALWAYS fetch URL even if template notes/rawText exist!)
+    if (!file && url) {
+      mergedHints.catalogUrl = normalizeTargetUrl(url);
+      try {
+        const res = await fetchRemoteResource(url, onStatus);
+        if (res.kind === 'local-product' && res.product) {
+          const lp = res.product;
+          mergedHints.title = mergedHints.title || lp.name;
+          mergedHints.brand = mergedHints.brand || lp.brand;
+          mergedHints.category = mergedHints.category || lp.category;
+          mergedHints.price = mergedHints.price || lp.price;
+          mergedHints.imageUrl = mergedHints.imageUrl || lp.image;
+          const spLines = Array.isArray(lp.specs) ? lp.specs.join('\n') : String(lp.specs || '');
+          collectedText = [lp.name, spLines, lp.description || '', collectedText].filter(Boolean).join('\n');
+        } else if (res.kind === 'pdf') {
+          if (onStatus) onStatus('Đang giải mã & trích xuất ảnh từ PDF Catalog...');
+          try {
+            const pdfInfo = await extractPdfDetails(res.bytes.buffer);
+            collectedText = [pdfInfo.text, collectedText].filter(Boolean).join('\n');
+            if (pdfInfo.firstPageImg) mergedHints.pdfThumb = pdfInfo.firstPageImg;
+            if (pdfInfo.secondPageImg) mergedHints.pdfThumb2 = pdfInfo.secondPageImg;
+          } catch (e) { /* ignore */ }
+          if (res.bytes.length <= 18 * 1024 * 1024) {
+            geminiParts.push({ inline_data: { mime_type: 'application/pdf', data: uint8ToBase64(res.bytes) } });
+          }
+        } else if (res.kind === 'image') {
+          const b64 = uint8ToBase64(res.bytes);
+          mergedHints.imageUrl = mergedHints.imageUrl || res.url;
+          geminiParts.push({ inline_data: { mime_type: res.mimeType, data: b64 } });
+        } else if (res.kind === 'html') {
+          const h = extractFromHtml(res.text, res.url);
+          mergedHints.title = mergedHints.title || h.title;
+          mergedHints.brand = mergedHints.brand || h.brand;
+          mergedHints.price = mergedHints.price || h.price;
+          mergedHints.metaDesc = h.metaDesc;
+          mergedHints.images = h.images;
+          mergedHints.tableSpecs = h.tableSpecs;
+          const tblTxt = h.tableSpecs.length ? ('\nBảng thông số:\n' + h.tableSpecs.map(r => `${r.label}: ${r.valueText}`).join('\n')) : '';
+          collectedText = [h.text + tblTxt, collectedText].filter(Boolean).join('\n');
+        } else if (res.kind === 'markdown') {
+          const m = extractFromMarkdown(res.text, res.url);
+          mergedHints.title = mergedHints.title || m.title;
+          mergedHints.images = m.images;
+          mergedHints.tableSpecs = m.tableSpecs;
+          const tblTxt = m.tableSpecs.length ? ('\nBảng thông số:\n' + m.tableSpecs.map(r => `${r.label}: ${r.valueText}`).join('\n')) : '';
+          collectedText = [m.text + tblTxt, collectedText].filter(Boolean).join('\n');
+        } else {
+          collectedText = [res.text, collectedText].filter(Boolean).join('\n');
+        }
+      } catch (fetchErr) {
+        fetchWarning = fetchErr.message || 'Không tải trực tiếp được link';
+        if (!allowFallback && !collectedText && !mergedHints.name) {
+          throw fetchErr;
+        }
+        // Fallback: synthesize from URL slug + template hints/notes so batch rows still build uniform specs & description
+        if (onStatus) onStatus('Web nguồn chặn CORS — đang tự nhận diện từ tên/URL & ghi chú...');
+        const slugFallback = nameFromUrlSlug(url);
+        if (slugFallback && !mergedHints.title) mergedHints.title = slugFallback;
+      }
+    }
+
+    // 3. Run Gemini AI if configured, otherwise Local Smart Extractor
     if (hasGemini) {
-      if (onStatus) onStatus(`AI (${aiCfg.model}) đang phân tích & soạn thông số + mô tả...`);
+      if (onStatus) onStatus(`AI (${aiCfg.model}) đang phân tích & soạn chuẩn bố cục Quảng Lợi...`);
       const parts = geminiParts.slice();
       if (collectedText) parts.push({ text: 'Nội dung trích xuất từ tài liệu/trang web:\n' + collectedText.slice(0, 45000) });
-      if (!parts.length) throw new Error('Không có dữ liệu đầu vào để AI phân tích.');
-      try {
-        const aiResult = await callGeminiExtractor(parts, mergedHints, aiCfg);
-        return { result: aiResult, mode: 'gemini', hints: mergedHints };
-      } catch (err) {
-        if (!collectedText) throw err;
-        if (onStatus) onStatus('Gemini lỗi (' + err.message + '), chuyển sang bộ tách cục bộ...');
-        return { result: localSmartExtract(collectedText, mergedHints), mode: 'local-fallback', hints: mergedHints, warning: err.message };
+      if (!parts.length && (mergedHints.name || mergedHints.title)) {
+        parts.push({ text: `Sản phẩm: ${mergedHints.name || mergedHints.title}\nHãng: ${mergedHints.brand || ''}\nLink nguồn: ${url || ''}` });
+      }
+      if (parts.length) {
+        try {
+          const aiResult = await callGeminiExtractor(parts, mergedHints, aiCfg);
+          return { result: aiResult, mode: 'gemini', hints: mergedHints, warning: fetchWarning };
+        } catch (err) {
+          if (onStatus) onStatus('Gemini lỗi (' + err.message + '), chuyển sang bộ tách cục bộ...');
+          return { result: localSmartExtract(collectedText, mergedHints), mode: 'local-fallback', hints: mergedHints, warning: err.message };
+        }
       }
     }
 
-    if (!collectedText && !mergedHints.imageUrl && !mergedHints.pdfThumb) {
-      throw new Error('Không đọc được văn bản từ tài liệu/ảnh này. Hãy cấu hình Gemini API Key miễn phí để AI đọc trực tiếp PDF scan & hình ảnh!');
+    if (!collectedText && !mergedHints.imageUrl && !mergedHints.pdfThumb && !mergedHints.name && !mergedHints.title) {
+      throw new Error('Không đọc được nội dung từ link/file này. Hãy tải file PDF về máy hoặc dán thông số vào ô Văn bản!');
     }
-    if (onStatus) onStatus('Đang tự động phân tách thông số & tạo mô tả chuẩn B2B...');
-    return { result: localSmartExtract(collectedText, mergedHints), mode: 'local', hints: mergedHints };
+    if (onStatus) onStatus('Đang chuẩn hóa Thông số kỹ thuật, Ảnh & Mô tả theo mẫu Quảng Lợi...');
+    return { result: localSmartExtract(collectedText, mergedHints), mode: 'local', hints: mergedHints, warning: fetchWarning };
   }
 
   // ==================== TEMPLATE EXCEL / CSV GENERATOR ====================
@@ -700,14 +1031,14 @@
     const sampleRows = [
       [
         'Máy photocopy',
-        'Canon',
-        'Máy photocopy Canon iR 2925i',
-        55900000,
-        79900000,
+        'Fujifilm',
+        'Máy photocopy Fujifilm Apeos 3560',
+        0,
+        0,
         10,
-        'https://quangloi.com.vn/',
+        'https://vanhaitech86-lab.github.io/quangloi-ecommerce/pages/product-detail.html?id=QL126',
         '',
-        'Tốc độ: 25 trang/phút A4\nKhổ giấy: Tối đa A3\nMàn hình: Cảm ứng màu 7 inch'
+        'Tốc độ: tối đa 35 trang/phút (A4)\nKhổ giấy: tối đa A3\nBộ nhớ ram: 4GB + SSD 128GB\nĐộ phân giải: 1200 x 1200 dpi'
       ],
       [
         'Máy in',
@@ -718,7 +1049,7 @@
         15,
         '',
         '',
-        'Tốc độ in: 30 trang/phút\nIn 2 mặt tự động: Có\nKết nối: USB, LAN, Wi-Fi'
+        'Loại máy: Máy in laser đen trắng A4\nTốc độ: 30 trang/phút\nBộ đảo bản sao: In 2 mặt tự động Duplex\nChuẩn kết nối: USB 2.0, LAN, Wi-Fi'
       ],
       [
         'Máy scan tài liệu',
@@ -729,7 +1060,7 @@
         8,
         '',
         '',
-        'Tốc độ quét: 50 trang/phút\nKhổ giấy: A4'
+        'Tốc độ scan: 50 trang/phút (100 ảnh/phút)\nKhổ giấy: A4\nChuẩn kết nối: USB 2.0'
       ]
     ];
 
@@ -738,11 +1069,10 @@
       const ws = XLSX.utils.aoa_to_sheet([headers, ...sampleRows]);
       ws['!cols'] = [
         { wch: 24 }, { wch: 16 }, { wch: 32 }, { wch: 18 },
-        { wch: 16 }, { wch: 10 }, { wch: 38 }, { wch: 30 }, { wch: 42 }
+        { wch: 16 }, { wch: 10 }, { wch: 42 }, { wch: 30 }, { wch: 44 }
       ];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Template_San_Pham');
-      // Add Reference Categories Sheet
       const catRows = [['Mã Danh Mục (ID)', 'Tên Danh Mục Trên Web']].concat(
         Object.entries(CAT_LABELS).map(([k, v]) => [k, v])
       );
@@ -752,7 +1082,6 @@
       XLSX.writeFile(wb, 'Template_Nhap_San_Pham_AI_Quang_Loi.xlsx');
       if (window.QLAdmin) window.QLAdmin.showToast('Đã tải Template Excel', 'Hãy điền danh sách link/sản phẩm rồi bấm "Nhập Template Tự Động"!', 'success');
     } catch (e) {
-      // Fallback UTF-8 CSV
       let csv = '\uFEFF' + headers.map(h => `"${h}"`).join(',') + '\r\n';
       sampleRows.forEach(r => {
         csv += r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',') + '\r\n';
@@ -776,7 +1105,6 @@
       rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
     } else {
       const text = await file.text();
-      // Simple RFC4180 CSV parser supporting quoted newlines
       const parsed = [];
       let cur = [], val = '', inQ = false;
       for (let i = 0; i < text.length; i++) {
@@ -837,6 +1165,8 @@
     parseTemplateFile,
     detectCategory,
     detectBrand,
+    extractFromMarkdown,
+    extractFromHtml,
     CAT_LABELS
   };
 })(window);
