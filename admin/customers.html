@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Khách Hàng CRM | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -396,7 +398,8 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     let activeDetailCustomerId = null;
 
@@ -482,32 +485,32 @@
 
         return `
           <tr>
-            <td><strong style="color: var(--primary); font-family: monospace;">${c.id}</strong></td>
+            <td><strong style="color: var(--primary); font-family: monospace;">${QLAdmin.escapeHTML(c.id)}</strong></td>
             <td>
               <div class="table-user-cell">
                 <div class="table-avatar">${c.name.slice(0, 1).toUpperCase()}</div>
                 <div>
-                  <div style="font-weight: 600;">${c.name}</div>
-                  <div style="font-size: 11px; color: #64748b;">${c.company || 'Cá nhân'}</div>
+                  <div style="font-weight: 600;">${QLAdmin.escapeHTML(c.name)}</div>
+                  <div style="font-size: 11px; color: #64748b;">${QLAdmin.escapeHTML(c.company || 'Cá nhân')}</div>
                 </div>
               </div>
             </td>
-            <td><strong style="color: var(--primary); font-size: 13px;">${c.phone}</strong></td>
-            <td><span style="font-size: 12px; color: #64748b;">${c.email || '--'}</span></td>
-            <td><span style="font-size: 12px;">${c.region || 'Hà Nội'}</span></td>
+            <td><strong style="color: var(--primary); font-size: 13px;">${QLAdmin.escapeHTML(c.phone)}</strong></td>
+            <td><span style="font-size: 12px; color: #64748b;">${QLAdmin.escapeHTML(c.email || '--')}</span></td>
+            <td><span style="font-size: 12px;">${QLAdmin.escapeHTML(c.region || 'Hà Nội')}</span></td>
             <td><strong style="color: var(--accent-red); font-size: 13px;">${QLAdmin.formatVND(c.totalSpent)}</strong></td>
-            <td><span class="badge badge-primary">${c.ordersCount || 0} đơn</span></td>
-            <td><span class="badge ${tierBadge}">${c.tier || 'Thường'}</span></td>
-            <td><span class="badge badge-success">${c.status || 'Hoạt động'}</span></td>
+            <td><span class="badge badge-primary">${QLAdmin.escapeHTML(c.ordersCount || 0)} đơn</span></td>
+            <td><span class="badge ${tierBadge}">${QLAdmin.escapeHTML(c.tier || 'Thường')}</span></td>
+            <td><span class="badge badge-success">${QLAdmin.escapeHTML(c.status || 'Hoạt động')}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
-                <button class="btn-action" title="Xem hồ sơ 360°" onclick="openCustomerDetailModal('${c.id}')">
+                <button class="btn-action" title="Xem hồ sơ 360°" onclick="openCustomerDetailModal('${QLAdmin.escapeJS(c.id)}')">
                   <i class="fa-regular fa-eye"></i>
                 </button>
-                <button class="btn-action" title="Chỉnh sửa" onclick="openCustomerFormModal('${c.id}')">
+                <button class="btn-action" title="Chỉnh sửa" onclick="openCustomerFormModal('${QLAdmin.escapeJS(c.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button class="btn-action delete" title="Xóa khách hàng" onclick="deleteCustomer('${c.id}')">
+                <button class="btn-action delete" title="Xóa khách hàng" onclick="deleteCustomer('${QLAdmin.escapeJS(c.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -608,24 +611,24 @@
             <div style="font-weight: 700; font-size: 14px; margin-bottom: 12px; color: var(--primary);">
               <i class="fa-solid fa-building"></i> Đơn Vị & Liên Hệ
             </div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Họ tên:</strong> ${c.name}</div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Công ty:</strong> ${c.company || 'Cá nhân'}</div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Điện thoại:</strong> <span style="color:var(--primary); font-weight:600;">${c.phone}</span></div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Email:</strong> ${c.email || '--'}</div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Địa chỉ:</strong> ${c.address}</div>
-            <div style="font-size: 13px;"><strong>Khu vực:</strong> ${c.region || 'Hà Nội'}</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Họ tên:</strong> ${QLAdmin.escapeHTML(c.name)}</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Công ty:</strong> ${QLAdmin.escapeHTML(c.company || 'Cá nhân')}</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Điện thoại:</strong> <span style="color:var(--primary); font-weight:600;">${QLAdmin.escapeHTML(c.phone)}</span></div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Email:</strong> ${QLAdmin.escapeHTML(c.email || '--')}</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Địa chỉ:</strong> ${QLAdmin.escapeHTML(c.address)}</div>
+            <div style="font-size: 13px;"><strong>Khu vực:</strong> ${QLAdmin.escapeHTML(c.region || 'Hà Nội')}</div>
           </div>
 
           <div style="background: #f8fafc; padding: 18px; border-radius: 8px; border: 1px solid #e2e8f0;">
             <div style="font-weight: 700; font-size: 14px; margin-bottom: 12px; color: var(--primary);">
               <i class="fa-solid fa-chart-pie"></i> Xếp Hạng & Doanh Thu
             </div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Phân hạng:</strong> <span class="badge ${c.tier === 'VIP' ? 'badge-danger' : 'badge-warning'}">${c.tier || 'Thường'}</span></div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Loại khách:</strong> ${c.type}</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Phân hạng:</strong> <span class="badge ${c.tier === 'VIP' ? 'badge-danger' : 'badge-warning'}">${QLAdmin.escapeHTML(c.tier || 'Thường')}</span></div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Loại khách:</strong> ${QLAdmin.escapeHTML(c.type)}</div>
             <div style="margin-bottom: 8px; font-size: 13px;"><strong>Tổng giá trị mua hàng:</strong> <strong style="color:var(--accent-red); font-size:15px;">${QLAdmin.formatVND(c.totalSpent)}</strong></div>
-            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Số đơn đã đặt:</strong> ${c.ordersCount || 0} đơn hàng</div>
+            <div style="margin-bottom: 8px; font-size: 13px;"><strong>Số đơn đã đặt:</strong> ${QLAdmin.escapeHTML(c.ordersCount || 0)} đơn hàng</div>
             <div style="margin-bottom: 8px; font-size: 13px;"><strong>Ngày tạo hồ sơ:</strong> ${QLAdmin.formatDateShort(c.createdAt)}</div>
-            <div style="font-size: 13px;"><strong>Trạng thái:</strong> <span class="badge badge-success">${c.status || 'Hoạt động'}</span></div>
+            <div style="font-size: 13px;"><strong>Trạng thái:</strong> <span class="badge badge-success">${QLAdmin.escapeHTML(c.status || 'Hoạt động')}</span></div>
           </div>
         </div>
       `;
@@ -658,11 +661,11 @@
             <tbody>
               ${custOrders.map(o => `
                 <tr>
-                  <td><strong style="color:var(--primary); font-family:monospace;">${o.id}</strong></td>
-                  <td>${(o.items || []).map(i => `${i.name} (x${i.quantity})`).join(', ')}</td>
+                  <td><strong style="color:var(--primary); font-family:monospace;">${QLAdmin.escapeHTML(o.id)}</strong></td>
+                  <td>${(o.items || []).map(i => `${QLAdmin.escapeHTML(i.name)} (x${QLAdmin.escapeHTML(i.quantity)})`).join(', ')}</td>
                   <td><strong style="color:var(--accent-red);">${QLAdmin.formatVND(o.total)}</strong></td>
-                  <td>${o.paymentMethod || 'Chuyển khoản'}</td>
-                  <td><span class="badge badge-primary">${o.orderStatus}</span></td>
+                  <td>${QLAdmin.escapeHTML(o.paymentMethod || 'Chuyển khoản')}</td>
+                  <td><span class="badge badge-primary">${QLAdmin.escapeHTML(o.orderStatus)}</span></td>
                   <td>${QLAdmin.formatDate(o.createdAt)}</td>
                 </tr>
               `).join('')}
@@ -696,14 +699,14 @@
             <tbody>
               ${custDevices.map(d => `
                 <tr>
-                  <td><strong style="color:var(--primary); font-family:monospace;">${d.id}</strong></td>
-                  <td><strong style="font-size:13px;">${d.name}</strong></td>
-                  <td><code style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">${d.serial}</code></td>
-                  <td><span class="badge ${d.type === 'Thuê' ? 'badge-primary' : 'badge-secondary'}">${d.type}</span></td>
+                  <td><strong style="color:var(--primary); font-family:monospace;">${QLAdmin.escapeHTML(d.id)}</strong></td>
+                  <td><strong style="font-size:13px;">${QLAdmin.escapeHTML(d.name)}</strong></td>
+                  <td><code style="background:#f1f5f9; padding:2px 6px; border-radius:4px;">${QLAdmin.escapeHTML(d.serial)}</code></td>
+                  <td><span class="badge ${d.type === 'Thuê' ? 'badge-primary' : 'badge-secondary'}">${QLAdmin.escapeHTML(d.type)}</span></td>
                   <td>
                     ${d.type === 'Thuê' ? `Hết hạn HĐ: <strong>${QLAdmin.formatDateShort(d.contractEndDate)}</strong>` : `BH: ${QLAdmin.formatDateShort(d.warrantyExpiry)}`}
                   </td>
-                  <td><span class="badge badge-success">${d.status}</span></td>
+                  <td><span class="badge badge-success">${QLAdmin.escapeHTML(d.status)}</span></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -717,7 +720,7 @@
           <div style="font-weight: 700; font-size: 14px; margin-bottom: 8px;">
             <i class="fa-solid fa-comment-dots"></i> Ghi chú lưu vết chăm sóc khách hàng:
           </div>
-          <p style="font-size: 13px; line-height: 1.6; white-space: pre-wrap;">${c.notes || 'Chưa có ghi chú nội bộ nào cho khách hàng này.'}</p>
+          <p style="font-size: 13px; line-height: 1.6; white-space: pre-wrap;">${QLAdmin.escapeHTML(c.notes || 'Chưa có ghi chú nội bộ nào cho khách hàng này.')}</p>
         </div>
       `;
 
@@ -744,13 +747,13 @@
       } else {
         tbody.innerHTML = convertible.map(l => `
           <tr>
-            <td><strong>${l.name}</strong></td>
-            <td>${l.phone}</td>
-            <td>${l.company || 'Cá nhân'}</td>
-            <td><span style="font-size:12px;">${l.interestedProduct}</span></td>
-            <td><span class="badge badge-warning">${l.stage}</span></td>
+            <td><strong>${QLAdmin.escapeHTML(l.name)}</strong></td>
+            <td>${QLAdmin.escapeHTML(l.phone)}</td>
+            <td>${QLAdmin.escapeHTML(l.company || 'Cá nhân')}</td>
+            <td><span style="font-size:12px;">${QLAdmin.escapeHTML(l.interestedProduct)}</span></td>
+            <td><span class="badge badge-warning">${QLAdmin.escapeHTML(l.stage)}</span></td>
             <td>
-              <button class="btn btn-sm btn-primary" onclick="convertLead('${l.id}')">
+              <button class="btn btn-sm btn-primary" onclick="convertLead('${QLAdmin.escapeJS(l.id)}')">
                 <i class="fa-solid fa-arrow-right"></i> Chuyển Khách Hàng
               </button>
             </td>

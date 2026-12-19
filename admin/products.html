@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Sản Phẩm | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -652,7 +654,7 @@
           <b>Lưu ý:</b> Ngay cả khi <b>không nhập API Key</b>, hệ thống vẫn tự tách được thông số, ảnh trang đầu PDF và tạo mô tả cơ bản miễn phí. Khi nhập <b>Gemini API Key (miễn phí từ Google AI Studio)</b>, AI sẽ đọc hiểu cả <b>PDF scan/ảnh chụp bảng thông số</b>, phân nhóm thông số chuẩn và tự viết bài mô tả bán hàng tiếng Việt chuyên nghiệp!
         </div>
         <div class="form-group" style="margin-bottom:12px">
-          <label class="form-label">Gemini API Key (Lưu riêng trên trình duyệt máy này)</label>
+          <label class="form-label">Gemini API Key (chỉ giữ trong tab này, tự xoá khi đóng tab — nên giới hạn key theo website trong Google AI Studio)</label>
           <input type="password" id="ai-cfg-key" class="form-control" placeholder="Dán key dạng AIzaSy...">
           <div style="font-size:11.5px;color:#64748b;margin-top:4px">
             Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#2563EB;font-weight:700">aistudio.google.com/apikey</a>
@@ -743,8 +745,9 @@
   </div>
 
   <script src="../data/products.js?v=20261218d"></script>
-  <script src="js/admin-core.js?v=20261219c"></script>
-  <script src="js/ai-catalog-agent.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
+  <script src="js/ai-catalog-agent.js?v=20261219s"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1019,7 +1022,7 @@
         valEd.setAttribute('contenteditable', 'true');
         valEd.setAttribute('data-placeholder', 'Nhập chi tiết (Enter xuống nhiều dòng: VD UFR II: ..., PCL: ...)');
         if (item && item.valueHtml) {
-          valEd.innerHTML = item.valueHtml;
+          valEd.innerHTML = QLSec.sanitizeEditorHTML(item.valueHtml);
         } else if (item && item.valueText) {
           String(item.valueText).split(/\r?\n/).forEach(line => {
             const pEl = document.createElement('p');
@@ -1273,7 +1276,7 @@
       if (!ed) return;
       savedDescRange = null;
       if (p && p.descriptionHtml && String(p.descriptionHtml).trim()) {
-        ed.innerHTML = p.descriptionHtml;
+        ed.innerHTML = QLSec.sanitizeEditorHTML(p.descriptionHtml);
         attachFigureControlsInsideEditor();
         return;
       }
@@ -1740,7 +1743,7 @@
             </td>
             <td>
               <div class="table-product-cell" data-edit-id="${QLAdmin.escapeHTML(p.id)}" style="cursor:pointer;" title="Bấm để chỉnh sửa sản phẩm">
-                <img src="${imgPath}" alt="${QLAdmin.escapeHTML(p.name)}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
+                <img src="${QLAdmin.escapeHTML(imgPath)}" alt="${QLAdmin.escapeHTML(p.name)}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
                 <div>
                   <div style="font-weight: 700; max-width: 280px; line-height: 1.3; color: #0f172a;">${QLAdmin.escapeHTML(p.name)}</div>
                   <div style="font-size: 11px; color: #64748b; font-family: monospace;">Mã: ${QLAdmin.escapeHTML(p.id)}</div>
@@ -1753,19 +1756,19 @@
             <td><span style="font-size: 12px; color: #94a3b8; text-decoration: line-through;">${(p.listPrice || p.oldPrice) ? QLAdmin.formatVND(p.listPrice || p.oldPrice) : '--'}</span></td>
             <td>
               <span class="badge ${p.stock < 10 ? 'badge-danger' : 'badge-primary'}">
-                ${p.stock || 0} cái
+                ${QLAdmin.escapeHTML(p.stock || 0)} cái
               </span>
             </td>
-            <td><span class="badge ${statusBadge}">${stLabel}</span></td>
+            <td><span class="badge ${statusBadge}">${QLAdmin.escapeHTML(stLabel)}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
                 <a class="btn-action" href="../pages/product-detail.html?id=${encodeURIComponent(p.id)}" target="_blank" title="Xem sản phẩm trên Website" style="color:#0284c7;">
                   <i class="fa-solid fa-up-right-from-square"></i>
                 </a>
-                <button type="button" class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${QLAdmin.escapeHTML(p.id)}')">
+                <button type="button" class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${QLAdmin.escapeJS(p.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button type="button" class="btn-action delete" title="Xóa sản phẩm" onclick="deleteProduct('${QLAdmin.escapeHTML(p.id)}')">
+                <button type="button" class="btn-action delete" title="Xóa sản phẩm" onclick="deleteProduct('${QLAdmin.escapeJS(p.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -2058,11 +2061,11 @@
       const formSel = document.getElementById('prod-category');
       if (filterSel) {
         const cur = filterSel.value;
-        filterSel.innerHTML = '<option value="">Tất cả danh mục</option>' + cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        filterSel.innerHTML = '<option value="">Tất cả danh mục</option>' + cats.map(c => `<option value="${QLAdmin.escapeHTML(c.id)}">${QLAdmin.escapeHTML(c.name)}</option>`).join('');
         filterSel.value = cur;
       }
       if (formSel) {
-        formSel.innerHTML = cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        formSel.innerHTML = cats.map(c => `<option value="${QLAdmin.escapeHTML(c.id)}">${QLAdmin.escapeHTML(c.name)}</option>`).join('');
       }
     }
 
@@ -2084,13 +2087,13 @@
         const cnt = prods.filter(p => p.category === c.id).length;
         return `
           <tr>
-            <td><code>${c.id}</code></td>
-            <td><strong>${c.name}</strong></td>
-            <td style="font-size:12px;color:#64748b">${c.desc || ''}</td>
+            <td><code>${QLAdmin.escapeHTML(c.id)}</code></td>
+            <td><strong>${QLAdmin.escapeHTML(c.name)}</strong></td>
+            <td style="font-size:12px;color:#64748b">${QLAdmin.escapeHTML(c.desc || '')}</td>
             <td><span class="badge badge-primary">${cnt} SP</span></td>
             <td style="text-align:right">
-              <button class="btn-action" title="Sửa" onclick="editCategory('${c.id}')"><i class="fa-solid fa-pen"></i></button>
-              <button class="btn-action delete" title="Xóa" onclick="deleteCategory('${c.id}')"><i class="fa-regular fa-trash-can"></i></button>
+              <button class="btn-action" title="Sửa" onclick="editCategory('${QLAdmin.escapeJS(c.id)}')"><i class="fa-solid fa-pen"></i></button>
+              <button class="btn-action delete" title="Xóa" onclick="deleteCategory('${QLAdmin.escapeJS(c.id)}')"><i class="fa-regular fa-trash-can"></i></button>
             </td>
           </tr>
         `;
@@ -2149,7 +2152,7 @@
       if (!lbl || !window.QLAIAgent) return;
       const cfg = QLAIAgent.getAIConfig();
       lbl.textContent = (cfg.apiKey && cfg.apiKey.length > 10)
-        ? `Gemini AI: Đã kích hoạt (${cfg.model})`
+        ? `Gemini AI: Đã kích hoạt (${QLAdmin.escapeHTML(cfg.model)})`
         : 'Cấu hình Gemini AI (Đang dùng tách cục bộ)';
     }
 
@@ -2312,7 +2315,7 @@
         } else if (row.status === 'error') {
           badge = `<span class="badge badge-danger" title="${QLAdmin.escapeHTML(row.error)}">⚠ ${QLAdmin.escapeHTML((row.error || 'Lỗi').slice(0, 40))}</span>`;
         }
-        const catOpts = cats.map(c => `<option value="${c.id}" ${c.id === effCat ? 'selected' : ''}>${QLAdmin.escapeHTML(c.name)}</option>`).join('');
+        const catOpts = cats.map(c => `<option value="${QLAdmin.escapeHTML(c.id)}" ${c.id === effCat ? 'selected' : ''}>${QLAdmin.escapeHTML(c.name)}</option>`).join('');
         return `
           <tr>
             <td style="text-align:center;font-weight:700">${idx + 1}</td>
@@ -2469,7 +2472,7 @@
           const finalName = (ex && ex.name) || row.name;
           if (!finalName) return;
           const specItems = (ex && Array.isArray(ex.specItems)) ? ex.specItems : [];
-          const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${it.label}: ${it.valueText}` : it.valueText)).join('\n');
+          const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${QLAdmin.escapeHTML(it.label)}: ${QLAdmin.escapeHTML(it.valueText)}` : it.valueText)).join('\n');
           const so = buildShortAndOriginFromSpecs(specItems, finalName, ex && ex.origin);
           QLAdmin.DataStore.saveProduct({
             name: finalName,

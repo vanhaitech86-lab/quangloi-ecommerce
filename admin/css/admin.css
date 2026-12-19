@@ -1491,3 +1491,6 @@ textarea.form-control {
     background: #ffffff !important;
   }
 }
+
+/* Ẩn nội dung CRM khi chưa đăng nhập (chỉ hiện hộp đăng nhập) */
+html.ql-locked body > *:not(#admin-login-overlay):not(#toast-container) { visibility: hidden !important; }

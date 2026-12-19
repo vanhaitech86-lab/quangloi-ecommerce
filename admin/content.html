@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Nội Dung &amp; Giao Diện Web | Quảng Lợi Admin</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -373,7 +375,8 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     (function () {
       'use strict';
@@ -737,7 +740,7 @@
                   </label>
                 </div>
                 <div class="ratio-preview-banner ${isFull ? '' : 'mode-3d'}">
-                  <img src="${resolveImgAdmin(s.image)}" alt="Preview Banner ${idx + 1}">
+                  <img src="${QLAdmin.escapeHTML(resolveImgAdmin(s.image))}" alt="Preview Banner ${idx + 1}">
                   <span class="ratio-badge">${isFull ? 'Khung tỉ lệ chuẩn 1200 × 430 px (2.8:1)' : 'Khung ảnh 3D cắt nền 1000 × 600 px'}</span>
                 </div>
               </div>
@@ -826,7 +829,7 @@
               <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="delPromo(${idx})" ${cms.promoBanners.length <= 1 ? 'disabled' : ''}><i class="fa-solid fa-trash"></i> Xóa</button>
             </div>
             <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
-              <div class="img-thumb-box"><img src="${resolveImgAdmin(pb.image)}" alt=""></div>
+              <div class="img-thumb-box"><img src="${QLAdmin.escapeHTML(resolveImgAdmin(pb.image))}" alt=""></div>
               <div style="flex:1;min-width:260px" class="form-grid">
                 <div class="form-group">
                   <label class="form-label">Nhãn tag khuyến mại</label>
@@ -892,7 +895,7 @@
           const curProd = allProducts.find(p => p.id === curId);
           const listForSelect = curProd && !filtered.some(p => p.id === curId) ? [curProd, ...filtered] : filtered;
           const opts = listForSelect.slice(0, 260).map(p =>
-            `<option value="${p.id}" ${p.id === curId ? 'selected' : ''}>[${p.id}] ${QLAdmin.escapeHTML(p.name)} — ${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</option>`
+            `<option value="${QLAdmin.escapeHTML(p.id)}" ${p.id === curId ? 'selected' : ''}>[${QLAdmin.escapeHTML(p.id)}] ${QLAdmin.escapeHTML(p.name)} — ${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</option>`
           ).join('');
           return `
             <div style="border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#f8fafc">
@@ -900,7 +903,7 @@
               <select class="form-control" style="margin-bottom:10px" onchange="pickBestseller(${slot}, this.value)">${opts}</select>
               ${curProd ? `
                 <div style="display:flex;gap:10px;align-items:center;background:#fff;padding:8px;border-radius:8px;border:1px solid #e2e8f0">
-                  <img src="${resolveImgAdmin(curProd.image)}" style="width:54px;height:54px;object-fit:contain;border-radius:6px" alt="">
+                  <img src="${QLAdmin.escapeHTML(resolveImgAdmin(curProd.image))}" style="width:54px;height:54px;object-fit:contain;border-radius:6px" alt="">
                   <div style="min-width:0">
                     <div style="font-size:13px;font-weight:700;color:#0f172a">${QLAdmin.escapeHTML(curProd.name)}</div>
                     <div style="font-size:12.5px;font-weight:800;color:#dc2626;margin-top:2px">${curProd.price ? QLAdmin.formatVND(curProd.price) : 'Liên hệ báo giá'}</div>
@@ -923,7 +926,7 @@
               <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="delNews(${idx})" ${cms.newsItems.length <= 1 ? 'disabled' : ''}><i class="fa-solid fa-trash"></i> Xóa</button>
             </div>
             <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
-              <div class="img-thumb-box"><img src="${resolveImgAdmin(n.img)}" alt=""></div>
+              <div class="img-thumb-box"><img src="${QLAdmin.escapeHTML(resolveImgAdmin(n.img))}" alt=""></div>
               <div style="flex:1;min-width:260px" class="form-grid">
                 <div class="form-group">
                   <label class="form-label">Chuyên mục / Nhãn</label>
@@ -1127,15 +1130,15 @@
           if (!p) return '';
           return `
             <div class="rental-selected-row">
-              <img src="${resolveImgAdmin(p.image)}" alt="">
+              <img src="${QLAdmin.escapeHTML(resolveImgAdmin(p.image))}" alt="">
               <div style="flex:1;min-width:0">
                 <div style="font-size:13px;font-weight:700;color:#0f172a">${QLAdmin.escapeHTML(p.name)}</div>
-                <div style="font-size:11.5px;color:#64748b">${p.id} · ${QLAdmin.escapeHTML(p.brand || '')}</div>
+                <div style="font-size:11.5px;color:#64748b">${QLAdmin.escapeHTML(p.id)} · ${QLAdmin.escapeHTML(p.brand || '')}</div>
               </div>
               <div style="display:flex;gap:4px">
                 <button type="button" class="btn btn-sm btn-outline" onclick="moveRentalDev(${idx},-1)" ${idx === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
                 <button type="button" class="btn btn-sm btn-outline" onclick="moveRentalDev(${idx},1)" ${idx === selIds.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
-                <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="removeRentalDev('${id}')"><i class="fa-solid fa-xmark"></i></button>
+                <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="removeRentalDev('${QLAdmin.escapeJS(id)}')"><i class="fa-solid fa-xmark"></i></button>
               </div>
             </div>
           `;
@@ -1153,13 +1156,13 @@
           return `
             <div class="rental-cat-row">
               <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                <img src="${resolveImgAdmin(p.image)}" alt="">
+                <img src="${QLAdmin.escapeHTML(resolveImgAdmin(p.image))}" alt="">
                 <div style="min-width:0">
                   <div style="font-size:12.5px;font-weight:700;color:#0f172a">${QLAdmin.escapeHTML(p.name)}</div>
-                  <div style="font-size:11px;color:#64748b">${p.id} · ${QLAdmin.escapeHTML(p.category || '')}</div>
+                  <div style="font-size:11px;color:#64748b">${QLAdmin.escapeHTML(p.id)} · ${QLAdmin.escapeHTML(p.category || '')}</div>
                 </div>
               </div>
-              <button type="button" class="btn btn-sm ${added ? 'btn-outline' : 'btn-primary'}" onclick="toggleRentalDev('${p.id}')">
+              <button type="button" class="btn btn-sm ${added ? 'btn-outline' : 'btn-primary'}" onclick="toggleRentalDev('${QLAdmin.escapeJS(p.id)}')">
                 ${added ? '<i class="fa-solid fa-check"></i> Đã chọn' : '<i class="fa-solid fa-plus"></i> Thêm'}
               </button>
             </div>

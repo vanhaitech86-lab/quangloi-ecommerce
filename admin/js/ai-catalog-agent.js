@@ -33,19 +33,30 @@
     'cho-thue': 'Cho thuê máy photocopy'
   };
 
+  // BẢO MẬT: Gemini API Key KHÔNG còn lưu lâu dài trong localStorage (nơi dùng chung với mọi trang
+  // trên cùng tên miền github.io). Key chỉ giữ trong sessionStorage của tab hiện tại, tự xoá khi đóng tab.
+  const AI_KEY_SESSION = 'ql_ai_key';
   function getAIConfig() {
+    let cfg = { apiKey: '', model: 'gemini-2.5-flash' };
     try {
-      return Object.assign(
-        { apiKey: '', model: 'gemini-2.5-flash' },
-        JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}')
-      );
-    } catch (e) {
-      return { apiKey: '', model: 'gemini-2.5-flash' };
-    }
+      const stored = JSON.parse(localStorage.getItem(AI_CFG_KEY) || '{}') || {};
+      if (stored.apiKey) {
+        // Di chuyển key cũ ra khỏi localStorage
+        sessionStorage.setItem(AI_KEY_SESSION, stored.apiKey);
+        delete stored.apiKey;
+        localStorage.setItem(AI_CFG_KEY, JSON.stringify(stored));
+      }
+      cfg = Object.assign(cfg, stored);
+      cfg.apiKey = sessionStorage.getItem(AI_KEY_SESSION) || '';
+    } catch (e) { /* ignore */ }
+    return cfg;
   }
 
   function saveAIConfig(cfg) {
-    localStorage.setItem(AI_CFG_KEY, JSON.stringify(cfg));
+    const { apiKey, ...rest } = cfg || {};
+    localStorage.setItem(AI_CFG_KEY, JSON.stringify(rest));
+    if (apiKey) sessionStorage.setItem(AI_KEY_SESSION, apiKey);
+    else sessionStorage.removeItem(AI_KEY_SESSION);
   }
 
   function normStr(s) {
