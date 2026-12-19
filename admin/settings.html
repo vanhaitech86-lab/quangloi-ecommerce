@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cài Đặt Hệ Thống | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -330,7 +332,7 @@
                   <div style="font-size:11px;color:#15803d;margin-top:2px;">Tự động lọc mã độc HTML/JS ở mọi form & bảng dữ liệu</div>
                 </div>
                 <div style="padding:10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;">
-                  <div style="font-weight:700;font-size:12px;color:#166534;"><i class="fa-solid fa-check-circle"></i> Mã Hóa SHA-256 Salted</div>
+                  <div style="font-weight:700;font-size:12px;color:#166534;"><i class="fa-solid fa-check-circle"></i> Băm PBKDF2-SHA256 (muối riêng)</div>
                   <div style="font-size:11px;color:#15803d;margin-top:2px;">Mật khẩu Admin băm một chiều có Salt bảo mật</div>
                 </div>
                 <div style="padding:10px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;">
@@ -399,7 +401,7 @@
                   </div>
                   <div class="form-group">
                     <label class="form-label required">Mật khẩu khởi tạo</label>
-                    <input type="text" id="new-admin-pass" class="form-control" placeholder="Tối thiểu 6 ký tự..." value="QuangLoi@2026" required>
+                    <input type="password" id="new-admin-pass" class="form-control" placeholder="Tối thiểu 10 ký tự, có chữ và số" autocomplete="new-password" required>
                   </div>
                   <div class="form-group">
                     <label class="form-label">Email công vụ</label>
@@ -439,14 +441,14 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label required">Mật Khẩu Mới</label>
-                  <input type="password" id="pass-new" class="form-control" placeholder="Tối thiểu 6 ký tự..." required>
+                  <input type="password" id="pass-new" class="form-control" placeholder="Tối thiểu 10 ký tự, có chữ và số" autocomplete="new-password" required>
                 </div>
                 <div class="form-group">
                   <label class="form-label required">Xác Nhận Mật Khẩu Mới</label>
                   <input type="password" id="pass-confirm" class="form-control" placeholder="Nhập lại mật khẩu..." required>
                 </div>
                 <button type="submit" class="btn btn-danger" style="width: 100%; margin-top: 10px;">
-                  <i class="fa-solid fa-shield-halved"></i> Cập Nhật Mật Khẩu SHA-256
+                  <i class="fa-solid fa-shield-halved"></i> Cập Nhật Mật Khẩu
                 </button>
               </form>
             </div>
@@ -484,7 +486,8 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
@@ -551,7 +554,7 @@
             </div>
             <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
               <span class="badge ${isCurrent ? 'badge-info' : 'badge-success'}" style="font-size:10px;">${isCurrent ? 'Đang đăng nhập' : 'Hoạt động'}</span>
-              ${canDelete ? `<button type="button" class="btn btn-sm btn-danger" style="padding:2px 8px;font-size:10.5px;" onclick="handleDeleteAdmin('${QLAdmin.escapeHTML(a.username)}')"><i class="fa-solid fa-trash"></i> Xóa</button>` : ''}
+              ${canDelete ? `<button type="button" class="btn btn-sm btn-danger" style="padding:2px 8px;font-size:10.5px;" onclick="handleDeleteAdmin('${QLAdmin.escapeJS(a.username)}')"><i class="fa-solid fa-trash"></i> Xóa</button>` : ''}
             </div>
           </div>
         `;
@@ -577,7 +580,7 @@
       }).join('');
     }
 
-    function handleCreateAdmin(e) {
+    async function handleCreateAdmin(e) {
       e.preventDefault();
       const username = document.getElementById('new-admin-user').value.trim();
       const name = document.getElementById('new-admin-name').value.trim();
@@ -585,14 +588,13 @@
       const email = document.getElementById('new-admin-email').value.trim();
       const role = document.getElementById('new-admin-role').value;
 
-      const res = QLAdmin.DataStore.createAdminAccount({ username, name, password, email, role });
+      const res = await QLAdmin.DataStore.createAdminAccount({ username, name, password, email, role });
       if (!res.success) {
         QLAdmin.showToast('Lỗi tạo tài khoản', res.message, 'danger');
         return;
       }
       QLAdmin.showToast('Tạo tài khoản thành công', `Đã cấp tài khoản @${res.account.username} (${res.account.role})!`, 'success');
       document.getElementById('form-create-admin').reset();
-      document.getElementById('new-admin-pass').value = 'QuangLoi@2026';
       renderAdminAccounts();
       renderSecurityLogs();
     }
@@ -702,7 +704,7 @@
       QLAdmin.showToast('Thành công', 'Đã lưu cấu hình thông báo hệ thống!', 'success');
     }
 
-    function handleChangePassword(e) {
+    async function handleChangePassword(e) {
       e.preventDefault();
       const targetUser = document.getElementById('pass-account-select').value || 'admin';
       const cur = document.getElementById('pass-current').value;
@@ -713,19 +715,20 @@
         QLAdmin.showToast('Lỗi', 'Mật khẩu mới và xác nhận mật khẩu không khớp!', 'danger');
         return;
       }
-      if (n.length < 6) {
-        QLAdmin.showToast('Lỗi', 'Mật khẩu mới phải có tối thiểu 6 ký tự!', 'danger');
+      const policyErr = QLSec.checkPasswordPolicy(n);
+      if (policyErr) {
+        QLAdmin.showToast('Lỗi', policyErr, 'danger');
         return;
       }
 
-      const res = QLAdmin.DataStore.changeAdminPassword(targetUser, cur, n);
+      const res = await QLAdmin.DataStore.changeAdminPassword(targetUser, cur, n);
       if (!res.success) {
         QLAdmin.showToast('Lỗi xác thực', res.message, 'danger');
         renderSecurityLogs();
         return;
       }
 
-      QLAdmin.showToast('Thành công', `Đã cập nhật mật khẩu SHA-256 cho tài khoản @${targetUser}!`, 'success');
+      QLAdmin.showToast('Thành công', `Đã cập nhật mật khẩu (PBKDF2) cho tài khoản @${targetUser}!`, 'success');
       document.getElementById('form-change-password').reset();
       renderSecurityLogs();
     }

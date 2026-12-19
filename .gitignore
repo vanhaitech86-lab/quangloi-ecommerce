@@ -17,3 +17,7 @@ npm-debug.log
 
 chau-phong-tech/
 chauphong-tech-ecommerce-source.zip
+# Không commit file nén mã nguồn / bản sao lưu (lỗ hổng #10)
+*.zip
+*.rar
+*.7z

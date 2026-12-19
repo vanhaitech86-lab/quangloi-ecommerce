@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Đơn Hàng | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -326,7 +328,8 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     let activeEditingOrderId = null;
 
@@ -400,33 +403,33 @@
 
         return `
           <tr>
-            <td><strong style="color: var(--primary); font-family: monospace;">${o.id}</strong></td>
+            <td><strong style="color: var(--primary); font-family: monospace;">${QLAdmin.escapeHTML(o.id)}</strong></td>
             <td>
-              <div style="font-weight: 600;">${o.customerName}</div>
-              <div style="font-size: 11px; color: #64748b;">${o.company || 'Cá nhân'}</div>
+              <div style="font-weight: 600;">${QLAdmin.escapeHTML(o.customerName)}</div>
+              <div style="font-size: 11px; color: #64748b;">${QLAdmin.escapeHTML(o.company || 'Cá nhân')}</div>
             </td>
-            <td><span style="color: var(--primary); font-weight: 500;">${o.customerPhone}</span></td>
+            <td><span style="color: var(--primary); font-weight: 500;">${QLAdmin.escapeHTML(o.customerPhone)}</span></td>
             <td>
-              <div style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px;" title="${itemSummary}">
-                ${itemSummary}${moreCount}
+              <div style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px;" title="${QLAdmin.escapeHTML(itemSummary)}">
+                ${QLAdmin.escapeHTML(itemSummary)}${moreCount}
               </div>
               <div style="font-size: 11px; color: #64748b;">Tổng: <strong>${totalQty}</strong> sản phẩm</div>
             </td>
             <td><strong style="color: var(--accent-red); font-size: 14px;">${QLAdmin.formatVND(o.total)}</strong></td>
             <td>
-              <div style="font-size: 12px; font-weight: 500;">${o.paymentMethod || 'Chuyển khoản'}</div>
+              <div style="font-size: 12px; font-weight: 500;">${QLAdmin.escapeHTML(o.paymentMethod || 'Chuyển khoản')}</div>
               <div style="font-size: 11px; color: ${o.paymentStatus === 'Đã thanh toán' ? '#10b981' : '#f59e0b'};">
-                <i class="fa-solid fa-circle" style="font-size: 6px;"></i> ${o.paymentStatus || 'Chưa thanh toán'}
+                <i class="fa-solid fa-circle" style="font-size: 6px;"></i> ${QLAdmin.escapeHTML(o.paymentStatus || 'Chưa thanh toán')}
               </div>
             </td>
-            <td><span class="badge ${badgeClass}">${o.orderStatus}</span></td>
+            <td><span class="badge ${badgeClass}">${QLAdmin.escapeHTML(o.orderStatus)}</span></td>
             <td><span style="font-size: 12px; color: #64748b;">${QLAdmin.formatDate(o.createdAt)}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
-                <button class="btn-action" title="Quản lý & Cập nhật" onclick="openManageOrderModal('${o.id}')">
+                <button class="btn-action" title="Quản lý & Cập nhật" onclick="openManageOrderModal('${QLAdmin.escapeJS(o.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button class="btn-action delete" title="Xóa đơn" onclick="deleteOrder('${o.id}')">
+                <button class="btn-action delete" title="Xóa đơn" onclick="deleteOrder('${QLAdmin.escapeJS(o.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -446,8 +449,8 @@
       const itemsHtml = (order.items || []).map(i => `
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px;">
           <div>
-            <div style="font-weight: 600;">${i.name}</div>
-            <div style="font-size: 12px; color: #64748b;">Đơn giá: ${QLAdmin.formatVND(i.price)} x ${i.quantity} chiếc</div>
+            <div style="font-weight: 600;">${QLAdmin.escapeHTML(i.name)}</div>
+            <div style="font-size: 12px; color: #64748b;">Đơn giá: ${QLAdmin.formatVND(i.price)} x ${QLAdmin.escapeHTML(i.quantity)} chiếc</div>
           </div>
           <div style="font-weight: 700; color: #0f172a;">${QLAdmin.formatVND((i.price || 0) * (i.quantity || 1))}</div>
         </div>
@@ -457,18 +460,18 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
           <div>
             <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Người nhận hàng</div>
-            <div style="font-size: 15px; font-weight: 700; margin-top: 3px;">${order.customerName}</div>
-            <div style="font-size: 12px; color: #475569;">${order.company || ''}</div>
+            <div style="font-size: 15px; font-weight: 700; margin-top: 3px;">${QLAdmin.escapeHTML(order.customerName)}</div>
+            <div style="font-size: 12px; color: #475569;">${QLAdmin.escapeHTML(order.company || '')}</div>
             <div style="font-size: 13px; color: var(--primary); font-weight: 600; margin-top: 4px;">
-              <i class="fa-solid fa-phone"></i> ${order.customerPhone}
+              <i class="fa-solid fa-phone"></i> ${QLAdmin.escapeHTML(order.customerPhone)}
             </div>
-            ${order.customerEmail ? `<div style="font-size: 12px; color: #64748b;"><i class="fa-solid fa-envelope"></i> ${order.customerEmail}</div>` : ''}
+            ${order.customerEmail ? `<div style="font-size: 12px; color: #64748b;"><i class="fa-solid fa-envelope"></i> ${QLAdmin.escapeHTML(order.customerEmail)}</div>` : ''}
           </div>
           <div>
             <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Thông tin đơn hàng</div>
-            <div style="font-size: 12px; margin-top: 3px;"><strong>Địa chỉ:</strong> ${order.address || 'Tại showroom'}</div>
+            <div style="font-size: 12px; margin-top: 3px;"><strong>Địa chỉ:</strong> ${QLAdmin.escapeHTML(order.address || 'Tại showroom')}</div>
             <div style="font-size: 12px; margin-top: 3px;"><strong>Ngày đặt:</strong> ${QLAdmin.formatDate(order.createdAt)}</div>
-            <div style="font-size: 12px; margin-top: 3px;"><strong>Phương thức:</strong> ${order.paymentMethod || 'Chuyển khoản'}</div>
+            <div style="font-size: 12px; margin-top: 3px;"><strong>Phương thức:</strong> ${QLAdmin.escapeHTML(order.paymentMethod || 'Chuyển khoản')}</div>
           </div>
         </div>
 
@@ -540,8 +543,8 @@
       const products = QLAdmin.DataStore.getProducts();
       const select = document.getElementById('new-order-product-select');
       select.innerHTML = products.map(p => `
-        <option value="${p.id}" data-price="${p.price}" data-name="${p.name}">
-          ${p.name} - ${QLAdmin.formatVND(p.price)}
+        <option value="${QLAdmin.escapeHTML(p.id)}" data-price="${QLAdmin.escapeHTML(p.price)}" data-name="${QLAdmin.escapeHTML(p.name)}">
+          ${QLAdmin.escapeHTML(p.name)} - ${QLAdmin.formatVND(p.price)}
         </option>
       `).join('');
 
@@ -610,7 +613,7 @@
         o.company || '',
         o.customerPhone,
         o.address || '',
-        (o.items || []).map(i => `${i.name} (x${i.quantity})`).join('; '),
+        (o.items || []).map(i => `${QLAdmin.escapeHTML(i.name)} (x${QLAdmin.escapeHTML(i.quantity)})`).join('; '),
         o.total,
         o.paymentMethod || '',
         o.paymentStatus || '',

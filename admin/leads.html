@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Leads & Bán Hàng | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -385,7 +387,8 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     let currentViewMode = 'kanban';
     let draggedLeadId = null;
@@ -519,11 +522,11 @@
         card.addEventListener('click', () => openLeadDetailModal(l.id));
 
         card.innerHTML = `
-          <div class="lead-title">${l.name}</div>
-          <div class="lead-phone"><i class="fa-solid fa-phone"></i> ${l.phone}</div>
-          <div class="lead-product">${l.interestedProduct}</div>
+          <div class="lead-title">${QLAdmin.escapeHTML(l.name)}</div>
+          <div class="lead-phone"><i class="fa-solid fa-phone"></i> ${QLAdmin.escapeHTML(l.phone)}</div>
+          <div class="lead-product">${QLAdmin.escapeHTML(l.interestedProduct)}</div>
           <div class="lead-meta">
-            <span><i class="fa-solid fa-tag"></i> ${l.source}</span>
+            <span><i class="fa-solid fa-tag"></i> ${QLAdmin.escapeHTML(l.source)}</span>
             <span>${QLAdmin.formatDateShort(l.createdAt)}</span>
           </div>
         `;
@@ -553,30 +556,30 @@
 
         return `
           <tr>
-            <td><strong style="color: var(--primary); font-family: monospace;">${l.id}</strong></td>
+            <td><strong style="color: var(--primary); font-family: monospace;">${QLAdmin.escapeHTML(l.id)}</strong></td>
             <td>
-              <div style="font-weight: 600;">${l.name}</div>
-              <div style="font-size: 11px; color: #64748b;">${l.company || 'Cá nhân'}</div>
+              <div style="font-weight: 600;">${QLAdmin.escapeHTML(l.name)}</div>
+              <div style="font-size: 11px; color: #64748b;">${QLAdmin.escapeHTML(l.company || 'Cá nhân')}</div>
             </td>
-            <td><strong style="color: var(--primary); font-size: 13px;">${l.phone}</strong></td>
+            <td><strong style="color: var(--primary); font-size: 13px;">${QLAdmin.escapeHTML(l.phone)}</strong></td>
             <td>
-              <div style="max-width: 240px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${l.interestedProduct}">
-                ${l.interestedProduct}
+              <div style="max-width: 240px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${QLAdmin.escapeHTML(l.interestedProduct)}">
+                ${QLAdmin.escapeHTML(l.interestedProduct)}
               </div>
             </td>
-            <td><span style="font-size: 12px; font-weight: 500;">${l.source}</span></td>
-            <td><span class="badge ${badgeClass}">${l.stage}</span></td>
+            <td><span style="font-size: 12px; font-weight: 500;">${QLAdmin.escapeHTML(l.source)}</span></td>
+            <td><span class="badge ${badgeClass}">${QLAdmin.escapeHTML(l.stage)}</span></td>
             <td><span style="font-size: 12px; color: ${l.followUpDate ? '#b45309; font-weight:600;' : '#94a3b8'}">${l.followUpDate ? QLAdmin.formatDateShort(l.followUpDate) : '--'}</span></td>
             <td><span style="font-size: 12px; color: #64748b;">${QLAdmin.formatDateShort(l.createdAt)}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
-                <button class="btn-action" title="Chi tiết" onclick="openLeadDetailModal('${l.id}')">
+                <button class="btn-action" title="Chi tiết" onclick="openLeadDetailModal('${QLAdmin.escapeJS(l.id)}')">
                   <i class="fa-regular fa-eye"></i>
                 </button>
-                <button class="btn-action" title="Sửa" onclick="openLeadFormModal('${l.id}')">
+                <button class="btn-action" title="Sửa" onclick="openLeadFormModal('${QLAdmin.escapeJS(l.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button class="btn-action delete" title="Xóa" onclick="deleteLead('${l.id}')">
+                <button class="btn-action delete" title="Xóa" onclick="deleteLead('${QLAdmin.escapeJS(l.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -694,16 +697,16 @@
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f8fafc; padding: 16px; border-radius: 8px; margin-bottom: 20px;">
           <div>
             <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Khách hàng</div>
-            <div style="font-size: 16px; font-weight: 700; margin-top: 2px;">${l.name}</div>
-            <div style="font-size: 13px; color: #475569;">${l.company || 'Cá nhân'}</div>
+            <div style="font-size: 16px; font-weight: 700; margin-top: 2px;">${QLAdmin.escapeHTML(l.name)}</div>
+            <div style="font-size: 13px; color: #475569;">${QLAdmin.escapeHTML(l.company || 'Cá nhân')}</div>
             <div style="font-size: 13px; color: var(--primary); font-weight: 600; margin-top: 4px;">
-              <i class="fa-solid fa-phone"></i> ${l.phone}
+              <i class="fa-solid fa-phone"></i> ${QLAdmin.escapeHTML(l.phone)}
             </div>
-            ${l.email ? `<div style="font-size: 12px; color: #64748b;"><i class="fa-solid fa-envelope"></i> ${l.email}</div>` : ''}
+            ${l.email ? `<div style="font-size: 12px; color: #64748b;"><i class="fa-solid fa-envelope"></i> ${QLAdmin.escapeHTML(l.email)}</div>` : ''}
           </div>
           <div>
             <div style="font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700;">Thông tin cơ hội</div>
-            <div style="font-size: 12px; margin-top: 3px;"><strong>Nguồn:</strong> ${l.source}</div>
+            <div style="font-size: 12px; margin-top: 3px;"><strong>Nguồn:</strong> ${QLAdmin.escapeHTML(l.source)}</div>
             <div style="font-size: 12px; margin-top: 3px;"><strong>Ngày tiếp nhận:</strong> ${QLAdmin.formatDate(l.createdAt)}</div>
             <div style="font-size: 12px; margin-top: 3px;"><strong>Hạn follow-up:</strong> <span style="color:#b45309; font-weight:600;">${l.followUpDate ? QLAdmin.formatDateShort(l.followUpDate) : 'Chưa đặt hẹn'}</span></div>
           </div>
@@ -711,12 +714,12 @@
 
         <div style="background: #eff6ff; border-left: 4px solid var(--primary); padding: 14px 16px; border-radius: 6px; margin-bottom: 16px;">
           <div style="font-size: 11px; text-transform: uppercase; color: #1e40af; font-weight: 700;">Sản phẩm / Dịch vụ đang hỏi:</div>
-          <div style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-top: 2px;">${l.interestedProduct}</div>
+          <div style="font-size: 14px; font-weight: 700; color: #1e3a8a; margin-top: 2px;">${QLAdmin.escapeHTML(l.interestedProduct)}</div>
         </div>
 
         <div style="margin-bottom: 16px;">
           <label style="font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; display: block;">Thay đổi giai đoạn phễu:</label>
-          <select id="detail-stage-select" class="form-control" onchange="quickUpdateStage('${l.id}', this.value)" style="font-weight: 600;">
+          <select id="detail-stage-select" class="form-control" onchange="quickUpdateStage('${QLAdmin.escapeJS(l.id)}', this.value)" style="font-weight: 600;">
             <option value="Mới" ${l.stage === 'Mới' ? 'selected' : ''}>Mới tiếp nhận</option>
             <option value="Đang liên hệ" ${l.stage === 'Đang liên hệ' ? 'selected' : ''}>Đang liên hệ tư vấn</option>
             <option value="Đã báo giá" ${l.stage === 'Đã báo giá' ? 'selected' : ''}>Đã gửi bảng báo giá</option>
@@ -730,7 +733,7 @@
           <div style="font-size: 12px; font-weight: 700; color: #92400e; margin-bottom: 4px;">
             <i class="fa-solid fa-note-sticky"></i> Ghi chú trao đổi & nhu cầu:
           </div>
-          <p style="font-size: 13px; color: #78350f; white-space: pre-wrap; margin: 0;">${l.notes || 'Chưa có ghi chú'}</p>
+          <p style="font-size: 13px; color: #78350f; white-space: pre-wrap; margin: 0;">${QLAdmin.escapeHTML(l.notes || 'Chưa có ghi chú')}</p>
         </div>
       `;
 

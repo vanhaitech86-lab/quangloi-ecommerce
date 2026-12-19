@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Quản Lý Thiết Bị & Hợp Đồng Thuê | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -409,7 +411,8 @@
     </div>
   </div>
 
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     let activeHistoryDeviceId = null;
 
@@ -503,19 +506,19 @@
 
         return `
           <tr>
-            <td><strong style="color: var(--primary); font-family: monospace;">${d.id}</strong></td>
+            <td><strong style="color: var(--primary); font-family: monospace;">${QLAdmin.escapeHTML(d.id)}</strong></td>
             <td>
-              <div style="font-weight: 600; font-size: 13px;">${d.name}</div>
+              <div style="font-weight: 600; font-size: 13px;">${QLAdmin.escapeHTML(d.name)}</div>
               <div style="font-size: 11px; color: #64748b;">
-                <button class="btn btn-sm btn-secondary" style="padding: 2px 8px; font-size: 10px; margin-top: 3px;" onclick="openServiceHistoryModal('${d.id}')">
+                <button class="btn btn-sm btn-secondary" style="padding: 2px 8px; font-size: 10px; margin-top: 3px;" onclick="openServiceHistoryModal('${QLAdmin.escapeJS(d.id)}')">
                   <i class="fa-solid fa-wrench"></i> ${historyCount} lần bảo trì
                 </button>
               </div>
             </td>
-            <td><code style="background: #f1f5f9; padding: 3px 6px; border-radius: 4px; font-size: 12px; color: #0f172a;">${d.serial}</code></td>
+            <td><code style="background: #f1f5f9; padding: 3px 6px; border-radius: 4px; font-size: 12px; color: #0f172a;">${QLAdmin.escapeHTML(d.serial)}</code></td>
             <td>
-              <div style="font-weight: 600;">${d.customerName}</div>
-              <div style="font-size: 11px; color: #64748b;">${d.customerPhone || ''}</div>
+              <div style="font-weight: 600;">${QLAdmin.escapeHTML(d.customerName)}</div>
+              <div style="font-size: 11px; color: #64748b;">${QLAdmin.escapeHTML(d.customerPhone || '')}</div>
             </td>
             <td>
               <span class="badge ${d.type === 'Thuê' ? 'badge-primary' : 'badge-secondary'}">
@@ -530,16 +533,16 @@
                 ${d.warrantyExpiry ? `<div>BH: ${QLAdmin.formatDateShort(d.warrantyExpiry)}</div>` : ''}
               </div>
             </td>
-            <td><span class="badge ${statusBadge}">${d.status}</span></td>
+            <td><span class="badge ${statusBadge}">${QLAdmin.escapeHTML(d.status)}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
-                <button class="btn-action" title="Xem bảo trì" onclick="openServiceHistoryModal('${d.id}')">
+                <button class="btn-action" title="Xem bảo trì" onclick="openServiceHistoryModal('${QLAdmin.escapeJS(d.id)}')">
                   <i class="fa-solid fa-screwdriver-wrench"></i>
                 </button>
-                <button class="btn-action" title="Chỉnh sửa máy" onclick="openDeviceFormModal('${d.id}')">
+                <button class="btn-action" title="Chỉnh sửa máy" onclick="openDeviceFormModal('${QLAdmin.escapeJS(d.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button class="btn-action delete" title="Xóa thiết bị" onclick="deleteDevice('${d.id}')">
+                <button class="btn-action delete" title="Xóa thiết bị" onclick="deleteDevice('${QLAdmin.escapeJS(d.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -570,7 +573,7 @@
       const customers = QLAdmin.DataStore.getCustomers();
       const select = document.getElementById('device-customer-select');
       select.innerHTML = customers.map(c => `
-        <option value="${c.id}" data-name="${c.name}" data-phone="${c.phone}">${c.name} (${c.company || 'Cá nhân'}) - ${c.phone}</option>
+        <option value="${QLAdmin.escapeHTML(c.id)}" data-name="${QLAdmin.escapeHTML(c.name)}" data-phone="${QLAdmin.escapeHTML(c.phone)}">${QLAdmin.escapeHTML(c.name)} (${QLAdmin.escapeHTML(c.company || 'Cá nhân')}) - ${QLAdmin.escapeHTML(c.phone)}</option>
       `).join('');
 
       if (devId) {
@@ -679,13 +682,13 @@
         <div style="background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 16px; margin-bottom:10px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
             <div style="font-weight:700; color:var(--primary); font-size:13px;">
-              <i class="fa-solid fa-wrench"></i> ${item.type}
+              <i class="fa-solid fa-wrench"></i> ${QLAdmin.escapeHTML(item.type)}
             </div>
             <div style="font-size:12px; color:#64748b;">${QLAdmin.formatDateShort(item.date)}</div>
           </div>
-          <div style="font-size:12px; color:#334155; margin-bottom:6px;">${item.notes}</div>
+          <div style="font-size:12px; color:#334155; margin-bottom:6px;">${QLAdmin.escapeHTML(item.notes)}</div>
           <div style="display:flex; justify-content:space-between; font-size:11px; color:#64748b; border-top:1px dashed #f1f5f9; padding-top:4px;">
-            <span>Kỹ thuật viên: <strong>${item.technician || 'Quảng Lợi'}</strong></span>
+            <span>Kỹ thuật viên: <strong>${QLAdmin.escapeHTML(item.technician || 'Quảng Lợi')}</strong></span>
             <span>Chi phí: <strong style="color:var(--accent-red);">${item.cost ? QLAdmin.formatVND(item.cost) : 'Miễn phí'}</strong></span>
           </div>
         </div>

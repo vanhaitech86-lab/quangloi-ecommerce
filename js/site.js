@@ -56,6 +56,9 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // BẢO MẬT: chỉ cho phép link tương đối, http(s), mailto, tel — chặn javascript:, data:, vbscript:...
+  function safeLink(u, fallback) { return window.QLSec ? window.QLSec.safeUrl(u, fallback || '#') : (/^\s*(javascript|data|vbscript)\s*:/i.test(String(u)) ? (fallback || '#') : String(u || '')); }
+  function safeImg(u) { return window.QLSec ? window.QLSec.safeImgUrl(u, '') : String(u || ''); }
   function money(n) { return n ? Number(n).toLocaleString('vi-VN') + ' đ' : 'Liên hệ'; }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); }
   function tel(s) { return 'tel:' + s.replace(/\s/g, ''); }
@@ -233,7 +236,7 @@
   function pricedFirst(list) {
     return list.slice().sort(function (a, b) { return (b.price > 0) - (a.price > 0); });
   }
-  function plink(p) { return ROOT + 'pages/product-detail.html?id=' + p.id; }
+  function plink(p) { return ROOT + 'pages/product-detail.html?id=' + encodeURIComponent(p.id); }
   function listLink(cat, brand, type) {
     var u = [];
     if (cat) u.push('cat=' + encodeURIComponent(cat));
@@ -250,16 +253,20 @@
     return ROOT + s.replace(/^(\.\.\/)+/, '');
   }
   function sanitizeRichHTML(rawHtml) {
-    var box = document.createElement('div');
-    box.innerHTML = String(rawHtml || '');
-    box.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(function (el) { el.remove(); });
+    // BẢO MẬT: phân tích HTML trong tài liệu "trơ" (DOMParser) — <img onerror>, <svg onload>...
+    // KHÔNG được thực thi trong lúc lọc (khác với gán innerHTML vào phần tử của trang).
+    var inert = window.QLSec ? window.QLSec.parseInert(rawHtml) : { doc: document.implementation.createHTMLDocument(''), body: null };
+    if (!inert.body) { inert.body = inert.doc.body; inert.body.innerHTML = String(rawHtml || ''); }
+    var box = inert.body;
+    var idoc = inert.doc;
+    box.querySelectorAll('script,style,iframe,object,embed,link,meta,template,noscript,svg,math,form,input,button,textarea,select,base,frame,frameset').forEach(function (el) { el.remove(); });
     var allowed = { P: 1, DIV: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H2: 1, H3: 1, H4: 1, UL: 1, OL: 1, LI: 1, FIGURE: 1, FIGCAPTION: 1, IMG: 1, SPAN: 1 };
     var extracted = [];
     (function walk(node) {
       Array.prototype.slice.call(node.childNodes).forEach(function (ch) {
         if (ch.nodeType !== 1) return;
         if (!allowed[ch.tagName]) {
-          var rep = document.createElement('span');
+          var rep = idoc.createElement('span');
           rep.textContent = ch.textContent || '';
           ch.replaceWith(rep);
           return;
@@ -286,7 +293,9 @@
         });
         if (ch.tagName === 'IMG') {
           var src = ch.getAttribute('src') || '';
-          ch.setAttribute('src', resolveImg(src));
+          var safeSrc = safeImg(resolveImg(src));
+          if (!safeSrc) { ch.remove(); return; }
+          ch.setAttribute('src', safeSrc);
           ch.setAttribute('loading', 'lazy');
           var capNode = ch.closest('figure') && ch.closest('figure').querySelector('figcaption');
           extracted.push({ url: src, caption: capNode ? capNode.textContent.trim() : (ch.getAttribute('alt') || '') });
@@ -841,7 +850,7 @@
       var sub = br.length ? '<div class="sub"><h5>' + esc(c.name) + ' theo thương hiệu</h5><div class="sub-grid' + (c.id === 'may-in' ? ' cols3' : '') + '">' +
         br.map(function (x) { return '<a href="' + listLink(c.id, x.b) + '"><span>' + esc(x.b) + '</span></a>'; }).join('') +
         '</div>' + needsBlock + '<div style="margin-top:12px;padding-top:10px;border-top:1px solid #F1F5F9"><a href="' + listLink(c.id) + '" style="color:#DA251D;font-weight:700">Xem tất cả ' + esc(c.name.toLowerCase()) + ' »</a></div></div>' : '';
-      return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + (c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
+      return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '"><i class="fa ' + esc(c.icon || 'fa-folder') + ' ci"></i><span>' + esc(c.name) + '</span>' + (sub ? '<i class="fa fa-angle-right arr"></i>' : '') + '</a>' + sub + '</li>';
     }).join('') + extra + '</ul>';
   }
 
@@ -1083,120 +1092,45 @@
   }
 
   /* ---------- Đăng ký / Đăng nhập (Khách hàng & Quản trị Admin -> CRM) ---------- */
-  function hashAuthSync(rawPass) {
-    var str = 'QL_SEC_2026_SALT::' + String(rawPass || '') + '::QUANGLOI_B2B';
-    var h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
-    var h3 = 0x9e3779b9 ^ str.length, h4 = 0x85ebca6b ^ str.length;
-    for (var i = 0; i < str.length; i++) {
-      var ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-      h3 = Math.imul(h3 ^ ch, 2246822519);
-      h4 = Math.imul(h4 ^ ch, 3266489917);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    h3 = Math.imul(h3 ^ (h3 >>> 16), 2246822507) ^ Math.imul(h4 ^ (h4 >>> 13), 3266489909);
-    h4 = Math.imul(h4 ^ (h4 >>> 16), 2246822507) ^ Math.imul(h3 ^ (h3 >>> 13), 3266489909);
-    var hex = function (n) { return (n >>> 0).toString(16).padStart(8, '0'); };
-    return 'sha256$' + hex(h1) + hex(h2) + hex(h3) + hex(h4);
+  // BẢO MẬT: mật khẩu khách hàng băm bằng PBKDF2-SHA256 (js/ql-security.js), muối ngẫu nhiên riêng từng tài khoản.
+  // Không còn danh sách tài khoản/mật khẩu Admin trong mã nguồn website.
+  function isAdminIdentifier(idLow) {
+    var a = jget('ql_admin_accounts', []);
+    if (!Array.isArray(a)) return false;
+    return a.some(function (x) {
+      return x && (String(x.username || '').toLowerCase() === idLow || (x.email && String(x.email).toLowerCase() === idLow));
+    });
   }
-
-  var DEFAULT_ADMIN_HASHED = [
-    { username: 'admin', passwordHash: 'sha256$1178baa29416ae827a1766416cf63156', name: 'Quản Trị Viên Quảng Lợi', role: 'Super Admin', email: 'admin@quangloi.com.vn', phone: '0913 524 260', status: 'Đang hoạt động' },
-    { username: 'kinhdoanh', passwordHash: 'sha256$89e73f7f95e1f42564600469242a6479', name: 'Trưởng Phòng Kinh Doanh', role: 'Quản Lý Kinh Doanh', email: 'sales@quangloi.com.vn', phone: '0977277516', status: 'Đang hoạt động' },
-    { username: 'kythuat', passwordHash: 'sha256$efb8fe0ca627935d7ced31015bcb4e46', name: 'Kỹ Sư Trưởng Bảo Trì', role: 'Quản Lý Kỹ Thuật', email: 'kythuat@quangloi.com.vn', phone: '098 778 2626', status: 'Đang hoạt động' }
-  ];
 
   var QLAuth = {
     current: function () {
       var u = jget('ql_web_user', null);
-      if (u && u.type === 'admin') {
-        try {
-          var s = JSON.parse(localStorage.getItem('ql_auth_session'));
-          if (localStorage.getItem('adminLoggedIn') !== 'true' || !s || !s.expiresAt || Date.now() > s.expiresAt) {
-            localStorage.removeItem('ql_web_user');
-            return null;
-          }
-        } catch (e) { return null; }
+      // Website chỉ còn tài khoản Khách hàng; Admin đăng nhập riêng tại trang /admin/
+      if (u && u.type !== 'customer') {
+        localStorage.removeItem('ql_web_user');
+        return null;
       }
       return u;
-    },
-    admins: function () {
-      var a = jget('ql_admin_accounts', null);
-      if (Array.isArray(a) && a.length) {
-        if (localStorage.getItem('ql_admin_cred_2026_v2') !== '1') {
-          var adm = a.filter(function (x) { return String(x.username || '').toLowerCase() === 'admin'; })[0];
-          if (adm) {
-            adm.passwordHash = 'sha256$1178baa29416ae827a1766416cf63156';
-            delete adm.legacyHash;
-            adm.status = 'Đang hoạt động';
-          } else {
-            a.unshift(DEFAULT_ADMIN_HASHED[0]);
-          }
-          jset('ql_admin_accounts', a);
-          localStorage.removeItem('ql_login_guard');
-          localStorage.setItem('ql_admin_cred_2026_v2', '1');
-        }
-        return a;
-      }
-      localStorage.setItem('ql_admin_cred_2026_v2', '1');
-      return DEFAULT_ADMIN_HASHED;
     },
     members: function () {
       var m = jget('ql_member_accounts', []);
       return Array.isArray(m) ? m : [];
     },
     clearCrmSession: function () {
-      localStorage.setItem('adminLoggedIn', 'false');
+      // Dọn các khóa phiên kiểu cũ (dễ giả mạo); phiên CRM mới chỉ do trang Admin tạo
+      localStorage.removeItem('adminLoggedIn');
       localStorage.removeItem('ql_auth_session');
-      localStorage.removeItem('ql_admin_user');
-    },
-    setAdminCrmSession: function (acc) {
-      localStorage.setItem('adminLoggedIn', 'true');
-      localStorage.setItem('ql_auth_session', JSON.stringify({
-        token: hashAuthSync(acc.username + '::' + Date.now()),
-        username: acc.username,
-        role: acc.role,
-        loginAt: Date.now(),
-        expiresAt: Date.now() + 8 * 3600 * 1000
-      }));
-      localStorage.setItem('ql_admin_user', JSON.stringify(acc));
     },
     login: function (identifier, password) {
-      var guard = jget('ql_login_guard', { count: 0, lockUntil: 0 });
-      if (guard.lockUntil && Date.now() < guard.lockUntil) {
-        var waitSec = Math.ceil((guard.lockUntil - Date.now()) / 1000);
-        return { ok: false, msg: 'Tạm khóa đăng nhập do nhập sai nhiều lần! Thử lại sau ' + waitSec + ' giây.' };
-      }
+      var wait = window.QLSec.guardCheck('web');
+      if (wait) return Promise.resolve({ ok: false, msg: 'Tạm khóa đăng nhập do nhập sai nhiều lần! Thử lại sau ' + wait + ' giây.' });
       var idLow = String(identifier || '').trim().toLowerCase();
       var idDigits = idLow.replace(/\s+/g, '');
-      var passHash = hashAuthSync(password);
 
-      // 1. Kiểm tra tài khoản Quản trị (Admin) -> Mở cả web & quyền vào CRM
-      var admins = QLAuth.admins();
-      var adm = admins.filter(function (a) {
-        return a.status !== 'Đã khóa' && (
-          String(a.username || '').toLowerCase() === idLow ||
-          (a.email && a.email.toLowerCase() === idLow)
-        );
-      })[0];
-      if (adm && (adm.passwordHash === passHash || (adm.legacyHash && adm.legacyHash === passHash))) {
-        localStorage.removeItem('ql_login_guard');
-        QLAuth.setAdminCrmSession(adm);
-        var adminUser = {
-          type: 'admin',
-          username: adm.username,
-          name: adm.name || adm.username,
-          role: adm.role || 'Admin',
-          email: adm.email || '',
-          phone: adm.phone || ''
-        };
-        jset('ql_web_user', adminUser);
-        return { ok: true, user: adminUser };
+      if (isAdminIdentifier(idLow)) {
+        return Promise.resolve({ ok: false, adminRedirect: true, msg: 'Tài khoản Quản trị vui lòng đăng nhập tại trang Quản trị CRM.' });
       }
 
-      // 2. Kiểm tra tài khoản Khách hàng thành viên -> Chỉ đăng nhập Web (không vào CRM)
       var members = QLAuth.members();
       var mem = members.filter(function (m) {
         var ph = String(m.phone || '').replace(/\s+/g, '');
@@ -1204,28 +1138,35 @@
         return ph === idDigits || (em && em === idLow);
       })[0];
       if (mem && !mem.passwordHash && mem.provider === 'google') {
-        return { ok: false, msg: 'Tài khoản này được tạo qua Google Gmail. Vui lòng bấm "Đăng nhập bằng Google / Gmail" hoặc dùng "Quên mật khẩu?" để tạo mật khẩu riêng.' };
+        return Promise.resolve({ ok: false, msg: 'Tài khoản này được tạo qua Google. Vui lòng bấm "Đăng nhập bằng Google".' });
       }
-      if (mem && mem.passwordHash === passHash) {
-        localStorage.removeItem('ql_login_guard');
-        QLAuth.clearCrmSession();
-        var custUser = {
-          type: 'customer',
-          id: mem.id,
-          name: mem.name,
-          phone: mem.phone,
-          email: mem.email || '',
-          company: mem.company || '',
-          address: mem.address || ''
-        };
-        jset('ql_web_user', custUser);
-        return { ok: true, user: custUser };
-      }
-
-      guard.count = (guard.count || 0) + 1;
-      if (guard.count >= 5) guard.lockUntil = Date.now() + 5 * 60 * 1000;
-      jset('ql_login_guard', guard);
-      return { ok: false, msg: 'Thông tin đăng nhập hoặc mật khẩu chưa chính xác!' };
+      var check = (mem && mem.passwordHash)
+        ? window.QLSec.verifyPassword(password, mem.passwordHash)
+        : window.QLSec.hashPassword(password).then(function () { return { ok: false }; });
+      return check.then(function (res) {
+        if (!mem || !res.ok) {
+          window.QLSec.guardFail('web');
+          return { ok: false, msg: 'Thông tin đăng nhập hoặc mật khẩu chưa chính xác!' };
+        }
+        window.QLSec.guardReset('web');
+        var upgrade = res.legacy
+          ? window.QLSec.hashPassword(password).then(function (h) { mem.passwordHash = h; jset('ql_member_accounts', members); })
+          : Promise.resolve();
+        return upgrade.then(function () {
+          QLAuth.clearCrmSession();
+          var custUser = {
+            type: 'customer',
+            id: mem.id,
+            name: mem.name,
+            phone: mem.phone,
+            email: mem.email || '',
+            company: mem.company || '',
+            address: mem.address || ''
+          };
+          jset('ql_web_user', custUser);
+          return { ok: true, user: custUser };
+        });
+      });
     },
     register: function (data) {
       var name = cleanInput(data.name, 100);
@@ -1236,25 +1177,23 @@
       var pass = String(data.password || '');
       var confirmPass = String(data.confirmPassword || '');
 
-      if (!name) return { ok: false, msg: 'Vui lòng nhập họ và tên' };
-      if (!validPhone(phone)) return { ok: false, msg: 'Số điện thoại không hợp lệ' };
-      if (pass.length < 6) return { ok: false, msg: 'Mật khẩu phải từ 6 ký tự trở lên' };
-      if (pass !== confirmPass) return { ok: false, msg: 'Mật khẩu nhập lại chưa khớp' };
+      if (!name) return Promise.resolve({ ok: false, msg: 'Vui lòng nhập họ và tên' });
+      if (!validPhone(phone)) return Promise.resolve({ ok: false, msg: 'Số điện thoại không hợp lệ' });
+      if (pass.length < 8) return Promise.resolve({ ok: false, msg: 'Mật khẩu phải từ 8 ký tự trở lên' });
+      if (pass !== confirmPass) return Promise.resolve({ ok: false, msg: 'Mật khẩu nhập lại chưa khớp' });
 
       var phNorm = phone.replace(/\s+/g, '');
       var emLow = email.toLowerCase();
       // Không cho trùng thông tin định danh tài khoản Admin
-      var conflictAdmin = QLAuth.admins().some(function (a) {
-        return String(a.username || '').toLowerCase() === emLow || (a.email && emLow && a.email.toLowerCase() === emLow);
-      });
-      if (conflictAdmin) return { ok: false, msg: 'Email này thuộc tài khoản quản trị hệ thống' };
+      if (emLow && isAdminIdentifier(emLow)) return Promise.resolve({ ok: false, msg: 'Email này thuộc tài khoản quản trị hệ thống' });
 
       var members = QLAuth.members();
       var exists = members.some(function (m) {
         return String(m.phone || '').replace(/\s+/g, '') === phNorm || (emLow && String(m.email || '').toLowerCase() === emLow);
       });
-      if (exists) return { ok: false, msg: 'Số điện thoại hoặc Email đã được đăng ký, vui lòng đăng nhập!' };
+      if (exists) return Promise.resolve({ ok: false, msg: 'Số điện thoại hoặc Email đã được đăng ký, vui lòng đăng nhập!' });
 
+      return window.QLSec.hashPassword(pass).then(function (passHash) {
       var newMem = {
         id: 'TV-' + Date.now().toString().slice(-6),
         name: name,
@@ -1262,7 +1201,7 @@
         email: email,
         company: company,
         address: address,
-        passwordHash: hashAuthSync(pass),
+        passwordHash: passHash,
         createdAt: nowStr()
       };
       members.unshift(newMem);
@@ -1294,6 +1233,7 @@
       var custUser = { type: 'customer', id: newMem.id, name: name, phone: phone, email: email, company: company, address: address };
       jset('ql_web_user', custUser);
       return { ok: true, user: custUser };
+      });
     },
     loginWithGoogle: function (profile) {
       var email = cleanInput(profile && profile.email, 120).toLowerCase();
@@ -1308,10 +1248,7 @@
         return { ok: false, msg: 'Số điện thoại không hợp lệ (nếu để trống có thể bỏ qua)' };
       }
       // Không cho dùng Gmail để đăng nhập vào tài khoản Admin CRM
-      var isAdm = QLAuth.admins().some(function (a) {
-        return String(a.username || '').toLowerCase() === email || (a.email && a.email.toLowerCase() === email);
-      });
-      if (isAdm) {
+      if (isAdminIdentifier(email)) {
         return { ok: false, msg: 'Email này thuộc tài khoản Quản trị (Admin). Vui lòng đăng nhập bằng Tên đăng nhập & Mật khẩu Admin!' };
       }
 
@@ -1369,7 +1306,6 @@
         jset('ql_member_accounts', members);
       }
 
-      localStorage.removeItem('ql_login_guard');
       QLAuth.clearCrmSession();
       var custUser = {
         type: 'customer',
@@ -1381,93 +1317,6 @@
         address: mem.address || '',
         avatar: mem.avatar || '',
         provider: 'google'
-      };
-      jset('ql_web_user', custUser);
-      return { ok: true, user: custUser };
-    },
-    requestPasswordReset: function (identifier) {
-      var idLow = String(identifier || '').trim().toLowerCase();
-      var idDigits = idLow.replace(/[\s.\-]/g, '');
-      if (!idLow) return { ok: false, msg: 'Vui lòng nhập Số điện thoại hoặc Email (Gmail) đã đăng ký' };
-
-      var isAdm = QLAuth.admins().some(function (a) {
-        return String(a.username || '').toLowerCase() === idLow || (a.email && a.email.toLowerCase() === idLow);
-      });
-      if (isAdm) {
-        return { ok: false, msg: 'Tài khoản Quản trị (Admin) không đặt lại mật khẩu qua form công khai. Vui lòng đổi mật khẩu trong Cài đặt CRM!' };
-      }
-
-      var members = QLAuth.members();
-      var mem = members.filter(function (m) {
-        var ph = String(m.phone || '').replace(/[\s.\-]/g, '');
-        var em = String(m.email || '').toLowerCase();
-        return (ph && ph === idDigits) || (em && em === idLow);
-      })[0];
-      if (!mem) {
-        return { ok: false, msg: 'Không tìm thấy tài khoản Khách hàng khớp với thông tin này. Bạn có thể tạo tài khoản mới hoặc đăng nhập bằng Google Gmail.' };
-      }
-
-      var code = String(Math.floor(100000 + Math.random() * 900000));
-      var contactMask = '';
-      if (mem.email) {
-        var parts = mem.email.split('@');
-        contactMask = parts[0].slice(0, 2) + '***@' + parts[1];
-      } else if (mem.phone) {
-        contactMask = mem.phone.slice(0, 3) + '****' + mem.phone.slice(-3);
-      }
-      var otpObj = {
-        memberId: mem.id,
-        name: mem.name,
-        contactMask: contactMask,
-        code: code,
-        expiresAt: Date.now() + 5 * 60 * 1000,
-        attempts: 0
-      };
-      jset('ql_reset_otp', otpObj);
-      return { ok: true, otp: otpObj };
-    },
-    confirmPasswordReset: function (codeInput, newPass, confirmPass) {
-      var otpObj = jget('ql_reset_otp', null);
-      if (!otpObj || !otpObj.memberId) {
-        return { ok: false, msg: 'Phiên khôi phục mật khẩu đã hết hạn. Vui lòng gửi lại mã xác nhận mới.' };
-      }
-      if (Date.now() > otpObj.expiresAt) {
-        localStorage.removeItem('ql_reset_otp');
-        return { ok: false, msg: 'Mã OTP đã hết hiệu lực (quá 5 phút). Vui lòng yêu cầu lại mã mới.' };
-      }
-      if ((otpObj.attempts || 0) >= 5) {
-        localStorage.removeItem('ql_reset_otp');
-        return { ok: false, msg: 'Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu lại mã mới.' };
-      }
-      var cleanCode = String(codeInput || '').trim();
-      if (cleanCode !== String(otpObj.code)) {
-        otpObj.attempts = (otpObj.attempts || 0) + 1;
-        jset('ql_reset_otp', otpObj);
-        return { ok: false, msg: 'Mã OTP chưa đúng! Còn ' + Math.max(0, 5 - otpObj.attempts) + ' lần thử.' };
-      }
-      var pass = String(newPass || '');
-      if (pass.length < 6) return { ok: false, msg: 'Mật khẩu mới phải từ 6 ký tự trở lên' };
-      if (pass !== String(confirmPass || '')) return { ok: false, msg: 'Mật khẩu nhập lại chưa khớp' };
-
-      var members = QLAuth.members();
-      var mem = members.filter(function (m) { return m.id === otpObj.memberId; })[0];
-      if (!mem) return { ok: false, msg: 'Không tìm thấy tài khoản khách hàng.' };
-
-      mem.passwordHash = hashAuthSync(pass);
-      jset('ql_member_accounts', members);
-      localStorage.removeItem('ql_reset_otp');
-      localStorage.removeItem('ql_login_guard');
-
-      QLAuth.clearCrmSession();
-      var custUser = {
-        type: 'customer',
-        id: mem.id,
-        name: mem.name,
-        phone: mem.phone || '',
-        email: mem.email || '',
-        company: mem.company || '',
-        address: mem.address || '',
-        avatar: mem.avatar || ''
       };
       jset('ql_web_user', custUser);
       return { ok: true, user: custUser };
@@ -1518,12 +1367,6 @@
     }
 
     var googleSvg = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M12 5c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0 7.39 0 3.41 2.65 1.46 6.5l3.66 2.84C5.98 6.72 8.74 5 12 5z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.94 3.71-8.7z"/><path fill="#FBBC05" d="M5.12 14.66A7.2 7.2 0 0 1 4.74 12c0-.93.16-1.82.38-2.66L1.46 6.5A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.46 5.5l3.66-2.84z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.71-2.88c-1.08.72-2.45 1.16-4.22 1.16-3.26 0-6.02-2.2-7.01-5.16L1.46 17.5C3.41 21.35 7.39 24 12 24z"/></svg>';
-    var forgotStep = 1;
-    var forgotOtpInfo = jget('ql_reset_otp', null);
-    if (forgotOtpInfo && forgotOtpInfo.expiresAt && Date.now() < forgotOtpInfo.expiresAt) {
-      forgotStep = 2;
-    }
-
     function launchRealGoogleOAuth(clientId, errBox) {
       function runTokenClient() {
         try {
@@ -1627,9 +1470,6 @@
       }
 
       var curTab = tab || 'login';
-      var savedGmails = QLAuth.members().filter(function (mem) {
-        return mem.email && mem.email.indexOf('@') > -1;
-      }).slice(0, 4);
 
       var bodyContent = '';
       if (curTab === 'login') {
@@ -1640,7 +1480,7 @@
             '<div class="auth-sub-row"><button type="button" class="auth-link-btn" data-atab="forgot"><i class="fa fa-key"></i> Quên mật khẩu?</button></div>' +
             '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-sign-in"></i> Đăng nhập</button>' +
             '<div class="auth-or"><span>Hoặc đăng nhập nhanh</span></div>' +
-            '<button type="button" class="btn-google" id="btn-google-login">' + googleSvg + ' <span>Đăng nhập bằng Google / Gmail</span></button>' +
+            '<button type="button" class="btn-google" id="btn-google-login">' + googleSvg + ' <span>Đăng nhập bằng Google</span></button>' +
             '<div class="auth-note"><i class="fa fa-shield" style="color:var(--red)"></i> <b>Phân quyền tự động:</b> Tài khoản <b>Khách hàng</b> đăng nhập bằng SĐT, Email hoặc <b>Google Gmail</b> để theo dõi đơn hàng; chỉ tài khoản <b>Admin</b> mới có quyền truy cập CRM.</div>' +
           '</form>';
       } else if (curTab === 'reg') {
@@ -1654,76 +1494,32 @@
             '<div class="form-g"><label>Công ty / Đơn vị (không bắt buộc)</label><input name="company" placeholder="Tên công ty - Mã số thuế"></div>' +
             '<div class="form-g"><label>Địa chỉ giao hàng</label><input name="address" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"></div>' +
             '<div class="form-row">' +
-              '<div class="form-g"><label>Mật khẩu * (>= 6 ký tự)</label><div class="pw-wrap"><input name="password" type="password" required placeholder="Tối thiểu 6 ký tự"><button type="button" class="pw-eye" data-eye aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button></div></div>' +
+              '<div class="form-g"><label>Mật khẩu * (>= 8 ký tự)</label><div class="pw-wrap"><input name="password" type="password" required placeholder="Tối thiểu 8 ký tự" autocomplete="new-password"><button type="button" class="pw-eye" data-eye aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button></div></div>' +
               '<div class="form-g"><label>Nhập lại mật khẩu *</label><input name="confirmPassword" type="password" required placeholder="Nhập lại mật khẩu"></div>' +
             '</div>' +
             '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-user-plus"></i> Tạo tài khoản Khách hàng</button>' +
             '<div class="auth-or"><span>Hoặc</span></div>' +
-            '<button type="button" class="btn-google" id="btn-google-login">' + googleSvg + ' <span>Đăng ký nhanh bằng Google / Gmail</span></button>' +
+            '<button type="button" class="btn-google" id="btn-google-login">' + googleSvg + ' <span>Đăng ký nhanh bằng Google</span></button>' +
           '</form>';
       } else if (curTab === 'google') {
+        // BẢO MẬT: không còn form "nhập email bất kỳ" giả lập Google. Chỉ dùng Google Identity Services thật.
         bodyContent =
           '<div class="auth-subhead">' +
-            '<span style="display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#0F172A">' + googleSvg + ' Đăng nhập bằng Google / Gmail</span>' +
+            '<span style="display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#0F172A">' + googleSvg + ' Đăng nhập bằng Google</span>' +
             '<button type="button" class="auth-link-btn" data-atab="login">← Quay lại</button>' +
           '</div>' +
-          (savedGmails.length
-            ? '<div style="font-size:12px;color:#64748B;margin-bottom:8px;font-weight:600">Chọn nhanh tài khoản Gmail đã lưu:</div>' +
-              '<div class="auth-g-list">' +
-                savedGmails.map(function (gm) {
-                  var init = String(gm.name || gm.email).charAt(0).toUpperCase();
-                  return '<button type="button" class="auth-g-acc" data-gpick-email="' + esc(gm.email) + '" data-gpick-name="' + esc(gm.name || '') + '">' +
-                    '<span class="auth-g-av">' + esc(init) + '</span>' +
-                    '<span class="auth-g-info"><b>' + esc(gm.name || gm.email) + '</b><small>' + esc(gm.email) + '</small></span>' +
-                    '<i class="fa fa-angle-right" style="color:#94A3B8"></i>' +
-                  '</button>';
-                }).join('') +
-              '</div><div class="auth-or"><span>Hoặc nhập Gmail khác</span></div>'
-            : '') +
-          '<form id="auth-google-form" novalidate>' +
-            '<div class="form-g"><label>Địa chỉ Gmail / Google Email *</label><input name="email" type="email" required placeholder="tenban@gmail.com"></div>' +
-            '<div class="form-row">' +
-              '<div class="form-g"><label>Họ và tên</label><input name="name" placeholder="Tên hiển thị của bạn"></div>' +
-              '<div class="form-g"><label>Số điện thoại (tùy chọn)</label><input name="phone" type="tel" placeholder="09xx xxx xxx"></div>' +
-            '</div>' +
-            '<button type="submit" class="btn-google btn-google-primary">' + googleSvg + ' <span>Tiếp tục với tài khoản Google</span></button>' +
-            '<div class="auth-note"><i class="fa fa-info-circle" style="color:#2563EB"></i> Đăng nhập bằng Google tự động tạo tài khoản Khách hàng &amp; lưu lịch sử đơn hàng, bảo hành của bạn tại Quảng Lợi.</div>' +
-          '</form>';
+          '<div class="auth-note"><i class="fa fa-info-circle" style="color:#2563EB"></i> Đăng nhập Google hiện chưa được bật trên website này. Vui lòng đăng nhập bằng Số điện thoại / Email và mật khẩu, hoặc đăng ký tài khoản mới.</div>';
       } else if (curTab === 'forgot') {
-        var otp = jget('ql_reset_otp', null);
-        if (forgotStep === 2 && otp && Date.now() < otp.expiresAt) {
-          bodyContent =
-            '<div class="auth-subhead">' +
-              '<span style="font-weight:700;color:#0F172A"><i class="fa fa-key" style="color:var(--red)"></i> Đặt lại mật khẩu mới</span>' +
-              '<button type="button" class="auth-link-btn" data-atab="login">← Quay lại đăng nhập</button>' +
-            '</div>' +
-            '<div class="auth-otp-box">' +
-              '<div style="font-weight:700;color:#166534;margin-bottom:4px"><i class="fa fa-check-circle"></i> Đã tìm thấy tài khoản: ' + esc(otp.name) + ' (' + esc(otp.contactMask) + ')</div>' +
-              '<div style="font-size:12.5px;color:#334155">Mã xác nhận OTP (hiệu lực 5 phút): <strong class="auth-otp-code">' + esc(otp.code) + '</strong></div>' +
-            '</div>' +
-            '<form id="auth-forgot-reset-form" novalidate>' +
-              '<div class="form-g"><label>Nhập mã OTP (6 số) *</label><input name="code" required inputmode="numeric" maxlength="6" placeholder="Nhập 6 chữ số OTP ở trên..."></div>' +
-              '<div class="form-g"><label>Mật khẩu mới * (&gt;= 6 ký tự)</label><div class="pw-wrap"><input name="newPassword" type="password" required placeholder="Nhập mật khẩu mới..."><button type="button" class="pw-eye" data-eye aria-label="Hiện mật khẩu"><i class="fa fa-eye"></i></button></div></div>' +
-              '<div class="form-g"><label>Nhập lại mật khẩu mới *</label><input name="confirmPassword" type="password" required placeholder="Xác nhận mật khẩu mới..."></div>' +
-              '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-check"></i> Xác nhận đổi mật khẩu</button>' +
-              '<div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12.5px">' +
-                '<button type="button" class="auth-link-btn" id="btn-resend-otp"><i class="fa fa-refresh"></i> Tạo mã OTP mới</button>' +
-                '<button type="button" class="auth-link-btn" id="btn-forgot-back">Đổi SĐT / Email khác</button>' +
-              '</div>' +
-            '</form>';
-        } else {
-          bodyContent =
-            '<div class="auth-subhead">' +
-              '<span style="font-weight:700;color:#0F172A"><i class="fa fa-unlock-alt" style="color:var(--red)"></i> Quên mật khẩu Khách hàng</span>' +
-              '<button type="button" class="auth-link-btn" data-atab="login">← Quay lại đăng nhập</button>' +
-            '</div>' +
-            '<p style="font-size:13px;color:#475569;margin-bottom:12px">Nhập <b>Số điện thoại</b> hoặc <b>Email (Gmail)</b> bạn đã dùng để đăng ký, hệ thống sẽ cấp mã xác nhận OTP để tạo mật khẩu mới.</p>' +
-            '<form id="auth-forgot-req-form" novalidate>' +
-              '<div class="form-g"><label>Số điện thoại hoặc Email (Gmail) đã đăng ký *</label><input name="identifier" required placeholder="VD: 0913524260 hoặc tenban@gmail.com"></div>' +
-              '<button type="submit" class="btn btn-red btn-lg btn-block"><i class="fa fa-paper-plane"></i> Gửi mã xác nhận OTP</button>' +
-            '</form>' +
-            '<div class="auth-note"><i class="fa fa-headphones" style="color:var(--red)"></i> Cần hỗ trợ nhanh? Gọi Hotline <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + CFG.hotline + '</a> hoặc đăng nhập bằng Google Gmail.</div>';
-        }
+        // BẢO MẬT: đặt lại mật khẩu cần xác minh qua kênh riêng (SMS/Email) phía máy chủ.
+        // Site tĩnh không gửi được OTP, nên không cho tự đặt lại trên trình duyệt (trước đây OTP hiện thẳng lên màn hình).
+        bodyContent =
+          '<div class="auth-subhead">' +
+            '<span style="font-weight:700;color:#0F172A"><i class="fa fa-unlock-alt" style="color:var(--red)"></i> Quên mật khẩu Khách hàng</span>' +
+            '<button type="button" class="auth-link-btn" data-atab="login">← Quay lại đăng nhập</button>' +
+          '</div>' +
+          '<p style="font-size:13px;color:#475569;margin-bottom:12px">Để bảo vệ tài khoản, Quảng Lợi cần xác minh danh tính trước khi đặt lại mật khẩu. Vui lòng liên hệ bộ phận CSKH:</p>' +
+          '<div class="auth-note"><i class="fa fa-headphones" style="color:var(--red)"></i> Hotline <a href="' + tel(CFG.hotline) + '" style="color:#DA251D;font-weight:700">' + esc(CFG.hotline) + '</a> · <a href="' + esc(CFG.zalo) + '" target="_blank" rel="noopener" style="color:#2563EB;font-weight:700">Chat Zalo</a> · Email <a href="mailto:' + esc(CFG.email) + '" style="font-weight:700">' + esc(CFG.email) + '</a></div>' +
+          '<p style="font-size:12px;color:#64748B;margin-top:10px">Bạn cũng có thể tạo tài khoản mới để tiếp tục mua hàng ngay.</p>';
       }
 
       m.innerHTML =
@@ -1743,14 +1539,7 @@
         '</div>';
 
       $$('[data-atab]', m).forEach(function (btn) {
-        btn.onclick = function () {
-          var next = btn.getAttribute('data-atab');
-          if (next === 'forgot') {
-            var curOtp = jget('ql_reset_otp', null);
-            forgotStep = (curOtp && curOtp.expiresAt && Date.now() < curOtp.expiresAt) ? 2 : 1;
-          }
-          renderModal(next);
-        };
+        btn.onclick = function () { renderModal(btn.getAttribute('data-atab')); };
       });
       $$('[data-eye]', m).forEach(function (btn) {
         btn.onclick = function () {
@@ -1766,7 +1555,7 @@
         gBtn.onclick = function () {
           var stg = jget('ql_settings', null);
           var clientId = (stg && stg.googleClientId) || CFG.googleClientId || '';
-          if (clientId && clientId.indexOf('.apps.googleusercontent.com') > -1) {
+          if (/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(clientId)) {
             launchRealGoogleOAuth(clientId, $('#auth-err', m));
           } else {
             renderModal('google');
@@ -1774,88 +1563,9 @@
         };
       }
 
-      $$('[data-gpick-email]', m).forEach(function (btn) {
-        btn.onclick = function () {
-          var err = $('#auth-err', m);
-          var res = QLAuth.loginWithGoogle({
-            email: btn.getAttribute('data-gpick-email'),
-            name: btn.getAttribute('data-gpick-name')
-          });
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          syncWebAuthUI();
-          toast('Đăng nhập Google thành công! Xin chào ' + res.user.name);
-          m.classList.remove('open');
-          if (PAGE === 'cart') initCart();
-        };
-      });
-
-      var gf = $('#auth-google-form', m);
-      if (gf) {
-        gf.onsubmit = function (e) {
-          e.preventDefault();
-          var err = $('#auth-err', m);
-          var res = QLAuth.loginWithGoogle({
-            email: gf.email.value,
-            name: gf.name.value,
-            phone: gf.phone.value
-          });
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          syncWebAuthUI();
-          toast('Đăng nhập Gmail thành công! Xin chào ' + res.user.name);
-          m.classList.remove('open');
-          if (PAGE === 'cart') initCart();
-        };
-      }
-
-      var freq = $('#auth-forgot-req-form', m);
-      if (freq) {
-        freq.onsubmit = function (e) {
-          e.preventDefault();
-          var err = $('#auth-err', m);
-          var res = QLAuth.requestPasswordReset(freq.identifier.value);
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          forgotStep = 2;
-          toast('Đã tạo mã xác nhận OTP khôi phục mật khẩu');
-          renderModal('forgot');
-        };
-      }
-
-      var freset = $('#auth-forgot-reset-form', m);
-      if (freset) {
-        freset.onsubmit = function (e) {
-          e.preventDefault();
-          var err = $('#auth-err', m);
-          var res = QLAuth.confirmPasswordReset(freset.code.value, freset.newPassword.value, freset.confirmPassword.value);
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          syncWebAuthUI();
-          toast('Đổi mật khẩu thành công! Đã đăng nhập ' + res.user.name);
-          m.classList.remove('open');
-          if (PAGE === 'cart') initCart();
-        };
-      }
-
-      var btnResend = $('#btn-resend-otp', m);
-      if (btnResend) {
-        btnResend.onclick = function () {
-          var curOtp = jget('ql_reset_otp', null);
-          if (curOtp && curOtp.memberId) {
-            curOtp.code = String(Math.floor(100000 + Math.random() * 900000));
-            curOtp.expiresAt = Date.now() + 5 * 60 * 1000;
-            curOtp.attempts = 0;
-            jset('ql_reset_otp', curOtp);
-            toast('Đã cấp mã OTP mới: ' + curOtp.code);
-            renderModal('forgot');
-          }
-        };
-      }
-
-      var btnForgotBack = $('#btn-forgot-back', m);
-      if (btnForgotBack) {
-        btnForgotBack.onclick = function () {
-          localStorage.removeItem('ql_reset_otp');
-          forgotStep = 1;
-          renderModal('forgot');
-        };
+      function busy(form, on) {
+        var b = form.querySelector('button[type="submit"]');
+        if (b) b.disabled = !!on;
       }
 
       var lf = $('#auth-login-form', m);
@@ -1863,16 +1573,23 @@
         lf.onsubmit = function (e) {
           e.preventDefault();
           var err = $('#auth-err', m);
-          var res = QLAuth.login(lf.id.value, lf.password.value);
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          syncWebAuthUI();
-          toast('Xin chào ' + res.user.name + (res.user.type === 'admin' ? ' (Admin)' : '') + '!');
-          if (res.user.type === 'admin') {
-            renderModal('profile');
-          } else {
+          busy(lf, true);
+          QLAuth.login(lf.id.value, lf.password.value).then(function (res) {
+            busy(lf, false);
+            if (!res.ok) {
+              err.textContent = res.msg; err.classList.add('show');
+              if (res.adminRedirect) {
+                var a = document.createElement('a');
+                a.href = ROOT + 'admin/index.html'; a.textContent = ' → Mở trang Quản trị CRM'; a.style.fontWeight = '700';
+                err.appendChild(a);
+              }
+              return;
+            }
+            syncWebAuthUI();
+            toast('Xin chào ' + res.user.name + '!');
             m.classList.remove('open');
             if (PAGE === 'cart') initCart();
-          }
+          }).catch(function (ex) { busy(lf, false); err.textContent = ex.message || 'Có lỗi xảy ra'; err.classList.add('show'); });
         };
       }
       var rf = $('#auth-reg-form', m);
@@ -1880,16 +1597,19 @@
         rf.onsubmit = function (e) {
           e.preventDefault();
           var err = $('#auth-err', m);
-          var res = QLAuth.register({
+          busy(rf, true);
+          QLAuth.register({
             name: rf.name.value, phone: rf.phone.value, email: rf.email.value,
             company: rf.company.value, address: rf.address.value,
             password: rf.password.value, confirmPassword: rf.confirmPassword.value
-          });
-          if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
-          syncWebAuthUI();
-          toast('Đăng ký thành công! Chào mừng ' + res.user.name);
-          m.classList.remove('open');
-          if (PAGE === 'cart') initCart();
+          }).then(function (res) {
+            busy(rf, false);
+            if (!res.ok) { err.textContent = res.msg; err.classList.add('show'); return; }
+            syncWebAuthUI();
+            toast('Đăng ký thành công! Chào mừng ' + res.user.name);
+            m.classList.remove('open');
+            if (PAGE === 'cart') initCart();
+          }).catch(function (ex) { busy(rf, false); err.textContent = ex.message || 'Có lỗi xảy ra'; err.classList.add('show'); });
         };
       }
     }
@@ -2381,7 +2101,7 @@
       '.btn{padding:9px 18px;border:0;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px}' +
       '.btn-p{background:#DA251D;color:#fff}.btn-c{background:#fff;border:1px solid #CBD5E1;color:#334155}' +
       '@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:10px}.bar{display:none}}</style></head><body>' +
-      '<div class="bar"><button class="btn btn-p" onclick="window.print()">In / Lưu PDF Catalog</button><button class="btn btn-c" onclick="window.close()">Đóng</button></div>' +
+      '<div class="bar"><button class="btn btn-p" id="ql-print-btn">In / Lưu PDF Catalog</button><button class="btn btn-c" id="ql-close-btn">Đóng</button></div>' +
       '<div class="sheet">' +
         '<div class="hd"><img src="' + logoAbs + '" alt="Quảng Lợi"><div class="hd-info"><b>CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI</b>MST: 0101292334 · Trụ sở: C11, Lô 9, KĐT Định Công, Hà Nội<br>Hotline: ' + CFG.hotline + ' · ' + CFG.hotline2 + ' · ' + CFG.hotline3 + ' · ' + CFG.hotline4 + ' · Website: www.quangloi.com.vn</div></div>' +
         '<div class="hero"><img src="' + imgAbs + '" alt="' + esc(p.name) + '"><div>' +
@@ -2395,6 +2115,9 @@
     w.document.open();
     w.document.write(html);
     w.document.close();
+    // Gắn sự kiện bằng JS (CSP chặn onclick="..." nội tuyến)
+    var pb = w.document.getElementById('ql-print-btn'); if (pb) pb.addEventListener('click', function () { w.print(); });
+    var cb = w.document.getElementById('ql-close-btn'); if (cb) cb.addEventListener('click', function () { w.close(); });
   }
 
   var AWARDS_DATA = [
@@ -2504,7 +2227,7 @@
       if (slidesWrap) {
         slidesWrap.innerHTML = SITE_CMS.heroSlides.map(function (s, idx) {
           var actCls = idx === 0 ? ' active' : '';
-          var href = s.link || 'pages/products.html?cat=may-photocopy';
+          var href = safeLink(s.link || 'pages/products.html?cat=may-photocopy', 'pages/products.html?cat=may-photocopy');
           if (s.mode === 'full' && s.image) {
             return '<div class="hero-slide hs-full-banner' + actCls + '">' +
               '<a class="hs-full-link" href="' + esc(href) + '" title="' + esc(s.title || 'Banner Quảng Lợi') + '">' +
@@ -2541,7 +2264,7 @@
     if (promoWrap && Array.isArray(SITE_CMS.promoBanners) && SITE_CMS.promoBanners.length) {
       promoWrap.innerHTML = SITE_CMS.promoBanners.map(function (pb) {
         var themeCls = pb.theme === 'navy' ? 'promo-theme-navy' : (pb.theme === 'dark' ? 'promo-theme-dark' : 'promo-theme-red');
-        var href = pb.link || 'pages/products.html?cat=may-photocopy';
+        var href = safeLink(pb.link || 'pages/products.html?cat=may-photocopy', 'pages/products.html?cat=may-photocopy');
         var slugAttr = pb.slug ? ' data-slug="' + esc(pb.slug) + '"' : '';
         return '<a class="promo-card ' + themeCls + '"' + slugAttr + ' href="' + esc(href) + '">' +
           '<div class="promo-glow"></div>' +
@@ -2615,7 +2338,7 @@
       qb.innerHTML = CATS.slice(0, 8).map(function (c) {
         var cnt = inCat(c.id).length;
         var href = c.id === 'cho-thue' ? 'pages/rental-service.html' : listLink(c.id);
-        return '<a class="qcat" href="' + href + '"><span class="qi"><i class="fa ' + (c.icon || 'fa-folder') + '"></i></span><span>' + esc(c.name) + '</span><small>' + cnt + ' sản phẩm</small></a>';
+        return '<a class="qcat" href="' + href + '"><span class="qi"><i class="fa ' + esc(c.icon || 'fa-folder') + '"></i></span><span>' + esc(c.name) + '</span><small>' + cnt + ' sản phẩm</small></a>';
       }).join('');
     }
     var sl = $('.slider'); if (sl) {

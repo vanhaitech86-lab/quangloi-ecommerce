@@ -24,38 +24,26 @@
     SETTINGS: 'ql_settings'
   };
 
-  // Salted deterministic 256-bit password hash (prevents plaintext password exposure in storage)
-  function hashPasswordSync(rawPass) {
-    const str = 'QL_SEC_2026_SALT::' + String(rawPass || '') + '::QUANGLOI_B2B';
-    let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
-    let h3 = 0x9e3779b9 ^ str.length, h4 = 0x85ebca6b ^ str.length;
-    for (let i = 0; i < str.length; i++) {
-      const ch = str.charCodeAt(i);
-      h1 = Math.imul(h1 ^ ch, 2654435761);
-      h2 = Math.imul(h2 ^ ch, 1597334677);
-      h3 = Math.imul(h3 ^ ch, 2246822519);
-      h4 = Math.imul(h4 ^ ch, 3266489917);
-    }
-    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-    h3 = Math.imul(h3 ^ (h3 >>> 16), 2246822507) ^ Math.imul(h4 ^ (h4 >>> 13), 3266489909);
-    h4 = Math.imul(h4 ^ (h4 >>> 16), 2246822507) ^ Math.imul(h3 ^ (h3 >>> 13), 3266489909);
-    const hex = n => (n >>> 0).toString(16).padStart(8, '0');
-    return 'sha256$' + hex(h1) + hex(h2) + hex(h3) + hex(h4);
+  // Thư viện bảo mật dùng chung (js/ql-security.js) phải được nạp trước file này
+  const Sec = window.QLSec;
+  if (!Sec) {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif;color:#b91c1c">Thiếu thư viện bảo mật js/ql-security.js — CRM bị khóa để đảm bảo an toàn.</p>';
+    });
+    throw new Error('QLSec missing');
   }
 
   // Anti-XSS HTML Entity Escaper & Record Sanitizer
-  function escapeHTML(str) {
-    return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
-  }
+  const escapeHTML = Sec.escapeHTML;
+  const escapeJS = Sec.escapeJS;
 
+  // Lớp phòng thủ thứ 2 cho dữ liệu đơn hàng/khách hàng/lead: loại bỏ HOÀN TOÀN thẻ HTML
+  // (kể cả <img src=x onerror=...> không có dấu nháy). Lớp chính vẫn là escapeHTML khi hiển thị.
   function sanitizeValue(val) {
     if (typeof val === 'string') {
       return val
-        .replace(/<\s*\/?\s*(script|iframe|object|embed|svg|meta|link|style)[^>]*>/gi, '')
-        .replace(/on\w+\s*=\s*["'][^"']*["']/gi, '')
+        .replace(/<[^>]*>?/g, '')
+        .replace(/[<>]/g, '')
         .replace(/javascript\s*:/gi, '');
     }
     if (Array.isArray(val)) return val.map(sanitizeValue);
@@ -70,48 +58,16 @@
     return val;
   }
 
-  // Default Official Admin Accounts
-  const DEFAULT_ADMIN_ACCOUNTS = [
-    {
-      username: 'admin',
-      passwordHash: hashPasswordSync('quangloi123a@'),
-      name: 'Quản Trị Viên Quảng Lợi',
-      role: 'Super Admin',
-      permissions: 'Toàn quyền hệ thống (Full Access)',
-      email: 'admin@quangloi.com.vn',
-      phone: '0913 524 260',
-      status: 'Đang hoạt động',
-      createdAt: '2026-01-01 08:00',
-      lastLogin: 'Hôm nay',
-      avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=120&auto=format&fit=crop&q=80'
-    },
-    {
-      username: 'kinhdoanh',
-      passwordHash: hashPasswordSync('Sales@2026'),
-      name: 'Trưởng Phòng Kinh Doanh',
-      role: 'Quản Lý Kinh Doanh',
-      permissions: 'Đơn hàng, Khách hàng, Leads CRM & Báo cáo',
-      email: 'sales@quangloi.com.vn',
-      phone: '0977277516',
-      status: 'Đang hoạt động',
-      createdAt: '2026-01-15 08:30',
-      lastLogin: 'Hôm nay',
-      avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=120&auto=format&fit=crop&q=80'
-    },
-    {
-      username: 'kythuat',
-      passwordHash: hashPasswordSync('Tech@2026'),
-      name: 'Kỹ Sư Trưởng Bảo Trì',
-      role: 'Quản Lý Kỹ Thuật',
-      permissions: 'Thiết bị cho thuê, Sản phẩm & Lịch bảo trì',
-      email: 'kythuat@quangloi.com.vn',
-      phone: '098 778 2626',
-      status: 'Đang hoạt động',
-      createdAt: '2026-02-01 09:00',
-      lastLogin: 'Hôm nay',
-      avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=120&auto=format&fit=crop&q=80'
-    }
-  ];
+  // KHÔNG còn tài khoản/mật khẩu mặc định trong mã nguồn.
+  // Lần đầu mở CRM trên một trình duyệt, hệ thống yêu cầu tự tạo tài khoản Super Admin.
+  const ADMIN_SESSION_KEY = 'ql_admin_session'; // sessionStorage (mất khi đóng tab/trình duyệt)
+  const SESSION_TTL_MS = 8 * 3600 * 1000;
+
+  function publicProfile(acc) {
+    if (!acc) return null;
+    const { passwordHash, legacyHash, sessions, mustChangePassword, ...rest } = acc;
+    return rest;
+  }
 
   // =========================================================================
   // SEED / SAMPLE DATA (Quảng Lợi Realistic Data)
@@ -987,23 +943,19 @@
     }
     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
 
-    // Initialize Official Admin Accounts (Super Admin, Kinh Doanh, Kỹ Thuật)
-    if (!localStorage.getItem(STORAGE_KEYS.ADMIN_ACCOUNTS)) {
-      localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(DEFAULT_ADMIN_ACCOUNTS));
-    }
-
-    // Default active admin user
-    if (!localStorage.getItem(STORAGE_KEYS.ADMIN_USER)) {
-      localStorage.setItem(STORAGE_KEYS.ADMIN_USER, JSON.stringify(DEFAULT_ADMIN_ACCOUNTS[0]));
-    }
+    // Dọn khóa phiên đăng nhập kiểu cũ (dễ giả mạo bằng DevTools)
+    localStorage.removeItem('adminLoggedIn');
+    localStorage.removeItem('ql_auth_session');
+    localStorage.removeItem('ql_admin_cred_2026_v2');
+    localStorage.removeItem(STORAGE_KEYS.LOGIN_GUARD);
 
     // Initialize Security Audit Logs
     if (!localStorage.getItem(STORAGE_KEYS.SECURITY_LOGS)) {
       const now = new Date().toISOString().replace('T', ' ').slice(0, 16);
       localStorage.setItem(STORAGE_KEYS.SECURITY_LOGS, JSON.stringify([
         { id: 'SEC-001', time: now, actor: 'SYSTEM', action: 'Kích hoạt XSS Sanitizer & CSP Shield', status: 'An toàn' },
-        { id: 'SEC-002', time: now, actor: 'SYSTEM', action: 'Mã hóa mật khẩu Admin chuẩn SHA-256 Salted', status: 'An toàn' },
-        { id: 'SEC-003', time: now, actor: 'SYSTEM', action: 'Kích hoạt Brute-Force Guard (Khóa 5 phút sau 5 lần sai)', status: 'An toàn' }
+        { id: 'SEC-002', time: now, actor: 'SYSTEM', action: 'Băm mật khẩu Admin bằng PBKDF2-SHA256 (600.000 vòng, muối riêng)', status: 'An toàn' },
+        { id: 'SEC-003', time: now, actor: 'SYSTEM', action: 'Kích hoạt Brute-Force Guard (khóa tăng dần sau 5 lần sai)', status: 'An toàn' }
       ]));
     }
   }
@@ -1014,26 +966,23 @@
   function getAdminAccountsList() {
     try {
       const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_ACCOUNTS));
-      if (Array.isArray(list) && list.length > 0) {
-        if (localStorage.getItem('ql_admin_cred_2026_v2') !== '1') {
-          const adm = list.find(a => a && String(a.username || '').toLowerCase() === 'admin');
-          if (adm) {
-            adm.passwordHash = hashPasswordSync('quangloi123a@');
-            delete adm.legacyHash;
-            adm.status = 'Đang hoạt động';
-          } else {
-            list.unshift(DEFAULT_ADMIN_ACCOUNTS[0]);
-          }
-          localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(list));
-          localStorage.removeItem(STORAGE_KEYS.LOGIN_GUARD);
-          localStorage.setItem('ql_admin_cred_2026_v2', '1');
-        }
-        return list;
+      if (Array.isArray(list)) {
+        // Tài khoản còn dùng mật khẩu mặc định đã bị lộ => bắt buộc đổi mật khẩu khi đăng nhập
+        list.forEach(a => {
+          if (a && Sec.isLeakedLegacyHash(a.passwordHash)) a.mustChangePassword = true;
+        });
+        return list.filter(a => a && a.username);
       }
     } catch (e) { /* ignore */ }
-    localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(DEFAULT_ADMIN_ACCOUNTS));
-    localStorage.setItem('ql_admin_cred_2026_v2', '1');
-    return DEFAULT_ADMIN_ACCOUNTS;
+    return [];
+  }
+
+  function saveAdminAccounts(list) {
+    localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(list));
+  }
+
+  function hasAnyAdmin() {
+    return getAdminAccountsList().some(a => a.passwordHash);
   }
 
   function addSecurityLog(actor, action, status = 'An toàn') {
@@ -1050,89 +999,159 @@
     } catch (e) { /* ignore */ }
   }
 
-  function isAuthenticated() {
-    if (localStorage.getItem(STORAGE_KEYS.AUTH) !== 'true') return false;
+  function readSession() {
     try {
-      const sess = JSON.parse(localStorage.getItem(STORAGE_KEYS.AUTH_SESSION));
-      if (!sess || !sess.username || !sess.expiresAt || Date.now() > sess.expiresAt) {
-        setAuthenticated(false);
-        return false;
-      }
-      const acc = getAdminAccountsList().find(
-        a => a.username && a.username.toLowerCase() === String(sess.username).toLowerCase() && a.status !== 'Đã khóa'
-      );
-      if (!acc) {
-        setAuthenticated(false);
-        return false;
-      }
-      return true;
+      return JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY));
     } catch (e) {
-      setAuthenticated(false);
-      return false;
+      return null;
     }
+  }
+
+  function findSessionAccount() {
+    const sess = readSession();
+    if (!sess || !sess.username || !sess.token || !sess.expiresAt || Date.now() > sess.expiresAt) return null;
+    const acc = getAdminAccountsList().find(
+      a => String(a.username).toLowerCase() === String(sess.username).toLowerCase()
+    );
+    if (!acc || acc.status === 'Đã khóa' || acc.mustChangePassword || !Array.isArray(acc.sessions)) return null;
+    const ok = acc.sessions.some(s => s && s.token === sess.token && Date.now() < s.expiresAt);
+    return ok ? acc : null;
+  }
+
+  /**
+   * Lưu ý bảo mật: đây là site tĩnh, nên kiểm tra đăng nhập vẫn chạy trên trình duyệt.
+   * Phiên giờ dùng mã ngẫu nhiên (crypto.getRandomValues) lưu trong sessionStorage và phải khớp
+   * với mã đã ghi vào tài khoản lúc đăng nhập đúng mật khẩu — không thể "qua cửa" bằng cách đặt adminLoggedIn=true.
+   * Muốn bảo vệ tuyệt đối cần xác thực phía máy chủ (xem SECURITY.md).
+   */
+  function isAuthenticated() {
+    return !!findSessionAccount();
   }
 
   function setAuthenticated(status, accountObj) {
-    localStorage.setItem(STORAGE_KEYS.AUTH, status ? 'true' : 'false');
-    if (status) {
-      const acc = accountObj || DEFAULT_ADMIN_ACCOUNTS[0];
-      const session = {
-        token: hashPasswordSync(acc.username + '::' + Date.now()),
-        username: acc.username,
-        role: acc.role,
-        loginAt: Date.now(),
-        expiresAt: Date.now() + 8 * 3600 * 1000 // 8-hour secure session
-      };
-      localStorage.setItem(STORAGE_KEYS.AUTH_SESSION, JSON.stringify(session));
-      localStorage.setItem(STORAGE_KEYS.ADMIN_USER, JSON.stringify(acc));
+    const accounts = getAdminAccountsList();
+    if (status && accountObj) {
+      const acc = accounts.find(a => a.username === accountObj.username);
+      if (!acc) return;
+      const token = Sec.randomToken(32);
+      const expiresAt = Date.now() + SESSION_TTL_MS;
+      acc.sessions = (Array.isArray(acc.sessions) ? acc.sessions : [])
+        .filter(s => s && Date.now() < s.expiresAt)
+        .slice(-4)
+        .concat([{ token, expiresAt }]);
+      saveAdminAccounts(accounts);
+      sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({ username: acc.username, token, expiresAt }));
+      localStorage.setItem(STORAGE_KEYS.ADMIN_USER, JSON.stringify(publicProfile(acc)));
     } else {
-      localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+      const sess = readSession();
+      if (sess && sess.username) {
+        const acc = accounts.find(a => a.username === sess.username);
+        if (acc && Array.isArray(acc.sessions)) {
+          acc.sessions = acc.sessions.filter(s => s && s.token !== sess.token);
+          saveAdminAccounts(accounts);
+        }
+      }
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      localStorage.removeItem(STORAGE_KEYS.ADMIN_USER);
     }
   }
 
-  function login(username, password) {
-    // 1. Brute-force guard check (max 5 failed attempts -> 5-minute lockout)
-    let guard = { count: 0, lockUntil: 0 };
-    try {
-      guard = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGIN_GUARD)) || guard;
-    } catch (e) { /* ignore */ }
-
-    if (guard.lockUntil && Date.now() < guard.lockUntil) {
-      const waitSec = Math.ceil((guard.lockUntil - Date.now()) / 1000);
-      return {
-        success: false,
-        message: `Tạm khóa đăng nhập do nhập sai quá 5 lần! Vui lòng thử lại sau ${waitSec} giây.`
-      };
+  async function login(username, password) {
+    const wait = Sec.guardCheck('admin');
+    if (wait) {
+      return { success: false, message: `Tạm khóa đăng nhập do nhập sai nhiều lần! Vui lòng thử lại sau ${wait} giây.` };
     }
 
     const cleanUser = String(username || '').trim().toLowerCase();
-    const inputHash = hashPasswordSync(password);
     const accounts = getAdminAccountsList();
-    const found = accounts.find(a => a.username.toLowerCase() === cleanUser && a.status !== 'Đã khóa');
+    const found = accounts.find(a => String(a.username).toLowerCase() === cleanUser && a.status !== 'Đã khóa');
 
-    if (found && (found.passwordHash === inputHash || (found.legacyHash && found.legacyHash === inputHash))) {
-      // Reset brute-force counter
-      localStorage.removeItem(STORAGE_KEYS.LOGIN_GUARD);
+    let res = { ok: false };
+    try {
+      if (found && found.passwordHash) {
+        res = await Sec.verifyPassword(password, found.passwordHash);
+      } else {
+        await Sec.hashPassword(password); // giữ thời gian phản hồi tương đương, tránh dò tên đăng nhập
+      }
+    } catch (e) {
+      return { success: false, message: e.message };
+    }
+
+    if (found && res.ok) {
+      Sec.guardReset('admin');
+      if (res.leaked || found.mustChangePassword) {
+        addSecurityLog(found.username, 'Đăng nhập bằng mật khẩu đã bị lộ — yêu cầu đổi mật khẩu', 'Cảnh báo');
+        return { success: false, mustChange: true, username: found.username, message: 'Mật khẩu này đã bị lộ công khai. Bạn phải đặt mật khẩu mới để tiếp tục.' };
+      }
+      if (res.legacy) {
+        // Nâng cấp băm cũ (yếu) sang PBKDF2
+        found.passwordHash = await Sec.hashPassword(password);
+        delete found.legacyHash;
+        addSecurityLog(found.username, 'Nâng cấp băm mật khẩu sang PBKDF2-SHA256', 'An toàn');
+      }
       found.lastLogin = new Date().toISOString().replace('T', ' ').slice(0, 16);
-      localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(accounts));
+      saveAdminAccounts(accounts);
       setAuthenticated(true, found);
       addSecurityLog(found.username, `Đăng nhập thành công (${found.role})`, 'Thành công');
-      return { success: true, account: found };
+      return { success: true, account: publicProfile(found) };
     }
 
-    // Record failed attempt
-    guard.count = (guard.count || 0) + 1;
-    if (guard.count >= 5) {
-      guard.lockUntil = Date.now() + 5 * 60 * 1000; // 5 minutes
-      addSecurityLog(cleanUser || 'unknown', 'Cảnh báo: Khóa 5 phút do đăng nhập sai 5 lần liên tiếp', 'Cảnh báo');
-    } else {
-      addSecurityLog(cleanUser || 'unknown', `Đăng nhập thất bại (Lần ${guard.count}/5)`, 'Thất bại');
-    }
-    localStorage.setItem(STORAGE_KEYS.LOGIN_GUARD, JSON.stringify(guard));
+    const g = Sec.guardFail('admin');
+    addSecurityLog(cleanUser || 'unknown', g.count >= 5 ? 'Cảnh báo: Tạm khóa đăng nhập do sai nhiều lần' : `Đăng nhập thất bại (Lần ${g.count}/5)`, g.count >= 5 ? 'Cảnh báo' : 'Thất bại');
     return {
       success: false,
-      message: `Sai tài khoản hoặc mật khẩu! (Còn ${Math.max(0, 5 - guard.count)} lần thử trước khi tạm khóa bảo mật)`
+      message: g.count >= 5
+        ? 'Sai tài khoản hoặc mật khẩu! Đăng nhập đã bị tạm khóa, vui lòng thử lại sau.'
+        : `Sai tài khoản hoặc mật khẩu! (Còn ${Math.max(0, 5 - g.count)} lần thử trước khi tạm khóa)`
     };
+  }
+
+  // Đặt mật khẩu mới cho tài khoản đang bị buộc đổi (sau khi đã xác minh mật khẩu cũ trong login())
+  async function forceChangePassword(username, oldPassword, newPassword) {
+    const policy = Sec.checkPasswordPolicy(newPassword);
+    if (policy) return { success: false, message: policy };
+    if (newPassword === oldPassword) return { success: false, message: 'Mật khẩu mới phải khác mật khẩu cũ.' };
+    const accounts = getAdminAccountsList();
+    const acc = accounts.find(a => a.username === username);
+    if (!acc) return { success: false, message: 'Không tìm thấy tài khoản.' };
+    const v = await Sec.verifyPassword(oldPassword, acc.passwordHash);
+    if (!v.ok) return { success: false, message: 'Mật khẩu hiện tại không đúng.' };
+    acc.passwordHash = await Sec.hashPassword(newPassword);
+    delete acc.legacyHash;
+    delete acc.mustChangePassword;
+    acc.sessions = [];
+    acc.lastLogin = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    saveAdminAccounts(accounts);
+    setAuthenticated(true, acc);
+    addSecurityLog(acc.username, 'Đã đổi mật khẩu bị lộ sang mật khẩu mới (PBKDF2)', 'Thành công');
+    return { success: true, account: publicProfile(acc) };
+  }
+
+  // Tạo Super Admin đầu tiên (chỉ khi trình duyệt này chưa có tài khoản quản trị nào)
+  async function setupFirstAdmin(data) {
+    if (hasAnyAdmin()) return { success: false, message: 'Hệ thống đã có tài khoản quản trị.' };
+    const uname = String(data.username || '').trim().toLowerCase();
+    if (!/^[a-z0-9_.-]{3,24}$/.test(uname)) return { success: false, message: 'Tên đăng nhập chỉ gồm chữ thường, số, dấu chấm/gạch (3–24 ký tự).' };
+    const policy = Sec.checkPasswordPolicy(data.password);
+    if (policy) return { success: false, message: policy };
+    if (data.password !== data.confirm) return { success: false, message: 'Mật khẩu nhập lại chưa khớp.' };
+    const acc = {
+      username: uname,
+      passwordHash: await Sec.hashPassword(data.password),
+      name: sanitizeValue(String(data.name || 'Quản Trị Viên').slice(0, 80)),
+      role: 'Super Admin',
+      permissions: 'Toàn quyền hệ thống (Full Access)',
+      email: '',
+      phone: '',
+      status: 'Đang hoạt động',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      lastLogin: 'Hôm nay',
+      avatar: ''
+    };
+    saveAdminAccounts([acc]);
+    setAuthenticated(true, acc);
+    addSecurityLog(uname, 'Khởi tạo tài khoản Super Admin đầu tiên', 'Thành công');
+    return { success: true, account: publicProfile(acc) };
   }
 
   function logout() {
@@ -1147,15 +1166,154 @@
   }
 
   function syncSidebarUserProfile() {
-    try {
-      const cur = JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USER));
-      if (!cur) return;
-      document.querySelectorAll('.sidebar-username').forEach(el => { el.textContent = cur.name || cur.username; });
-      document.querySelectorAll('.sidebar-role').forEach(el => { el.textContent = `${cur.role} (${cur.username})`; });
-      if (cur.avatar) {
-        document.querySelectorAll('.sidebar-avatar').forEach(el => { el.src = cur.avatar; });
+    const cur = publicProfile(findSessionAccount());
+    if (!cur) return;
+    document.querySelectorAll('.sidebar-username').forEach(el => { el.textContent = cur.name || cur.username; });
+    document.querySelectorAll('.sidebar-role').forEach(el => { el.textContent = `${cur.role} (${cur.username})`; });
+    const av = Sec.safeImgUrl(cur.avatar, '');
+    if (av) {
+      document.querySelectorAll('.sidebar-avatar').forEach(el => { el.src = av; });
+    }
+  }
+
+  function overlayShell(inner) {
+    return `
+      <div class="login-card" style="max-width: 450px;">
+        <div class="login-logo">
+          <div class="brand-icon-box">QL</div>
+          <div>
+            <div class="login-title">QUẢNG LỢI ADMIN & CRM</div>
+            <div class="text-[12px] text-gray-500 font-medium">Hệ Thống Quản Trị Nội Bộ (Chỉ dành cho Admin)</div>
+          </div>
+        </div>
+        ${inner}
+        <div class="login-hint" style="text-align: center; margin-top: 16px;">
+          <a href="../index.html" class="btn btn-sm btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
+            <i class="fa-solid fa-arrow-left"></i> Quay lại Website bán hàng
+          </a>
+        </div>
+      </div>`;
+  }
+
+  function pwField(id, label, ph) {
+    return `
+      <div class="form-group" style="margin-top: 14px;">
+        <label class="form-label required" for="${id}">${label}</label>
+        <input type="password" id="${id}" class="form-control" required autocomplete="new-password" placeholder="${ph}">
+      </div>`;
+  }
+
+  function renderOverlay(overlay, mode, ctx) {
+    ctx = ctx || {};
+    let inner = '';
+    if (mode === 'setup') {
+      inner = `
+        <p class="login-subtitle">Trình duyệt này chưa có tài khoản quản trị. Hãy tạo tài khoản <b>Super Admin</b> với mật khẩu của riêng bạn (tối thiểu 10 ký tự, có chữ và số).</p>
+        <form id="login-form" autocomplete="off">
+          <div class="form-group">
+            <label class="form-label required" for="setup-username">Tên đăng nhập</label>
+            <input type="text" id="setup-username" class="form-control" required value="admin" autocomplete="username">
+          </div>
+          <div class="form-group" style="margin-top: 14px;">
+            <label class="form-label" for="setup-name">Tên hiển thị</label>
+            <input type="text" id="setup-name" class="form-control" placeholder="Quản Trị Viên Quảng Lợi">
+          </div>
+          ${pwField('setup-password', 'Mật khẩu mới', 'Tối thiểu 10 ký tự, có chữ và số')}
+          ${pwField('setup-confirm', 'Nhập lại mật khẩu', 'Nhập lại mật khẩu')}
+          <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
+            <i class="fa-solid fa-user-shield"></i> Tạo tài khoản & vào CRM
+          </button>
+        </form>`;
+    } else if (mode === 'force') {
+      inner = `
+        <p class="login-subtitle" style="color:#b91c1c;font-weight:600">Tài khoản <b>${escapeHTML(ctx.username)}</b> đang dùng mật khẩu mặc định đã bị lộ công khai. Bạn bắt buộc phải đặt mật khẩu mới.</p>
+        <form id="login-form" autocomplete="off">
+          ${pwField('force-new', 'Mật khẩu mới', 'Tối thiểu 10 ký tự, có chữ và số')}
+          ${pwField('force-confirm', 'Nhập lại mật khẩu mới', 'Nhập lại mật khẩu mới')}
+          <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
+            <i class="fa-solid fa-key"></i> Đổi mật khẩu & vào CRM
+          </button>
+        </form>`;
+    } else {
+      inner = `
+        <p class="login-subtitle">Vui lòng đăng nhập tài khoản Quản trị viên được cấp quyền để truy cập CRM</p>
+        ${ctx.customerWarn || ''}
+        <form id="login-form">
+          <div class="form-group">
+            <label class="form-label required" for="login-username">Tên đăng nhập Admin</label>
+            <div style="position: relative;">
+              <i class="fa-solid fa-user-shield" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
+              <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" required autofocus autocomplete="username" placeholder="Nhập tên đăng nhập quản trị...">
+            </div>
+          </div>
+          <div class="form-group" style="margin-top: 14px;">
+            <label class="form-label required" for="login-password">Mật khẩu bảo mật</label>
+            <div style="position: relative;">
+              <i class="fa-solid fa-lock" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
+              <input type="password" id="login-password" class="form-control" style="padding-left: 36px;" required autocomplete="current-password" placeholder="Nhập mật khẩu quản trị...">
+            </div>
+          </div>
+          <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
+            <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập CRM
+          </button>
+        </form>
+        <div style="font-size: 12px; color: #475569; margin-top: 12px; text-align:center">
+          <i class="fa-solid fa-shield-halved" style="color: #DA251D; margin-right: 4px;"></i>
+          Khu vực bảo mật — Tài khoản khách hàng không thể đăng nhập vào CRM.
+        </div>`;
+    }
+    overlay.innerHTML = overlayShell(inner);
+
+    const form = overlay.querySelector('#login-form');
+    const errBox = overlay.querySelector('#login-error-msg');
+    const btn = form.querySelector('button[type="submit"]');
+    const showErr = (msg) => { errBox.textContent = msg; errBox.style.display = 'block'; };
+    const done = (res) => {
+      overlay.classList.remove('show');
+      showToast('Đăng nhập thành công', `Xin chào ${res.account.name || res.account.username}!`, 'success');
+      setTimeout(() => window.location.reload(), 400);
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      errBox.style.display = 'none';
+      try {
+        let res;
+        if (mode === 'setup') {
+          res = await setupFirstAdmin({
+            username: overlay.querySelector('#setup-username').value,
+            name: overlay.querySelector('#setup-name').value,
+            password: overlay.querySelector('#setup-password').value,
+            confirm: overlay.querySelector('#setup-confirm').value
+          });
+        } else if (mode === 'force') {
+          const n = overlay.querySelector('#force-new').value;
+          if (n !== overlay.querySelector('#force-confirm').value) {
+            res = { success: false, message: 'Mật khẩu nhập lại chưa khớp.' };
+          } else {
+            res = await forceChangePassword(ctx.username, ctx.oldPassword, n);
+          }
+        } else {
+          const u = overlay.querySelector('#login-username').value.trim();
+          const p = overlay.querySelector('#login-password').value;
+          res = await login(u, p);
+          if (!res.success && res.mustChange) {
+            renderOverlay(overlay, 'force', { username: res.username, oldPassword: p });
+            return;
+          }
+        }
+        if (res.success) done(res);
+        else showErr(res.message);
+      } catch (ex) {
+        showErr(ex && ex.message ? ex.message : 'Có lỗi xảy ra, vui lòng thử lại.');
+      } finally {
+        btn.disabled = false;
       }
-    } catch (e) { /* ignore */ }
+    });
   }
 
   function checkAuthAndRenderLoginOverlay() {
@@ -1173,82 +1331,22 @@
 
     let overlay = document.getElementById('admin-login-overlay');
     if (!isAuthenticated()) {
+      // Ẩn nội dung CRM phía sau khi chưa đăng nhập
+      document.documentElement.classList.add('ql-locked');
       if (!overlay) {
         overlay = document.createElement('div');
         overlay.id = 'admin-login-overlay';
         overlay.className = 'login-overlay show';
-        overlay.innerHTML = `
-          <div class="login-card" style="max-width: 450px;">
-            <div class="login-logo">
-              <div class="brand-icon-box">QL</div>
-              <div>
-                <div class="login-title">QUẢNG LỢI ADMIN & CRM</div>
-                <div class="text-[12px] text-gray-500 font-medium">Hệ Thống Quản Trị Nội Bộ (Chỉ dành cho Admin)</div>
-              </div>
-            </div>
-            <p class="login-subtitle">Vui lòng đăng nhập tài khoản Quản trị viên được cấp quyền để truy cập CRM</p>
-            ${customerWarn}
-            <form id="login-form">
-              <div class="form-group">
-                <label class="form-label required">Tên đăng nhập Admin</label>
-                <div style="position: relative;">
-                  <i class="fa-solid fa-user-shield" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-                  <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" required autofocus placeholder="Nhập tên đăng nhập quản trị...">
-                </div>
-              </div>
-
-              <div class="form-group" style="margin-top: 14px;">
-                <label class="form-label required">Mật khẩu bảo mật</label>
-                <div style="position: relative;">
-                  <i class="fa-solid fa-lock" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-                  <input type="password" id="login-password" class="form-control" style="padding-left: 36px;" required placeholder="Nhập mật khẩu quản trị...">
-                </div>
-              </div>
-
-              <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
-
-              <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
-                <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập CRM
-              </button>
-            </form>
-
-            <div class="login-hint" style="text-align: center; margin-top: 16px;">
-              <div style="font-size: 12px; color: #475569; margin-bottom: 8px;">
-                <i class="fa-solid fa-shield-halved" style="color: #DA251D; margin-right: 4px;"></i>
-                Khu vực bảo mật — Tài khoản khách hàng không thể đăng nhập vào CRM.
-              </div>
-              <a href="../index.html" class="btn btn-sm btn-secondary" style="display: inline-flex; align-items: center; gap: 6px; text-decoration: none;">
-                <i class="fa-solid fa-arrow-left"></i> Quay lại Website bán hàng
-              </a>
-            </div>
-          </div>
-        `;
         document.body.appendChild(overlay);
-
-        document.getElementById('login-form').addEventListener('submit', function (e) {
-          e.preventDefault();
-          const u = document.getElementById('login-username').value.trim();
-          const p = document.getElementById('login-password').value;
-          const res = login(u, p);
-          const errBox = document.getElementById('login-error-msg');
-          if (res.success) {
-            overlay.classList.remove('show');
-            setTimeout(() => overlay.remove(), 250);
-            showToast('Đăng nhập thành công', `Xin chào ${res.account.name} (${res.account.role})!`, 'success');
-            setTimeout(() => window.location.reload(), 400);
-          } else {
-            errBox.textContent = res.message;
-            errBox.style.display = 'block';
-          }
-        });
+        renderOverlay(overlay, hasAnyAdmin() ? 'login' : 'setup', { customerWarn });
       } else {
         overlay.classList.add('show');
       }
-    } else {
-      if (overlay) {
-        overlay.remove();
-      }
+      return false;
     }
+    document.documentElement.classList.remove('ql-locked');
+    if (overlay) overlay.remove();
+    return true;
   }
 
   // =========================================================================
@@ -1311,8 +1409,8 @@
     toast.innerHTML = `
       <i class="fa-solid ${iconClass} toast-icon"></i>
       <div class="toast-body">
-        <div class="toast-title">${title}</div>
-        <div class="toast-msg">${message}</div>
+        <div class="toast-title">${escapeHTML(title)}</div>
+        <div class="toast-msg">${escapeHTML(message)}</div>
       </div>
       <button style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:14px;" onclick="this.parentElement.remove()">&times;</button>
     `;
@@ -1613,16 +1711,16 @@
 
     // ADMIN ACCOUNTS & SECURITY AUDIT (Quản lý tài khoản Admin & Bảo mật)
     getAdminAccounts() {
-      return getAdminAccountsList();
+      return getAdminAccountsList().map(publicProfile);
     },
     getCurrentAdmin() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEYS.ADMIN_USER)) || DEFAULT_ADMIN_ACCOUNTS[0];
-      } catch (e) {
-        return DEFAULT_ADMIN_ACCOUNTS[0];
-      }
+      return publicProfile(findSessionAccount()) || { username: '', name: '', role: '' };
     },
-    createAdminAccount(accData) {
+    async createAdminAccount(accData) {
+      const cur = findSessionAccount();
+      if (!cur || cur.role !== 'Super Admin') {
+        return { success: false, message: 'Chỉ Super Admin mới được tạo tài khoản quản trị!' };
+      }
       const accounts = getAdminAccountsList();
       const uname = String(accData.username || '').trim().toLowerCase();
       if (!uname || !/^[a-z0-9_.-]{3,24}$/.test(uname)) {
@@ -1631,57 +1729,70 @@
       if (accounts.some(a => a.username.toLowerCase() === uname)) {
         return { success: false, message: 'Tên đăng nhập này đã tồn tại trên hệ thống!' };
       }
-      if (!accData.password || accData.password.length < 6) {
-        return { success: false, message: 'Mật khẩu phải có tối thiểu 6 ký tự!' };
-      }
+      const policy = Sec.checkPasswordPolicy(accData.password);
+      if (policy) return { success: false, message: policy };
       const rolePermMap = {
         'Super Admin': 'Toàn quyền hệ thống (Full Access)',
         'Quản Lý Kinh Doanh': 'Đơn hàng, Khách hàng, Leads CRM & Báo cáo',
         'Quản Lý Kỹ Thuật': 'Thiết bị cho thuê, Sản phẩm & Lịch bảo trì'
       };
+      const role = rolePermMap[accData.role] ? accData.role : 'Quản Lý Kinh Doanh';
       const newAcc = {
         username: uname,
-        passwordHash: hashPasswordSync(accData.password),
-        name: sanitizeValue(accData.name || uname),
-        role: accData.role || 'Quản Lý Kinh Doanh',
-        permissions: rolePermMap[accData.role] || 'Quản trị vận hành',
-        email: sanitizeValue(accData.email || `${uname}@quangloi.com.vn`),
-        phone: sanitizeValue(accData.phone || '0913 524 260'),
+        passwordHash: await Sec.hashPassword(accData.password),
+        name: sanitizeValue(String(accData.name || uname).slice(0, 80)),
+        role,
+        permissions: rolePermMap[role],
+        email: sanitizeValue(String(accData.email || '').slice(0, 120)),
+        phone: sanitizeValue(String(accData.phone || '').slice(0, 25)),
         status: 'Đang hoạt động',
         createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
         lastLogin: 'Chưa đăng nhập',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80'
+        avatar: ''
       };
       accounts.push(newAcc);
-      localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(accounts));
-      const cur = this.getCurrentAdmin();
+      saveAdminAccounts(accounts);
       addSecurityLog(cur.username, `Tạo tài khoản Admin mới: ${uname} (${newAcc.role})`, 'Thành công');
-      return { success: true, account: newAcc };
+      return { success: true, account: publicProfile(newAcc) };
     },
     deleteAdminAccount(username) {
-      if (String(username).toLowerCase() === 'admin') {
-        return { success: false, message: 'Không thể xóa tài khoản Super Admin gốc (admin)!' };
+      const cur = findSessionAccount();
+      if (!cur || cur.role !== 'Super Admin') {
+        return { success: false, message: 'Chỉ Super Admin mới được xóa tài khoản quản trị!' };
+      }
+      if (String(username).toLowerCase() === String(cur.username).toLowerCase()) {
+        return { success: false, message: 'Không thể tự xóa tài khoản đang đăng nhập!' };
       }
       let accounts = getAdminAccountsList();
+      const remainingSuper = accounts.filter(a => a.role === 'Super Admin' && a.username.toLowerCase() !== String(username).toLowerCase());
+      if (!remainingSuper.length) {
+        return { success: false, message: 'Phải còn ít nhất 1 tài khoản Super Admin!' };
+      }
       accounts = accounts.filter(a => a.username.toLowerCase() !== String(username).toLowerCase());
-      localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(accounts));
-      const cur = this.getCurrentAdmin();
+      saveAdminAccounts(accounts);
       addSecurityLog(cur.username, `Xóa tài khoản quản trị: ${username}`, 'Cảnh báo');
       return { success: true };
     },
-    changeAdminPassword(username, currentPass, newPass) {
+    async changeAdminPassword(username, currentPass, newPass) {
+      const cur = findSessionAccount();
+      if (!cur) return { success: false, message: 'Phiên đăng nhập đã hết hạn!' };
       const accounts = getAdminAccountsList();
-      const target = accounts.find(a => a.username.toLowerCase() === String(username || 'admin').toLowerCase());
+      const target = accounts.find(a => a.username.toLowerCase() === String(username || cur.username).toLowerCase());
       if (!target) return { success: false, message: 'Không tìm thấy tài khoản quản trị!' };
-      const curHash = hashPasswordSync(currentPass);
-      if (target.passwordHash !== curHash && (!target.legacyHash || target.legacyHash !== curHash)) {
+      const policy = Sec.checkPasswordPolicy(newPass);
+      if (policy) return { success: false, message: policy };
+      const v = await Sec.verifyPassword(currentPass, target.passwordHash);
+      if (!v.ok) {
         addSecurityLog(target.username, 'Đổi mật khẩu thất bại (Sai mật khẩu hiện tại)', 'Thất bại');
         return { success: false, message: 'Mật khẩu hiện tại không chính xác!' };
       }
-      target.passwordHash = hashPasswordSync(newPass);
+      target.passwordHash = await Sec.hashPassword(newPass);
       delete target.legacyHash;
-      localStorage.setItem(STORAGE_KEYS.ADMIN_ACCOUNTS, JSON.stringify(accounts));
-      addSecurityLog(target.username, 'Đổi mật khẩu bảo mật SHA-256 thành công', 'Thành công');
+      delete target.mustChangePassword;
+      target.sessions = [];
+      saveAdminAccounts(accounts);
+      if (target.username === cur.username) setAuthenticated(true, target);
+      addSecurityLog(target.username, 'Đổi mật khẩu (PBKDF2-SHA256) thành công', 'Thành công');
       return { success: true };
     },
     getSecurityLogs() {
@@ -1822,7 +1933,9 @@
     showToast,
     exportToCSV,
     escapeHTML,
-    hashPasswordSync,
+    escapeJS,
+    safeUrl: Sec.safeUrl,
+    safeImgUrl: Sec.safeImgUrl,
     login,
     logout,
     isAuthenticated,

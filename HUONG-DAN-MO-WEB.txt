@@ -12,10 +12,10 @@ HƯỚNG DẪN MỞ VÀ SỬ DỤNG WEBSITE THƯƠNG MẠI ĐIỆN TỬ QUẢNG 
 ----------------------------------------------------------------
 - Khi đang mở trang chủ, bấm nút "Quản trị" trên thanh menu đỏ (cạnh chữ "Liên hệ"),
   hoặc mở trực tiếp file:  admin\index.html
-- Danh sách tài khoản Admin đã tạo sẵn:
-  + Super Admin (Toàn quyền):  admin      /  QuangLoi@2026  (hoặc quangloi2024)
-  + Quản Lý Kinh Doanh:        kinhdoanh  /  Sales@2026
-  + Quản Lý Kỹ Thuật:          kythuat    /  Tech@2026
+- KHÔNG còn tài khoản/mật khẩu mặc định. Lần đầu mở trang Quản trị trên một trình duyệt,
+  hệ thống yêu cầu tạo tài khoản Super Admin với mật khẩu riêng (>= 10 ký tự, có chữ và số).
+  Sau đó vào Cài đặt để tạo thêm tài khoản cho Kinh doanh / Kỹ thuật.
+- Mở web qua http://localhost (file MO-WEB-QUANG-LOI.bat) hoặc https:// để tính năng mã hoá hoạt động.
 
 3. ĐƯA LÊN HOSTING / TÊN MIỀN CHÍNH THỨC (quangloi.com.vn)
 ----------------------------------------------------------------

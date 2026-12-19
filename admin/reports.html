@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Báo Cáo & Thống Kê Doanh Thu | Quảng Lợi Admin</title>
   <!-- Google Fonts & Font Awesome -->
@@ -433,7 +435,8 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="js/admin-core.js?v=20261219c"></script>
+  <script src="../js/ql-security.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261219s"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       renderReportCharts();
@@ -466,11 +469,11 @@
         fEl.innerHTML = steps.map(s => `
           <div>
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-              <span>${s.label}</span>
-              <strong>${s.val.toLocaleString('vi-VN')} (${s.pct}%)</strong>
+              <span>${QLAdmin.escapeHTML(s.label)}</span>
+              <strong>${s.val.toLocaleString('vi-VN')} (${QLAdmin.escapeHTML(s.pct)}%)</strong>
             </div>
             <div style="height:7px;background:#e2e8f0;border-radius:4px;overflow:hidden;">
-              <div style="width:${Math.max(6, s.pct)}%;height:100%;background:${s.color};"></div>
+              <div style="width:${Math.max(6, s.pct)}%;height:100%;background:${QLAdmin.escapeHTML(s.color)};"></div>
             </div>
           </div>
         `).join('');
@@ -482,14 +485,14 @@
         scEl.innerHTML = `
           <div style="margin-bottom:12px;font-weight:700;color:#0f172a;">Tương tác đa kênh (Omni-channel):</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Chat Zalo OA: <strong style="color:#0068FF">${ana.zaloClicks || 83} lượt</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Fanpage Facebook: <strong style="color:#1877F2">${ana.fanpageClicks || 39} lượt</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">AI Chatbot tự động: <strong style="color:#7C3AED">${ana.chatOpens || 67} phiên</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Click Gọi Hotline: <strong style="color:#DA251D">${ana.hotlineClicks || 71} cuộc</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Chat Zalo OA: <strong style="color:#0068FF">${QLAdmin.escapeHTML(ana.zaloClicks || 83)} lượt</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Fanpage Facebook: <strong style="color:#1877F2">${QLAdmin.escapeHTML(ana.fanpageClicks || 39)} lượt</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">AI Chatbot tự động: <strong style="color:#7C3AED">${QLAdmin.escapeHTML(ana.chatOpens || 67)} phiên</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Click Gọi Hotline: <strong style="color:#DA251D">${QLAdmin.escapeHTML(ana.hotlineClicks || 71)} cuộc</strong></div>
           </div>
           <div style="margin-bottom:6px;font-weight:700;color:#0f172a;">Top từ khóa khách tìm trên web:</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${kw.map(([k, v]) => `<span class="badge badge-primary" style="padding:4px 10px;">${k} (${v})</span>`).join('')}
+            ${kw.map(([k, v]) => `<span class="badge badge-primary" style="padding:4px 10px;">${QLAdmin.escapeHTML(k)} (${QLAdmin.escapeHTML(v)})</span>`).join('')}
           </div>
         `;
       }
