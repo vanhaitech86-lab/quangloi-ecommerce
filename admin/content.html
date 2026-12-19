@@ -373,7 +373,7 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="js/admin-core.js?v=20261219a"></script>
+  <script src="js/admin-core.js?v=20261219b"></script>
   <script>
     (function () {
       'use strict';
@@ -796,23 +796,23 @@
         }).join('');
       }
 
-      window.updateHero = (idx, key, val, rerender) => { cms.heroSlides[idx][key] = val; if (rerender) renderHero(); };
-      window.updateHeroPerks = (idx, val) => { cms.heroSlides[idx].perks = String(val || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean); };
+      window.updateHero = (idx, key, val, rerender) => { cms.heroSlides[idx][key] = val; saveCms(true); if (rerender) renderHero(); };
+      window.updateHeroPerks = (idx, val) => { cms.heroSlides[idx].perks = String(val || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean); saveCms(true); };
       window.moveHero = (idx, dir) => {
         const ni = idx + dir;
         if (ni < 0 || ni >= cms.heroSlides.length) return;
         const t = cms.heroSlides[idx]; cms.heroSlides[idx] = cms.heroSlides[ni]; cms.heroSlides[ni] = t;
-        renderHero();
+        saveCms(true); renderHero();
       };
-      window.delHero = (idx) => { if (cms.heroSlides.length <= 1) return; cms.heroSlides.splice(idx, 1); renderHero(); };
+      window.delHero = (idx) => { if (cms.heroSlides.length <= 1) return; cms.heroSlides.splice(idx, 1); saveCms(true); renderHero(); };
       window.uploadHeroImg = async (idx, inp) => {
         const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
         try {
           const isFull = cms.heroSlides[idx].mode === 'full';
           const dataUrl = await compressImageFile(f, isFull ? 1400 : 1000, isFull ? 550 : 650, !isFull);
           cms.heroSlides[idx].image = dataUrl;
-          renderHero();
-          QLAdmin.showToast('Đã tải ảnh Banner', 'Nhớ bấm "Lưu Toàn Bộ Lên Website" để áp dụng!', 'success');
+          saveCms(true); renderHero();
+          QLAdmin.showToast('Đã cập nhật ảnh Banner', 'Banner mới đã được lưu & đồng bộ ngay lên Website!', 'success');
         } catch (err) { QLAdmin.showToast('Lỗi tải ảnh', err.message, 'danger'); }
       };
 
@@ -871,14 +871,14 @@
           </div>
         `).join('');
       }
-      window.updatePromo = (idx, key, val, rerender) => { cms.promoBanners[idx][key] = val; if (key === 'link') cms.promoBanners[idx].slug = ''; if (rerender) renderPromo(); };
-      window.delPromo = (idx) => { if (cms.promoBanners.length <= 1) return; cms.promoBanners.splice(idx, 1); renderPromo(); };
+      window.updatePromo = (idx, key, val, rerender) => { cms.promoBanners[idx][key] = val; if (key === 'link') cms.promoBanners[idx].slug = ''; saveCms(true); if (rerender) renderPromo(); };
+      window.delPromo = (idx) => { if (cms.promoBanners.length <= 1) return; cms.promoBanners.splice(idx, 1); saveCms(true); renderPromo(); };
       window.uploadPromoImg = async (idx, inp) => {
         const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
         try {
           cms.promoBanners[idx].image = await compressImageFile(f, 700, 480, true);
-          renderPromo();
-          QLAdmin.showToast('Đã tải ảnh khuyến mại', 'Bấm "Lưu Toàn Bộ Lên Website" để áp dụng!', 'success');
+          saveCms(true); renderPromo();
+          QLAdmin.showToast('Đã cập nhật ảnh khuyến mại', 'Đã tự động lưu lên Website!', 'success');
         } catch (err) { QLAdmin.showToast('Lỗi tải ảnh', err.message, 'danger'); }
       };
 
@@ -911,7 +911,7 @@
           `;
         }).join('');
       }
-      window.pickBestseller = (slot, id) => { cms.bestsellerIds[slot] = id; renderBestsellers(); };
+      window.pickBestseller = (slot, id) => { cms.bestsellerIds[slot] = id; saveCms(true); renderBestsellers(); };
 
       /* ---------- RENDER TAB 4: NEWS ---------- */
       function renderNews() {
@@ -960,14 +960,14 @@
           </div>
         `).join('');
       }
-      window.updateNews = (idx, key, val, rerender) => { cms.newsItems[idx][key] = val; if (rerender) renderNews(); };
-      window.delNews = (idx) => { if (cms.newsItems.length <= 1) return; cms.newsItems.splice(idx, 1); renderNews(); };
+      window.updateNews = (idx, key, val, rerender) => { cms.newsItems[idx][key] = val; saveCms(true); if (rerender) renderNews(); };
+      window.delNews = (idx) => { if (cms.newsItems.length <= 1) return; cms.newsItems.splice(idx, 1); saveCms(true); renderNews(); };
       window.uploadNewsImg = async (idx, inp) => {
         const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
         try {
           cms.newsItems[idx].img = await compressImageFile(f, 800, 500, false);
-          renderNews();
-          QLAdmin.showToast('Đã tải ảnh bài viết', 'Bấm "Lưu Toàn Bộ Lên Website" để áp dụng!', 'success');
+          saveCms(true); renderNews();
+          QLAdmin.showToast('Đã cập nhật ảnh bài viết', 'Đã tự động lưu lên Website!', 'success');
         } catch (err) { QLAdmin.showToast('Lỗi tải ảnh', err.message, 'danger'); }
       };
 
@@ -1039,8 +1039,8 @@
           }
         });
       }
-      window.updateVideo = (idx, key, val, rerender) => { cms.videos[idx][key] = val; if (rerender) renderVideos(); };
-      window.delVideo = (idx) => { if (cms.videos.length <= 1) return; cms.videos.splice(idx, 1); renderVideos(); };
+      window.updateVideo = (idx, key, val, rerender) => { cms.videos[idx][key] = val; saveCms(true); if (rerender) renderVideos(); };
+      window.delVideo = (idx) => { if (cms.videos.length <= 1) return; cms.videos.splice(idx, 1); saveCms(true); renderVideos(); };
       window.uploadLocalVideo = async (idx, inp) => {
         const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
         if (f.size > 55 * 1024 * 1024) {
@@ -1053,8 +1053,8 @@
           cms.videos[idx].sourceType = 'local';
           cms.videos[idx].mediaId = mediaId;
           cms.videos[idx].fileName = f.name;
-          renderVideos();
-          QLAdmin.showToast('Đã nạp Video từ máy', `File "${f.name}" đã sẵn sàng! Hãy bấm "Lưu Toàn Bộ Lên Website".`, 'success');
+          saveCms(true); renderVideos();
+          QLAdmin.showToast('Đã nạp Video từ máy', `File "${f.name}" đã được lưu & đồng bộ ngay lên Website!`, 'success');
         } catch (err) {
           QLAdmin.showToast('Lỗi lưu Video', err.message, 'danger');
         }
@@ -1113,9 +1113,9 @@
           </div>
         `).join('');
       }
-      window.updatePlan = (idx, key, val, rerender) => { cms.rentalPlans[idx][key] = val; if (rerender) renderPlans(); };
-      window.updatePlanFeats = (idx, val) => { cms.rentalPlans[idx].features = String(val || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean); };
-      window.delPlan = (idx) => { if (cms.rentalPlans.length <= 1) return; cms.rentalPlans.splice(idx, 1); renderPlans(); };
+      window.updatePlan = (idx, key, val, rerender) => { cms.rentalPlans[idx][key] = val; saveCms(true); if (rerender) renderPlans(); };
+      window.updatePlanFeats = (idx, val) => { cms.rentalPlans[idx].features = String(val || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean); saveCms(true); };
+      window.delPlan = (idx) => { if (cms.rentalPlans.length <= 1) return; cms.rentalPlans.splice(idx, 1); saveCms(true); renderPlans(); };
 
       /* ---------- RENDER TAB 7: RENTAL DEVICES ---------- */
       function renderRentalDevices() {
@@ -1170,17 +1170,17 @@
         const i = cms.rentalProductIds.indexOf(id);
         if (i > -1) cms.rentalProductIds.splice(i, 1);
         else cms.rentalProductIds.push(id);
-        renderRentalDevices();
+        saveCms(true); renderRentalDevices();
       };
       window.removeRentalDev = (id) => {
         cms.rentalProductIds = cms.rentalProductIds.filter(x => x !== id);
-        renderRentalDevices();
+        saveCms(true); renderRentalDevices();
       };
       window.moveRentalDev = (idx, dir) => {
         const ni = idx + dir;
         if (ni < 0 || ni >= cms.rentalProductIds.length) return;
         const t = cms.rentalProductIds[idx]; cms.rentalProductIds[idx] = cms.rentalProductIds[ni]; cms.rentalProductIds[ni] = t;
-        renderRentalDevices();
+        saveCms(true); renderRentalDevices();
       };
 
       /* ---------- RENDER TAB 8: HOTLINES & TOPBAR ---------- */
@@ -1208,8 +1208,6 @@
       }
 
       document.addEventListener('DOMContentLoaded', function () {
-        if (!QLAdmin.checkAuth()) return;
-        QLAdmin.initCommonLayout();
         allProducts = QLAdmin.DataStore.getProducts();
         loadCms();
         renderAll();
@@ -1220,6 +1218,12 @@
           const tab = btn.dataset.tab;
           document.querySelectorAll('.cms-tab').forEach(b => b.classList.toggle('active', b === btn));
           document.querySelectorAll('.cms-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+        });
+
+        // Auto-save Tab 8 inputs on change
+        ['tb-address', 'tb-email', 'tb-phones', 'cs-title', 'cs-desc', 'cs-main-phone', 'cs-extra-phones', 'cs-cta'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.addEventListener('change', () => saveCms(true));
         });
 
         // Search bindings
@@ -1236,28 +1240,28 @@
             image: 'img/site/hero-cutout-copiers.png',
             badge: 'Ưu đãi đặc biệt', highlight: 'QUẢNG LỢI', desc: '', perks: [], ctaText: 'Xem ngay', cta2Text: 'Nhận báo giá'
           });
-          renderHero();
+          saveCms(true); renderHero();
         });
         document.getElementById('btn-add-promo').addEventListener('click', () => {
           cms.promoBanners.push({
             tag: 'Ưu đãi mới', title: 'Chương trình khuyến mại mới', desc: 'Áp dụng cho khách hàng doanh nghiệp tại Hà Nội',
             cta: 'Xem ưu đãi', link: 'pages/products.html', slug: '', theme: 'red', image: 'img/site/hero-cutout-canon.png'
           });
-          renderPromo();
+          saveCms(true); renderPromo();
         });
         document.getElementById('btn-add-news').addEventListener('click', () => {
           cms.newsItems.unshift({
             tag: 'Tin tức Quảng Lợi', title: 'Tiêu đề bài viết mới', summary: 'Mô tả ngắn hiển thị ngoài trang chủ...',
             img: 'img/site/hero-cutout-copiers.png', date: new Date().toLocaleDateString('vi-VN'), content: 'Nội dung chi tiết bài viết...'
           });
-          renderNews();
+          saveCms(true); renderNews();
         });
         document.getElementById('btn-add-video').addEventListener('click', () => {
           cms.videos.push({
             sourceType: 'youtube', url: 'https://www.youtube.com/watch?v=m-Mk58r3yEU',
             title: 'Video giới thiệu mới', sub: 'Kênh YouTube Quảng Lợi', mediaId: '', fileName: ''
           });
-          renderVideos();
+          saveCms(true); renderVideos();
         });
         document.getElementById('btn-add-plan').addEventListener('click', () => {
           cms.rentalPlans.push({
@@ -1265,7 +1269,7 @@
             sub: 'Tốc độ 30 bản/phút', features: ['Khổ giấy A4 – A3', 'Miễn phí mực in & bảo trì'],
             cta: 'Nhận báo giá gói này', leadLabel: 'Thuê máy gói mới'
           });
-          renderPlans();
+          saveCms(true); renderPlans();
         });
 
         // Save / Export / Import / Reset

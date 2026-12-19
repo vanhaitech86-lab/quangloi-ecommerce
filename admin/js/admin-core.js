@@ -1425,7 +1425,7 @@
     saveProduct(prodData) {
       const products = this.getProducts();
       if (!prodData.id) {
-        prodData.id = 'prod-' + Date.now().toString().slice(-6);
+        prodData.id = 'prod-' + Date.now().toString().slice(-6) + '-' + Math.floor(100 + Math.random() * 900);
         products.unshift(prodData);
       } else {
         const idx = products.findIndex(p => p.id === prodData.id);
@@ -1563,6 +1563,7 @@
     },
     saveSettings(settings) {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      localStorage.setItem('ql_settings_updated_at', String(Date.now()));
     },
 
     // CATEGORIES (Quản lý danh mục sản phẩm đồng bộ với trang chủ, tách Vật tư Máy in & Máy photo)
@@ -1590,6 +1591,7 @@
     },
     saveCategories(cats) {
       localStorage.setItem('ql_categories', JSON.stringify(cats));
+      localStorage.setItem('ql_categories_updated_at', String(Date.now()));
     },
 
     // WEB ANALYTICS (Đo lường hiệu quả website)

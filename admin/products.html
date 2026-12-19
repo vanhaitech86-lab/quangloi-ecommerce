@@ -743,8 +743,8 @@
   </div>
 
   <script src="../data/products.js?v=20261218d"></script>
-  <script src="js/admin-core.js?v=20261219a"></script>
-  <script src="js/ai-catalog-agent.js?v=20261219a"></script>
+  <script src="js/admin-core.js?v=20261219b"></script>
+  <script src="js/ai-catalog-agent.js?v=20261219b"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1669,8 +1669,27 @@
           const id = cb.getAttribute('data-id');
           if (this.checked) selectedProductIds.add(id);
           else selectedProductIds.delete(id);
+          const tr = cb.closest('tr');
+          if (tr) tr.style.background = this.checked ? '#eff6ff' : '';
         });
         updateBulkStrip();
+      });
+
+      // Row click delegation: click checkbox cell to select, click product cell to open edit
+      document.getElementById('products-table-body').addEventListener('click', function (e) {
+        const cbCell = e.target.closest('td.prod-check-cell');
+        if (cbCell) {
+          const cb = cbCell.querySelector('.prod-checkbox');
+          if (cb) {
+            if (e.target !== cb) cb.checked = !cb.checked;
+            toggleSelectProduct(cb.getAttribute('data-id'), cb.checked);
+          }
+          return;
+        }
+        const prodCell = e.target.closest('.table-product-cell[data-edit-id]');
+        if (prodCell) {
+          openProductFormModal(prodCell.getAttribute('data-edit-id'));
+        }
       });
     });
 
@@ -1683,11 +1702,12 @@
       const statusFilter = document.getElementById('prod-filter-status').value;
 
       const filtered = products.filter(p => {
+        const spStr = Array.isArray(p.specs) ? p.specs.join(' ') : String(p.specs || '');
         const matchQ = !q ||
-          p.name.toLowerCase().includes(q) ||
-          (p.brand && p.brand.toLowerCase().includes(q)) ||
-          (p.id && p.id.toLowerCase().includes(q)) ||
-          (p.specs && p.specs.toLowerCase().includes(q));
+          String(p.name || '').toLowerCase().includes(q) ||
+          (p.brand && String(p.brand).toLowerCase().includes(q)) ||
+          (p.id && String(p.id).toLowerCase().includes(q)) ||
+          spStr.toLowerCase().includes(q);
 
         const matchCat = !catFilter || p.category === catFilter;
         const normSt = (p.status === 'Đang bán' || !p.status) ? 'Còn hàng' : p.status;
@@ -1714,21 +1734,21 @@
         const imgPath = resolveAdminThumb(p.image);
 
         return `
-          <tr>
-            <td style="text-align: center;">
-              <input type="checkbox" class="prod-checkbox" data-id="${p.id}" ${isChecked ? 'checked' : ''} onchange="toggleSelectProduct('${p.id}', this.checked)">
+          <tr data-row-id="${QLAdmin.escapeHTML(p.id)}" style="${isChecked ? 'background:#eff6ff;' : ''}">
+            <td class="prod-check-cell" style="text-align: center; cursor: pointer;">
+              <input type="checkbox" class="prod-checkbox" data-id="${QLAdmin.escapeHTML(p.id)}" ${isChecked ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;accent-color:#1565C0;">
             </td>
             <td>
-              <div class="table-product-cell">
-                <img src="${imgPath}" alt="${p.name}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
+              <div class="table-product-cell" data-edit-id="${QLAdmin.escapeHTML(p.id)}" style="cursor:pointer;" title="Bấm để chỉnh sửa sản phẩm">
+                <img src="${imgPath}" alt="${QLAdmin.escapeHTML(p.name)}" class="table-product-thumb" onerror="this.src='${fallbackImg}'">
                 <div>
-                  <div style="font-weight: 600; max-width: 280px; line-height: 1.3;">${p.name}</div>
-                  <div style="font-size: 11px; color: #64748b; font-family: monospace;">Mã: ${p.id}</div>
+                  <div style="font-weight: 700; max-width: 280px; line-height: 1.3; color: #0f172a;">${QLAdmin.escapeHTML(p.name)}</div>
+                  <div style="font-size: 11px; color: #64748b; font-family: monospace;">Mã: ${QLAdmin.escapeHTML(p.id)}</div>
                 </div>
               </div>
             </td>
-            <td><span style="font-size: 12px; font-weight: 500;">${p.category || 'Thiết bị'}</span></td>
-            <td><strong style="color: var(--primary); font-size: 12px;">${p.brand || '--'}</strong></td>
+            <td><span style="font-size: 12px; font-weight: 500;">${QLAdmin.escapeHTML(p.category || 'Thiết bị')}</span></td>
+            <td><strong style="color: var(--primary); font-size: 12px;">${QLAdmin.escapeHTML(p.brand || '--')}</strong></td>
             <td><strong style="color: var(--accent-red); font-size: 14px;">${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</strong></td>
             <td><span style="font-size: 12px; color: #94a3b8; text-decoration: line-through;">${(p.listPrice || p.oldPrice) ? QLAdmin.formatVND(p.listPrice || p.oldPrice) : '--'}</span></td>
             <td>
@@ -1739,10 +1759,13 @@
             <td><span class="badge ${statusBadge}">${stLabel}</span></td>
             <td style="text-align: right;">
               <div class="table-actions" style="justify-content: flex-end;">
-                <button class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${p.id}')">
+                <a class="btn-action" href="../pages/product-detail.html?id=${encodeURIComponent(p.id)}" target="_blank" title="Xem sản phẩm trên Website" style="color:#0284c7;">
+                  <i class="fa-solid fa-up-right-from-square"></i>
+                </a>
+                <button type="button" class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${QLAdmin.escapeHTML(p.id)}')">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button class="btn-action delete" title="Xóa sản phẩm" onclick="deleteProduct('${p.id}')">
+                <button type="button" class="btn-action delete" title="Xóa sản phẩm" onclick="deleteProduct('${QLAdmin.escapeHTML(p.id)}')">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -1755,6 +1778,13 @@
     function toggleSelectProduct(id, checked) {
       if (checked) selectedProductIds.add(id);
       else selectedProductIds.delete(id);
+      const tr = document.querySelector(`tr[data-row-id="${CSS.escape(id)}"]`);
+      if (tr) tr.style.background = checked ? '#eff6ff' : '';
+      const allCbs = document.querySelectorAll('.prod-checkbox');
+      const chkAll = document.getElementById('check-all-products');
+      if (chkAll && allCbs.length) {
+        chkAll.checked = Array.from(allCbs).every(cb => cb.checked);
+      }
       updateBulkStrip();
     }
 

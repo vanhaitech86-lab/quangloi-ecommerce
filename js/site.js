@@ -84,9 +84,14 @@
   /* ---------- Đồng bộ Cài đặt & Nội dung CMS từ Admin ---------- */
   var savedCfg = jget('ql_settings', null);
   if (savedCfg) {
+    if (savedCfg.companyName) CFG.name = savedCfg.companyName;
+    if (savedCfg.shortName) CFG.short = savedCfg.shortName;
+    if (savedCfg.taxId) CFG.mst = savedCfg.taxId;
     if (savedCfg.hotline) CFG.hotline = savedCfg.hotline;
     if (savedCfg.email) CFG.email = savedCfg.email;
+    if (savedCfg.website) CFG.web = String(savedCfg.website).replace(/^https?:\/\//i, '');
     if (savedCfg.address) CFG.address = savedCfg.address;
+    if (savedCfg.bankName) CFG.bank.name = savedCfg.bankName;
     if (savedCfg.bankAccount) CFG.bank.account = savedCfg.bankAccount;
     if (savedCfg.bankHolder) CFG.bank.holder = savedCfg.bankHolder;
     if (savedCfg.bankBranch) CFG.bank.branch = savedCfg.bankBranch;
@@ -133,7 +138,7 @@
   function loadCatalog() {
     var base = (window.QL_PRODUCTS || []).slice();
     var adminList = jget('ql_products', null);
-    if (Array.isArray(adminList) && adminList.length >= 50) {
+    if (Array.isArray(adminList) && adminList.length > 0) {
       return adminList.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
         if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
         if (p.id === 'QL027') p.category = 'vat-tu-may-photo';
@@ -972,7 +977,7 @@
           '<div class="pfc-col">' +
             '<h4>Tài khoản ngân hàng</h4>' +
             '<div class="pfc-bank-card">' +
-              '<div class="pfc-bank-holder">Công ty TNHH Thương mại và Dịch vụ Quảng Lợi</div>' +
+              '<div class="pfc-bank-holder">' + esc(CFG.bank.holder || CFG.name) + '</div>' +
               '<div class="pfc-bank-row">' +
                 '<div class="pfc-bank-logo">' + tcbLogo + '</div>' +
                 '<div class="pfc-bank-info">' +
@@ -983,8 +988,8 @@
               '<div class="pfc-bank-row">' +
                 '<div class="pfc-bank-logo">' + vcbLogo + '</div>' +
                 '<div class="pfc-bank-info">' +
-                  '<div class="pfc-bank-stk">STK: 0011004305358 <button type="button" class="pfc-bank-copy" data-copy="0011004305358" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
-                  '<div class="pfc-bank-desc">Ngân hàng Thương mại Vietcombank - Sở giao dịch</div>' +
+                  '<div class="pfc-bank-stk">STK: ' + esc(CFG.bank.account) + ' <button type="button" class="pfc-bank-copy" data-copy="' + esc(String(CFG.bank.account).replace(/\s/g, '')) + '" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
+                  '<div class="pfc-bank-desc">' + esc(CFG.bank.name + (CFG.bank.branch && CFG.bank.name.indexOf(CFG.bank.branch) === -1 ? ' - ' + CFG.bank.branch : '')) + '</div>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -3659,16 +3664,28 @@
     initContactForm();
   }
   window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, Auth: QLAuth, openAuth: openAuthModal, openLead: openLead, products: P, money: money };
-  var INITIAL_PRODS_TS = localStorage.getItem('ql_products_updated_at') || '';
-  var INITIAL_CMS_TS = localStorage.getItem('ql_site_cms_updated_at') || '';
+  function getAdminSyncStamp() {
+    return [
+      localStorage.getItem('ql_products_updated_at') || '',
+      localStorage.getItem('ql_site_cms_updated_at') || '',
+      localStorage.getItem('ql_settings_updated_at') || '',
+      localStorage.getItem('ql_categories_updated_at') || ''
+    ].join('|');
+  }
+  var INITIAL_SYNC_STAMP = getAdminSyncStamp();
+  function reloadIfAdminChanged() {
+    if (getAdminSyncStamp() !== INITIAL_SYNC_STAMP) location.reload();
+  }
   window.addEventListener('storage', function (e) {
-    if (e.key === 'ql_products' || e.key === 'ql_products_updated_at' || e.key === 'ql_site_cms' || e.key === 'ql_site_cms_updated_at' || e.key === 'ql_settings') location.reload();
+    if (!e.key) return;
+    if (/^ql_(products|site_cms|settings|categories)/.test(e.key)) location.reload();
   });
   window.addEventListener('pageshow', function (e) {
-    if (e.persisted && ((localStorage.getItem('ql_products_updated_at') || '') !== INITIAL_PRODS_TS || (localStorage.getItem('ql_site_cms_updated_at') || '') !== INITIAL_CMS_TS)) location.reload();
+    if (e.persisted) reloadIfAdminChanged();
   });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && ((localStorage.getItem('ql_products_updated_at') || '') !== INITIAL_PRODS_TS || (localStorage.getItem('ql_site_cms_updated_at') || '') !== INITIAL_CMS_TS)) location.reload();
+    if (!document.hidden) reloadIfAdminChanged();
   });
+  window.addEventListener('focus', reloadIfAdminChanged);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
