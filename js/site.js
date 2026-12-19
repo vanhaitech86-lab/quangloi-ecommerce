@@ -2678,8 +2678,24 @@
         '<a class="view-all" href="' + listLink(b.cats[0]) + '">Xem tất cả »</a></div></div><div class="sec-body"></div>' +
         '<div class="sec-more"><a class="btn-more" href="' + listLink(b.cats[0]) + '">Xem toàn bộ ' + list.length + ' sản phẩm ' + esc(b.t.toLowerCase()) + ' <i class="fa fa-angle-right"></i></a></div></section>';
     }).join('');
+    function getHomeCols() {
+      var w = window.innerWidth || 1440;
+      if (w >= 1660) return 6;
+      if (w > 1280) return 5;
+      if (w > 900) return 4;
+      if (w > 600) return 3;
+      return 2;
+    }
+    function calcHomeSliceCount(total, cols) {
+      var target = cols <= 2 ? 6 : cols * 2;
+      if (total >= target) return target;
+      if (total > cols) return Math.floor(total / cols) * cols;
+      return total;
+    }
     function fill(sec, brand, subcat) {
       var b = blocks[+sec.getAttribute('data-b')];
+      sec.setAttribute('data-cur-brand', brand || '');
+      sec.setAttribute('data-cur-subcat', subcat || '');
       var list = pricedFirst(P.filter(function (p) {
         if (subcat) return p.category === subcat;
         return b.cats.indexOf(p.category) > -1 && (!brand || (p.brand && p.brand.toLowerCase() === brand.toLowerCase()));
@@ -2687,10 +2703,22 @@
       if (!list.length && brand) {
         $('.sec-body', sec).innerHTML = '<div class="empty"><i class="fa fa-print" style="color:#DA251D"></i><p>Các dòng máy <b>' + esc(brand) + '</b> chính hãng đang được cập nhật giá đại lý mới nhất.</p><br><button type="button" class="btn btn-red" data-lead="Báo giá thiết bị ' + esc(brand) + ' chính hãng" data-title="Nhận báo giá ' + esc(brand) + ' chính hãng"><i class="fa fa-file-text-o"></i> Nhận báo giá ' + esc(brand) + ' ngay</button></div>';
       } else {
-        $('.sec-body', sec).innerHTML = grid(list.slice(0, 10));
+        var cols = getHomeCols();
+        var take = calcHomeSliceCount(list.length, cols);
+        $('.sec-body', sec).innerHTML = grid(list.slice(0, take));
       }
     }
     $$('.section[data-b]', host).forEach(function (s) { fill(s, '', ''); });
+    var lastHomeCols = getHomeCols();
+    window.addEventListener('resize', function () {
+      var c = getHomeCols();
+      if (c !== lastHomeCols) {
+        lastHomeCols = c;
+        $$('.section[data-b]', host).forEach(function (s) {
+          fill(s, s.getAttribute('data-cur-brand') || '', s.getAttribute('data-cur-subcat') || '');
+        });
+      }
+    });
     host.addEventListener('click', function (e) {
       var t = e.target.closest('[data-brand],[data-subcat]'); if (!t) return;
       var sec = t.closest('.section');
@@ -2706,7 +2734,7 @@
     var state = { cat: qs('cat'), brand: qs('brand'), type: qs('type'), q: qs('q'), sort: qs('sort') || 'default', price: qs('price') || '', page: parseInt(qs('page'), 10) || 1 };
     if (state.type && !state.cat) state.cat = 'may-in';
     if (state.q) Analytics.track('search', state.q);
-    var per = 20;
+    var per = (window.innerWidth <= 900 && window.innerWidth > 600) ? 18 : 20;
     var RANGES = [['', 'Tất cả mức giá'], ['0-5', 'Dưới 5 triệu'], ['5-20', 'Từ 5 - 20 triệu'], ['20-50', 'Từ 20 - 50 triệu'], ['50-100', 'Từ 50 - 100 triệu'], ['100-', 'Trên 100 triệu'], ['call', 'Sản phẩm liên hệ báo giá']];
     var RANGE_LABEL = {}; RANGES.forEach(function (r) { RANGE_LABEL[r[0]] = r[1]; });
 

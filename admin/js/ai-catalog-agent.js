@@ -674,11 +674,24 @@
       ['Xuất xứ', /(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]{0,20}[:\-]\s*([^\n]{3,75})/i]
     ];
 
+    const cleanSpecVal = (v) => {
+      const s = String(v || '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/https?:\/\/\S+/gi, '')
+        .replace(/\/\/[^\s)]+/g, '')
+        .replace(/^[#*>\-\s]+/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s || s.length < 2 || /^(thông số kỹ thuật|chi tiết|xem thêm)$/i.test(s)) return '';
+      return s;
+    };
+
     const probedMap = new Map();
     probedMap.set('Tên sản phẩm', name);
     standardProbes.forEach(([lbl, rx]) => {
       const m = text.match(rx);
-      if (m && m[1]) probedMap.set(lbl, m[1].trim());
+      const v = m && m[1] ? cleanSpecVal(m[1]) : '';
+      if (v) probedMap.set(lbl, v);
     });
 
     // Also pull from extracted HTML/Markdown tableSpecs into probedMap if missing
