@@ -123,17 +123,53 @@
     });
   }
 
+  function parseGoogleDriveId(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/(?:drive\.google\.com|drive\.usercontent\.google\.com)\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=|download\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+    if (m) return { id: m[1], kind: 'file' };
+    const doc = s.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]{15,})/);
+    if (doc) return { id: doc[2], kind: doc[1] };
+    return null;
+  }
+
   function normalizeTargetUrl(raw) {
     const s = String(raw || '').trim();
-    const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
-    if (gd) return `https://drive.google.com/uc?export=download&id=${gd[1]}`;
+    const gd = parseGoogleDriveId(s);
+    if (gd) {
+      if (gd.kind === 'file') return `https://drive.google.com/uc?export=download&confirm=t&id=${gd.id}`;
+      return `https://docs.google.com/${gd.kind}/d/${gd.id}/export?format=pdf`;
+    }
     return s;
+  }
+
+  function isBlockedOrLoginContent(text, url) {
+    const head = String(text || '').slice(0, 6000);
+    const low = head.toLowerCase();
+    const isDrive = /drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|accounts\.google\.com/i.test(String(url || '') + ' ' + head);
+    if (
+      /just a moment\.\.\.|attention required!\s*\|\s*cloudflare|cf-browser-verification|verify you are human/i.test(head) ||
+      /<title[^>]*>\s*(403|404|access denied|just a moment)/i.test(head)
+    ) {
+      return { blocked: true, reason: 'Website nguồn đang bật tường lửa chống bot (Cloudflare). Hãy tải file PDF hoặc copy thông số dán vào ô Văn bản!' };
+    }
+    if (
+      /<title[^>]*>[^<]*(google drive:\s*sign-?in|sign in\s*-\s*google accounts|đăng nhập\s*-\s*tài khoản google)/i.test(head) ||
+      /^title:\s*(google drive:\s*sign-?in|sign in\s*-\s*google accounts)/im.test(head) ||
+      (isDrive && (low.includes('accounts.google.com/servicelogin') || low.includes('you need access') || low.includes('request access') || low.includes('cần có quyền truy cập')))
+    ) {
+      return {
+        blocked: true,
+        isDriveLogin: true,
+        reason: 'Link Google Drive đang để chế độ riêng tư (yêu cầu đăng nhập Google) nên hệ thống không tải được file! Hãy vào Google Drive -> Chia sẻ -> chọn "Bất kỳ ai có đường liên kết" (Anyone with the link), hoặc tải file PDF về máy rồi chọn trực tiếp từ máy tính.'
+      };
+    }
+    return { blocked: false };
   }
 
   function isNoiseImageUrl(u) {
     const low = String(u || '').toLowerCase();
     if (!low || low.startsWith('data:image/svg') || low.startsWith('data:image/gif')) return true;
-    return /(logo|favicon|icon|avatar|facebook|fb-|zalo|youtube|twitter|instagram|badge|spinner|loading|placeholder|1x1|pixel|bo-cong-thuong|bct|thong-bao|payment|visa|mastercard|cart|flag|star|rating|arrow|btn|button|banner-ads|close\.png|check\.png)/.test(low);
+    return /(logo|favicon|icon|avatar|facebook|fb-|zalo|youtube|twitter|instagram|badge|spinner|loading|placeholder|1x1|pixel|bo-cong-thuong|bct|thong-bao|payment|visa|mastercard|cart|flag|star|rating|arrow|btn|button|banner-ads|close\.png|check\.png|ssl\.gstatic\.com|accounts\.google\.com|images\/branding\/product)/.test(low);
   }
 
   function scoreProductImage(u, nameHint) {
@@ -461,8 +497,9 @@
 
   /* ==================== MULTI-STRATEGY REMOTE FETCHER ==================== */
   async function fetchRemoteResource(rawUrl, onStatus) {
+    const gd = parseGoogleDriveId(rawUrl);
     const url = normalizeTargetUrl(rawUrl);
-    const isLikelyPdf = /\.pdf(\?|$)/i.test(url) || /drive\.google\.com\/uc\?export=download/i.test(url);
+    const isLikelyPdf = /\.pdf(\?|$)/i.test(url) || !!gd;
 
     // 1. Check if URL points to a product on THIS website (e.g. product-detail.html?id=QL126)
     try {
@@ -476,12 +513,20 @@
       }
     } catch (e) { /* ignore */ }
 
-    const attempts = [
-      { url, mode: 'direct', type: 'raw' },
-      { url: 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), mode: 'codetabs', type: 'raw' },
-      { url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url), mode: 'allorigins-raw', type: 'raw' },
-      { url: 'https://corsproxy.io/?url=' + encodeURIComponent(url), mode: 'corsproxy', type: 'raw' }
-    ];
+    const targetUrls = gd && gd.kind === 'file'
+      ? [
+          `https://drive.usercontent.google.com/download?id=${gd.id}&export=download&confirm=t`,
+          `https://drive.google.com/uc?export=download&confirm=t&id=${gd.id}`
+        ]
+      : [url];
+
+    const attempts = [];
+    targetUrls.forEach(tu => {
+      attempts.push({ url: tu, mode: 'direct', type: 'raw' });
+      attempts.push({ url: 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(tu), mode: 'codetabs', type: 'raw' });
+      attempts.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(tu), mode: 'allorigins-raw', type: 'raw' });
+      attempts.push({ url: 'https://corsproxy.io/?url=' + encodeURIComponent(tu), mode: 'corsproxy', type: 'raw' });
+    });
     if (!isLikelyPdf) {
       attempts.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(url), mode: 'allorigins-json', type: 'json-wrap' });
     }
@@ -499,6 +544,12 @@
         if (att.type === 'json-wrap') {
           const j = await res.json();
           if (j && typeof j.contents === 'string' && j.contents.length > 150) {
+            const blk = isBlockedOrLoginContent(j.contents, url);
+            if (blk.blocked) {
+              if (blk.isDriveLogin) throw new Error(blk.reason);
+              lastErr = new Error(blk.reason);
+              continue;
+            }
             return { kind: 'html', text: j.contents, url };
           }
           continue;
@@ -508,8 +559,8 @@
         const buf = await res.arrayBuffer();
         const bytes = new Uint8Array(buf);
         const headAscii = String.fromCharCode.apply(null, bytes.subarray(0, 5));
-        const isPdf = ct.includes('pdf') || headAscii === '%PDF-' || /\.pdf(\?|$)/i.test(url);
-        const isImg = ct.startsWith('image/') || /\.(png|jpe?g|webp)(\?|$)/i.test(url);
+        const isPdf = headAscii === '%PDF-' || (ct.includes('pdf') && bytes.length > 400);
+        const isImg = (ct.startsWith('image/') && !ct.includes('svg') && bytes.length > 400) || (/\.(png|jpe?g|webp)(\?|$)/i.test(url) && headAscii[0] !== '<');
 
         if (isPdf && bytes.length > 400 && headAscii === '%PDF-') {
           return { kind: 'pdf', bytes, url, mimeType: 'application/pdf' };
@@ -519,34 +570,59 @@
           return { kind: 'image', bytes, url, mimeType: mime };
         }
         const txt = new TextDecoder('utf-8').decode(bytes);
-        // Ignore Cloudflare challenge / tiny error pages
-        if (txt.length > 250 && !/Just a moment\.\.\.|Attention Required! \| Cloudflare|Access Denied/i.test(txt.slice(0, 2000))) {
+        const blk = isBlockedOrLoginContent(txt, url);
+        if (blk.blocked) {
+          lastErr = new Error(blk.reason);
+          if (blk.isDriveLogin) break; // Drive login page won't succeed on other CORS proxies either
+          continue;
+        }
+        if (txt.length > 250 && !gd) {
           return { kind: 'html', text: txt, url };
+        }
+        // If Drive returned HTML virus-scan warning page, extract download confirm link
+        if (gd && /<form[^>]+id="download-form"/i.test(txt)) {
+          const uuidM = txt.match(/name="uuid"\s+value="([^"]+)"/i);
+          const confUrl = `https://drive.usercontent.google.com/download?id=${gd.id}&export=download&confirm=t` + (uuidM ? `&uuid=${encodeURIComponent(uuidM[1])}` : '');
+          try {
+            const r2 = await fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(confUrl));
+            if (r2.ok) {
+              const b2 = new Uint8Array(await r2.arrayBuffer());
+              if (String.fromCharCode.apply(null, b2.subarray(0, 5)) === '%PDF-') {
+                return { kind: 'pdf', bytes: b2, url, mimeType: 'application/pdf' };
+              }
+            }
+          } catch (e) { /* ignore */ }
         }
       } catch (e) {
         lastErr = e;
       }
     }
 
-    // Jina AI Reader: works great on both web pages AND public PDF links!
-    try {
-      if (onStatus) onStatus('Đang bóc tách nội dung & hình ảnh qua Jina Reader...');
-      const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), 18000);
-      const res = await fetch('https://r.jina.ai/' + url, {
-        signal: ctrl.signal,
-        headers: { 'Accept': 'text/plain' }
-      });
-      clearTimeout(tid);
-      if (res.ok) {
-        const md = await res.text();
-        if (md && md.length > 120) {
-          return { kind: 'markdown', text: md, url };
+    // Jina AI Reader: works on public web pages, skip Drive links that already hit login
+    if (!gd) {
+      try {
+        if (onStatus) onStatus('Đang bóc tách nội dung & hình ảnh qua Jina Reader...');
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 18000);
+        const res = await fetch('https://r.jina.ai/' + url, {
+          signal: ctrl.signal,
+          headers: { 'Accept': 'text/plain' }
+        });
+        clearTimeout(tid);
+        if (res.ok) {
+          const md = await res.text();
+          const blk = isBlockedOrLoginContent(md, url);
+          if (blk.blocked) throw new Error(blk.reason);
+          if (md && md.length > 120) {
+            return { kind: 'markdown', text: md, url };
+          }
         }
-      }
-    } catch (e) { lastErr = e; }
+      } catch (e) { lastErr = e; }
+    }
 
-    throw lastErr || new Error('Website nguồn chặn đọc tự động (CORS/Cloudflare)');
+    throw lastErr || new Error(gd
+      ? 'Không tải được file từ link Google Drive này! Hãy mở quyền chia sẻ "Bất kỳ ai có đường liên kết" hoặc tải file PDF về máy rồi nạp trực tiếp.'
+      : 'Website nguồn chặn đọc tự động (CORS/Cloudflare)');
   }
 
   /* ==================== UNIFORM QUẢNG LỢI FORMATTER (QL126 STANDARD) ==================== */
@@ -1003,12 +1079,12 @@
         }
       } catch (fetchErr) {
         fetchWarning = fetchErr.message || 'Không tải trực tiếp được link';
-        if (!allowFallback && !collectedText && !mergedHints.name) {
+        const slugFallback = parseGoogleDriveId(url) ? '' : nameFromUrlSlug(url);
+        if ((!allowFallback && !collectedText && !mergedHints.name) || (!collectedText && !mergedHints.name && !slugFallback)) {
           throw fetchErr;
         }
         // Fallback: synthesize from URL slug + template hints/notes so batch rows still build uniform specs & description
         if (onStatus) onStatus('Web nguồn chặn CORS — đang tự nhận diện từ tên/URL & ghi chú...');
-        const slugFallback = nameFromUrlSlug(url);
         if (slugFallback && !mergedHints.title) mergedHints.title = slugFallback;
       }
     }

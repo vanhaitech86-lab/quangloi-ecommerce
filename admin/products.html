@@ -278,7 +278,7 @@
         <div class="filter-bar">
           <div style="position: relative; flex: 1; min-width: 220px;">
             <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 13px;"></i>
-            <input type="text" id="prod-search" class="filter-input" style="width: 100%; padding-left: 34px;" placeholder="Tìm theo tên sản phẩm, hãng, model...">
+            <input type="search" id="prod-search" name="ql_search_filter_box" class="filter-input" style="width: 100%; padding-left: 34px;" placeholder="Tìm theo tên sản phẩm, hãng, model..." autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" readonly>
           </div>
 
           <div class="filter-group">
@@ -746,8 +746,8 @@
 
   <script src="../data/products.js?v=20261218d"></script>
   <script src="../js/ql-security.js?v=20261219s"></script>
-  <script src="js/admin-core.js?v=20261219s"></script>
-  <script src="js/ai-catalog-agent.js?v=20261219s"></script>
+  <script src="js/admin-core.js?v=20261221b"></script>
+  <script src="js/ai-catalog-agent.js?v=20261221b"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -1422,6 +1422,24 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      const searchEl = document.getElementById('prod-search');
+      if (searchEl) {
+        // Ngăn trình duyệt tự động điền "Admin" từ trình quản lý mật khẩu vào ô tìm kiếm
+        searchEl.value = '';
+        const unlockSearch = () => {
+          if (searchEl.hasAttribute('readonly')) searchEl.removeAttribute('readonly');
+        };
+        searchEl.addEventListener('pointerdown', unlockSearch, { once: true });
+        searchEl.addEventListener('keydown', unlockSearch, { once: true });
+        searchEl.addEventListener('focus', unlockSearch, { once: true });
+        setTimeout(() => {
+          if (searchEl.hasAttribute('readonly') && searchEl.value) {
+            searchEl.value = '';
+            renderProductsTable();
+          }
+        }, 350);
+      }
+
       renderProductsTable();
 
       // Filters
@@ -1678,8 +1696,22 @@
         updateBulkStrip();
       });
 
-      // Row click delegation: click checkbox cell to select, click product cell to open edit
+      // Row click delegation: click checkbox cell to select, click product cell or edit button to open edit, delete button to delete
       document.getElementById('products-table-body').addEventListener('click', function (e) {
+        const delBtn = e.target.closest('button[data-act="delete"]');
+        if (delBtn) {
+          e.stopPropagation();
+          const pid = delBtn.getAttribute('data-id');
+          if (pid) deleteProduct(pid);
+          return;
+        }
+        const editBtn = e.target.closest('button[data-act="edit"]');
+        if (editBtn) {
+          e.stopPropagation();
+          const pid = editBtn.getAttribute('data-id');
+          if (pid) openProductFormModal(pid);
+          return;
+        }
         const cbCell = e.target.closest('td.prod-check-cell');
         if (cbCell) {
           const cb = cbCell.querySelector('.prod-checkbox');
@@ -1765,10 +1797,10 @@
                 <a class="btn-action" href="../pages/product-detail.html?id=${encodeURIComponent(p.id)}" target="_blank" title="Xem sản phẩm trên Website" style="color:#0284c7;">
                   <i class="fa-solid fa-up-right-from-square"></i>
                 </a>
-                <button type="button" class="btn-action" title="Chỉnh sửa sản phẩm" onclick="openProductFormModal('${QLAdmin.escapeJS(p.id)}')">
+                <button type="button" class="btn-action" data-act="edit" data-id="${QLAdmin.escapeHTML(p.id)}" title="Chỉnh sửa sản phẩm">
                   <i class="fa-solid fa-pen-to-square"></i>
                 </button>
-                <button type="button" class="btn-action delete" title="Xóa sản phẩm" onclick="deleteProduct('${QLAdmin.escapeJS(p.id)}')">
+                <button type="button" class="btn-action delete" data-act="delete" data-id="${QLAdmin.escapeHTML(p.id)}" title="Xóa sản phẩm">
                   <i class="fa-regular fa-trash-can"></i>
                 </button>
               </div>
@@ -2437,7 +2469,7 @@
             const out = await QLAIAgent.runCatalogAgent({
               url: row.url || '',
               rawText: rawTxt,
-              allowFallback: true,
+              allowFallback: !!(row.name || row.notes),
               hints: {
                 name: row.name,
                 brand: row.brand,
@@ -2468,11 +2500,12 @@
       document.getElementById('btn-commit-batch-ai')?.addEventListener('click', () => {
         let added = 0;
         batchRows.forEach(row => {
+          if (row.status === 'error') return;
           const ex = row.extracted;
           const finalName = (ex && ex.name) || row.name;
-          if (!finalName) return;
+          if (!finalName || /^(google drive|sign in|đăng nhập|error|404)/i.test(finalName.trim())) return;
           const specItems = (ex && Array.isArray(ex.specItems)) ? ex.specItems : [];
-          const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${QLAdmin.escapeHTML(it.label)}: ${QLAdmin.escapeHTML(it.valueText)}` : it.valueText)).join('\n');
+          const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${it.label}: ${it.valueText}` : it.valueText)).join('\n');
           const so = buildShortAndOriginFromSpecs(specItems, finalName, ex && ex.origin);
           QLAdmin.DataStore.saveProduct({
             name: finalName,
