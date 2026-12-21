@@ -1199,7 +1199,10 @@
     return `
       <div class="form-group" style="margin-top: 14px;">
         <label class="form-label required" for="${id}">${label}</label>
-        <input type="password" id="${id}" class="form-control" required autocomplete="new-password" placeholder="${ph}">
+        <div style="position: relative;">
+          <input type="password" id="${id}" class="form-control" style="padding-right: 38px;" required autocomplete="new-password" placeholder="${ph}">
+          <button type="button" class="btn-pw-eye" data-eye-target="${id}" aria-label="Hiện mật khẩu" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#64748b;cursor:pointer;padding:4px 6px;"><i class="fa-regular fa-eye"></i></button>
+        </div>
       </div>`;
   }
 
@@ -1251,8 +1254,9 @@
           <div class="form-group" style="margin-top: 14px;">
             <label class="form-label required" for="login-password">Mật khẩu bảo mật</label>
             <div style="position: relative;">
-              <i class="fa-solid fa-lock" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-              <input type="password" id="login-password" class="form-control" style="padding-left: 36px;" required autocomplete="current-password" placeholder="Nhập mật khẩu quản trị...">
+              <i class="fa-solid fa-lock" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px; pointer-events: none;"></i>
+              <input type="password" id="login-password" class="form-control" style="padding-left: 36px; padding-right: 38px;" required autocomplete="current-password" placeholder="Nhập mật khẩu quản trị...">
+              <button type="button" class="btn-pw-eye" data-eye-target="login-password" aria-label="Hiện mật khẩu" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:#64748b;cursor:pointer;padding:4px 6px;"><i class="fa-regular fa-eye"></i></button>
             </div>
           </div>
           <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
@@ -1260,12 +1264,36 @@
             <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập CRM
           </button>
         </form>
-        <div style="font-size: 12px; color: #475569; margin-top: 12px; text-align:center">
+        <div style="text-align:center; margin-top: 10px;">
+          <button type="button" id="btn-reset-local-admin" style="background:none;border:0;color:#1565C0;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;">
+            Quên mật khẩu? Tạo lại tài khoản Admin trên trình duyệt này
+          </button>
+        </div>
+        <div style="font-size: 12px; color: #475569; margin-top: 10px; text-align:center">
           <i class="fa-solid fa-shield-halved" style="color: #DA251D; margin-right: 4px;"></i>
           Khu vực bảo mật — Tài khoản khách hàng không thể đăng nhập vào CRM.
         </div>`;
     }
     overlay.innerHTML = overlayShell(inner);
+
+    overlay.querySelectorAll('.btn-pw-eye').forEach(eyeBtn => {
+      eyeBtn.addEventListener('click', () => {
+        const inp = overlay.querySelector('#' + eyeBtn.getAttribute('data-eye-target'));
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+        eyeBtn.innerHTML = inp.type === 'password' ? '<i class="fa-regular fa-eye"></i>' : '<i class="fa-regular fa-eye-slash"></i>';
+      });
+    });
+
+    const resetBtn = overlay.querySelector('#btn-reset-local-admin');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        if (!confirm('Xóa tài khoản Admin đã lưu trên trình duyệt này để tạo tài khoản Super Admin mới? (Dữ liệu sản phẩm, đơn hàng, nội dung web vẫn được giữ nguyên)')) return;
+        localStorage.removeItem(STORAGE_KEYS.ADMIN_ACCOUNTS);
+        Sec.guardReset('admin');
+        renderOverlay(overlay, 'setup', {});
+      });
+    }
 
     const form = overlay.querySelector('#login-form');
     const errBox = overlay.querySelector('#login-error-msg');
