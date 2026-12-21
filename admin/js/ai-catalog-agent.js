@@ -142,13 +142,70 @@
     return s;
   }
 
+  function isMarketplaceUrl(url) {
+    const raw = String(url || '').trim();
+    if (!raw) return false;
+    try {
+      const host = new URL(raw).hostname.toLowerCase();
+      return /(?:^|\.)(?:shopee\.vn|shp\.ee|lazada\.vn|tiki\.vn|sendo\.vn|tiktok\.com)$/.test(host);
+    } catch (e) {
+      return /(?:^|\/\/|\.)(?:shopee\.vn|shp\.ee|lazada\.vn|tiki\.vn|sendo\.vn|tiktok\.com)(?:[\/?#]|$)/i.test(raw);
+    }
+  }
+
+  function cleanProductTitle(raw) {
+    let s = String(raw || '')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // Strip common e-commerce promo brackets and marketplace/store suffixes
+    s = s
+      .replace(/^(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF]|★|⚡|🔥|✅|👉|🛒|\s)+/gu, '')
+      .replace(/^\[(?:hàng chính hãng|chính hãng|hỏa tốc|freeship|trả góp[^\]]*|mới\s*100%|giá tốt|hot|sale|full vat|vat)[^\]]*\]\s*/gi, '')
+      .replace(/\s*[\-|–|·|•]\s*(?:Quảng Lợi|An Phát(?: Computer)?|Phúc Anh|HACOM|Nguyễn Kim|Meta(?:\.vn)?|Siêu thị[^\n|]*|Shopee(?:\s*Việt Nam)?|Lazada(?:\.vn)?|Tiki(?:\.vn)?|Sendo|Canon(?:\s*Việt Nam)?|Ricoh(?:\s*Việt Nam)?).*$/i, '')
+      .replace(/\s*\|\s*(?:Shopee|Lazada|Tiki|Sendo|Quảng Lợi|An Phát|Phúc Anh|HACOM|Nguyễn Kim|Meta).*$/i, '')
+      .replace(/\s*\((?:giá rẻ|chính hãng|full vat|hỏa tốc|free\s*ship|bảo hành[^\)]*)\)\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s;
+  }
+
+  function isNoiseTextLine(line) {
+    const s = String(line || '').replace(/\s+/g, ' ').trim();
+    if (!s || s.length < 3) return true;
+    const low = s.toLowerCase();
+    if (/^!\[|^\[img\]|^\[image\]|^https?:\/\/|^mailto:|^tel:|^javascript:/i.test(low)) return true;
+    if (/^(trang chủ|danh mục|giỏ hàng|đăng nhập|đăng ký|tài khoản|tìm kiếm|liên hệ|hỗ trợ|tin tức|khuyến mãi|giới thiệu|chính sách|bảo mật|điều khoản|kết nối|tải ứng dụng|kênh người bán|thông báo|bản quyền|copyright|all rights reserved|xem thêm|thu gọn|chia sẻ|bình luận|đánh giá|hỏi đáp|sản phẩm liên quan|sản phẩm tương tự|sản phẩm đã xem|thêm vào giỏ|mua ngay|chọn mua|chat ngay|theo dõi shop|đã bán|tồn kho|còn hàng|hết hàng|vận chuyển|phí vận chuyển|miễn phí vận chuyển|mã giảm giá|voucher|shopee đảm bảo|lazmall|tikinow|trả hàng|hoàn tiền|hoàn xu|báo xấu|yêu thích|hotline|tổng đài|theo dõi chúng tôi|follow us|cookie)/i.test(low)) return true;
+    if (/^(trang chủ|home)\s*[>»\/|]/i.test(low)) return true;
+    if (/(shopee\s*việt\s*nam|kênh\s*người\s*bán|tải\s*ứng\s*dụng\s*shopee|bảo\s*vệ\s*quyền\s*lợi\s*người\s*mua|shopee\s*đảm\s*bảo|nhận\s*hàng\s*hoặc\s*hoàn\s*tiền|chat\s*ngay\s*với\s*shop|thêm\s*vào\s*giỏ\s*hàng|freeship\s*xtra|hoàn\s*xu\s*xtra|voucher\s*của\s*shop)/i.test(low)) return true;
+    if (/^\d+(?:[.,]\d+)?\s*(?:k|tr)?\s*(?:đã bán|đánh giá|lượt thích|bình luận)/i.test(low)) return true;
+    if (/^[\d\s.,₫đvnd%+\-*/|·•]+$/i.test(low)) return true;
+    return false;
+  }
+
+  function isJunkSpecPair(label, val) {
+    const l = String(label || '').replace(/\s+/g, ' ').trim();
+    const v = String(val || '').replace(/\s+/g, ' ').trim();
+    if (!l || !v || l.length < 2 || l.length > 65 || v.length < 2 || v.length > 480) return true;
+    const lk = normStr(l);
+    const vk = normStr(v);
+    if (!lk || !vk) return true;
+    if (/^(san pham|ten shop|shop|gian hang|nguoi ban|gia|gia ban|gia niem yet|gia khuyen mai|gia goc|khuyen mai|qua tang|uu dai|voucher|ma giam gia|tra gop|tinh trang|kho hang|ton kho|gui tu|van chuyen|phi van chuyen|giao hang|thanh toan|doi tra|hoan tien|danh gia|binh luan|luot xem|da ban|yeu thich|chia se|lien he|hotline|tong dai|email|dia chi|cua hang|chi nhanh|showroom|theo doi|trang chu|danh muc|tag|tu khoa|ma san pham|sku|id|url|link|anh|hinh anh|video|dang ky|dang nhap|gio hang|mua ngay|them vao gio|dat hang|tu van|ho tro|chinh sach|cam ket|thong so ky thuat|thong so|hang muc|chi tiet|mo ta|xem them|thu gon)$/.test(lk)) return true;
+    if (/https?:\/\/|mailto:|tel:|javascript:|\[img\]|!\[|<script/i.test(v) || /https?:\/\/|!\[/i.test(l)) return true;
+    if (isNoiseTextLine(v) || isNoiseTextLine(l)) return true;
+    if (/(bảo hành chính hãng\s*\d+\s*tháng\s*tại\s*shopee|trả hàng miễn phí|shopee đảm bảo|liên hệ\s*để\s*có\s*giá)/i.test(v.toLowerCase())) return true;
+    return false;
+  }
+
   function isBlockedOrLoginContent(text, url) {
-    const head = String(text || '').slice(0, 6000);
+    const head = String(text || '').slice(0, 8000);
     const low = head.toLowerCase();
-    const isDrive = /drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|accounts\.google\.com/i.test(String(url || '') + ' ' + head);
+    const fullStr = String(url || '') + ' ' + head;
+    const isDrive = /drive\.google\.com|drive\.usercontent\.google\.com|docs\.google\.com|accounts\.google\.com/i.test(fullStr);
+    const isMkt = isMarketplaceUrl(url);
     if (
-      /just a moment\.\.\.|attention required!\s*\|\s*cloudflare|cf-browser-verification|verify you are human/i.test(head) ||
-      /<title[^>]*>\s*(403|404|access denied|just a moment)/i.test(head)
+      /just a moment\.\.\.|attention required!\s*\|\s*cloudflare|cf-browser-verification|verify you are human|pardon our interruption|robot or human|unusual traffic/i.test(head) ||
+      /<title[^>]*>\s*(403|404|429|access denied|just a moment)/i.test(head)
     ) {
       return { blocked: true, reason: 'Website nguồn đang bật tường lửa chống bot (Cloudflare). Hãy tải file PDF hoặc copy thông số dán vào ô Văn bản!' };
     }
@@ -163,40 +220,94 @@
         reason: 'Link Google Drive đang để chế độ riêng tư (yêu cầu đăng nhập Google) nên hệ thống không tải được file! Hãy vào Google Drive -> Chia sẻ -> chọn "Bất kỳ ai có đường liên kết" (Anyone with the link), hoặc tải file PDF về máy rồi chọn trực tiếp từ máy tính.'
       };
     }
+    const strippedLen = head.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ').trim().length;
+    const hasJsonLdProduct = /"product"/i.test(head) && /application\/ld\+json/i.test(head);
+    if (
+      /\/buyer\/login|\/verify\/captcha|shopee\.vn\/verify|traffic\s*error|đăng\s*nhập\s*tài\s*khoản\s*shopee|vui\s*lòng\s*bật\s*javascript/i.test(fullStr) ||
+      /<title[^>]*>\s*Shopee\s*Việt\s*Nam\s*\|\s*Mua\s*và\s*Bán/i.test(head) ||
+      /^Title:\s*Shopee\s*Việt\s*Nam\s*\|\s*Mua\s*và\s*Bán/im.test(head) ||
+      (isMkt && !hasJsonLdProduct && strippedLen < 350) ||
+      (isMkt && low.includes('kênh người bán') && low.includes('đăng nhập') && !hasJsonLdProduct && strippedLen < 900)
+    ) {
+      return {
+        blocked: true,
+        isMarketplaceBlock: true,
+        reason: 'Sàn TMĐT (Shopee/Lazada/Tiki) đang chặn quét tự động hoặc yêu cầu đăng nhập. Hãy dán thông số kỹ thuật vào ô Văn bản, tải ảnh/PDF trực tiếp từ máy, hoặc dán link từ website hãng/nhà phân phối (An Phát, Phúc Anh, HACOM, Canon, Quang Lợi...)!'
+      };
+    }
     return { blocked: false };
   }
 
-  function isNoiseImageUrl(u) {
-    const low = String(u || '').toLowerCase();
+  function isNoiseImageUrl(u, alt) {
+    const urlStr = typeof u === 'object' && u ? u.url : u;
+    const altStr = typeof u === 'object' && u ? (u.alt || alt || '') : (alt || '');
+    const low = String(urlStr || '').toLowerCase();
+    const lowAlt = String(altStr || '').toLowerCase();
     if (!low || low.startsWith('data:image/svg') || low.startsWith('data:image/gif')) return true;
-    return /(logo|favicon|icon|avatar|facebook|fb-|zalo|youtube|twitter|instagram|badge|spinner|loading|placeholder|1x1|pixel|bo-cong-thuong|bct|thong-bao|payment|visa|mastercard|cart|flag|star|rating|arrow|btn|button|banner-ads|close\.png|check\.png|ssl\.gstatic\.com|accounts\.google\.com|images\/branding\/product)/.test(low);
+    if (/(deo\.shopeemobile\.com|shopee-pcmall|shopee[_-]?logo|shopee[_-]?bag|lazada[_-]?logo|lzd[_-]?logo|slatic\.net\/g\/tps|salt\.tikicdn\.com\/ts\/brick|tikicdn\.com\/assets|tiki[_-]?logo|sendo[_-]?logo|tiktok[_-]?logo)/i.test(low)) return true;
+    if (/(logo|favicon|icon|avatar|facebook|fb-|zalo|youtube|twitter|instagram|tiktok|messenger|telegram|badge|spinner|loading|placeholder|1x1|pixel|spacer|blank|bo-cong-thuong|bct|thong-bao|dmca|payment|visa|mastercard|momo|vnpay|zalopay|freeship|free-ship|voucher|flash-?sale|hot-?deal|slider|carousel|pop-?up|qr-?code|qrcode|app-store|google-play|download-app|cart|flag|star|rating|arrow|btn|button|banner-ads|close\.png|check\.png|ssl\.gstatic\.com|accounts\.google\.com|images\/branding\/product|default-image|no-image|noimage|not-found|og-default|share-img)/.test(low)) return true;
+    if (lowAlt && /(^shopee$|^lazada$|^tiki$|^sendo$|shopee\s*việt\s*nam|logo|banner|icon|biểu tượng|bộ công thương|chứng nhận|thanh toán|tải ứng dụng|tải app|qr\s*code|zalo|facebook|hotline|freeship|voucher|mã giảm|hoàn xu|avatar)/i.test(lowAlt)) return true;
+    return false;
   }
 
-  function scoreProductImage(u, nameHint) {
-    const low = String(u || '').toLowerCase();
-    if (isNoiseImageUrl(low)) return -100;
-    let sc = 0;
-    if (/\.(jpe?g|png|webp)(\?|$)/i.test(low)) sc += 15;
-    if (/(product|san-pham|sanpham|uploads|media|catalog|images|img\/products)/i.test(low)) sc += 25;
-    if (/(thumb|small|mini|50x50|60x60|80x80|100x100)/i.test(low)) sc -= 12;
-    if (/(large|big|full|origin|800|1000|1200)/i.test(low)) sc += 12;
+  function scoreProductImage(cand, nameHint, opts = {}) {
+    const obj = typeof cand === 'string' ? { url: cand, alt: '', source: 'img', width: 0, height: 0 } : (cand || {});
+    const low = String(obj.url || '').toLowerCase();
+    const lowAlt = normStr(obj.alt || '');
+    if (isNoiseImageUrl(obj)) return -100;
+    if ((obj.width > 0 && obj.width < 85) || (obj.height > 0 && obj.height < 85)) return -100;
+    // Generic OG/Twitter image on blocked or marketplace URLs without product tokens is almost always a site/app logo (e.g. Shopee bag)
     const tokens = normStr(nameHint).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && /\d/.test(w));
-    tokens.forEach(t => { if (low.includes(t)) sc += 30; });
+    const urlHasModel = tokens.some(t => low.includes(t));
+    if (obj.source === 'og' && opts.isMarketplace && !urlHasModel) return -100;
+    if (obj.source === 'og' && /(shopee|lazada|tiki|sendo|default|share|og[_-]image|home|site)/i.test(low) && !urlHasModel) return -100;
+
+    let sc = 0;
+    if (obj.source === 'jsonld') sc += 55;
+    else if (obj.source === 'gallery') sc += 42;
+    else if (obj.source === 'img') sc += 15;
+    else if (obj.source === 'markdown') sc += 14;
+    else if (obj.source === 'bare') sc += 8;
+    else if (obj.source === 'og') sc += 3;
+
+    if (/\.(jpe?g|png|webp)(\?|$)/i.test(low)) sc += 12;
+    if (/(product|san-pham|sanpham|uploads\/product|media\/catalog|img\/products|susercontent\.com\/file|cf\.shopee\.[a-z.]+\/file)/i.test(low)) sc += 18;
+    if (/(banner|promo|khuyen-mai|slider|background|cover)/i.test(low)) sc -= 35;
+    if (/(thumb|small|mini|50x50|60x60|80x80|100x100|_tn$)/i.test(low)) sc -= 18;
+    if (/(large|big|full|origin|800|1000|1200)/i.test(low)) sc += 12;
+    if (obj.width >= 300 || obj.height >= 300) sc += 15;
+
+    tokens.forEach(t => {
+      if (low.includes(t)) sc += 32;
+      if (lowAlt.includes(t)) sc += 38;
+    });
+    const nameWords = normStr(nameHint).split(/\s+/).filter(w => w.length >= 3);
+    const matchedAltWords = nameWords.filter(w => lowAlt.includes(w)).length;
+    if (matchedAltWords >= 2) sc += 25;
+    else if (matchedAltWords === 1) sc += 10;
+
     return sc;
   }
 
-  function rankImages(imgList, nameHint) {
-    const uniq = [];
-    const seen = new Set();
-    (imgList || []).forEach(u => {
-      const clean = String(u || '').trim();
-      if (!clean || seen.has(clean) || isNoiseImageUrl(clean)) return;
-      seen.add(clean);
-      uniq.push(clean);
+  function rankImages(imgList, nameHint, opts = {}) {
+    const byUrl = new Map();
+    const srcRank = { jsonld: 5, gallery: 4, img: 3, markdown: 3, bare: 2, og: 1 };
+    (imgList || []).forEach(item => {
+      const obj = typeof item === 'string' ? { url: item, alt: '', source: 'img', width: 0, height: 0 } : (item || {});
+      let clean = String(obj.url || '').trim();
+      if (!clean) return;
+      // Upgrade Shopee tiny thumbnail suffix _tn when found in real product image list
+      if (/susercontent\.com\/file\/[a-z0-9_-]+_tn$/i.test(clean)) clean = clean.replace(/_tn$/i, '');
+      const cleanObj = Object.assign({}, obj, { url: clean });
+      if (isNoiseImageUrl(cleanObj)) return;
+      const prev = byUrl.get(clean);
+      if (!prev || (srcRank[cleanObj.source] || 0) > (srcRank[prev.source] || 0) || (cleanObj.alt && !prev.alt)) {
+        byUrl.set(clean, cleanObj);
+      }
     });
-    return uniq
-      .map(u => ({ u, sc: scoreProductImage(u, nameHint) }))
-      .filter(x => x.sc > -50)
+    return Array.from(byUrl.values())
+      .map(o => ({ u: o.url, sc: scoreProductImage(o, nameHint, opts) }))
+      .filter(x => x.sc >= 10)
       .sort((a, b) => b.sc - a.sc)
       .map(x => x.u)
       .slice(0, 8);
@@ -206,13 +317,19 @@
     try {
       const u = new URL(rawUrl);
       const segs = u.pathname.split('/').filter(Boolean);
-      const last = decodeURIComponent(segs[segs.length - 1] || '')
-        .replace(/\.(html?|php|aspx?|pdf|jpe?g|png|webp)$/i, '')
+      const rawSeg = decodeURIComponent(segs[segs.length - 1] || '');
+      // Handle Shopee/Lazada/Tiki product URLs gracefully without ugly i.12345.67890 tokens
+      const stripped = rawSeg
+        .replace(/-i\.\d+\.\d+.*$/i, '')
+        .replace(/-i\d+-s\d+\.html?$/i, '')
+        .replace(/-p\d+\.html?$/i, '')
+        .replace(/\.(html?|php|aspx?|pdf|jpe?g|png|webp)$/i, '');
+      const last = stripped
         .replace(/[-_]+/g, ' ')
         .replace(/\b(id|sp|p)\d+\b/gi, '')
         .replace(/\s+/g, ' ')
         .trim();
-      if (last.length >= 4 && !/^(index|home|product|products|catalog|download)$/i.test(last)) {
+      if (last.length >= 4 && !/^(index|home|product|products|catalog|download|buyer|login|verify)$/i.test(last)) {
         return last.replace(/\b([a-z])/g, (m, c) => c.toUpperCase());
       }
     } catch (e) { /* ignore */ }
@@ -332,7 +449,7 @@
               const imgs = Array.isArray(n.image) ? n.image : [n.image];
               imgs.forEach(im => {
                 const u = typeof im === 'string' ? im : (im && im.url);
-                if (u) rawImages.push(resolveRel(u));
+                if (u) rawImages.push({ url: resolveRel(u), alt: ldName || '', source: 'jsonld', width: 0, height: 0 });
               });
             }
             if (n.offers) {
@@ -345,28 +462,39 @@
       } catch (e) { /* ignore invalid JSON-LD */ }
     });
 
-    const title = (
+    const title = cleanProductTitle(
       ldName ||
       doc.querySelector('h1')?.textContent ||
       doc.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
       doc.title || ''
-    ).replace(/\s+/g, ' ').replace(/\s*[\-|–|]\s*(Quảng Lợi|An Phát|Phúc Anh|HACOM|Nguyễn Kim|Canon|Ricoh).*$/i, '').trim();
+    );
 
-    const metaDesc = (
+    const rawMetaDesc = (
       ldDesc ||
       doc.querySelector('meta[name="description"]')?.getAttribute('content') ||
       doc.querySelector('meta[property="og:description"]')?.getAttribute('content') || ''
-    ).trim();
+    ).replace(/\s+/g, ' ').trim();
+    const metaDesc = /(mua\s+(ngay|hàng)|trên\s+shopee|trên\s+lazada|trên\s+tiki|giao\s+nhanh|freeship|voucher|hoàn\s+xu)/i.test(rawMetaDesc)
+      ? ''
+      : rawMetaDesc;
 
     const ogImg = doc.querySelector('meta[property="og:image"]')?.getAttribute('content')
       || doc.querySelector('meta[name="twitter:image"]')?.getAttribute('content');
-    if (ogImg) rawImages.push(resolveRel(ogImg));
+    if (ogImg) rawImages.push({ url: resolveRel(ogImg), alt: title, source: 'og', width: 0, height: 0 });
+
+    const CHROME_SEL = 'header, footer, nav, aside, .header, .footer, .topbar, .top-bar, .navbar, .menu, .mega-menu, .social, .share, .payment, .bo-cong-thuong, .bct, .badge, .related-products, .similar-products, .recommend, .breadcrumbs, .breadcrumb';
+    const GALLERY_SEL = '[class*="gallery" i], [class*="product-img" i], [class*="product-image" i], [class*="main-image" i], [class*="fotorama" i], [class*="swiper" i], [id*="product-image" i]';
 
     doc.querySelectorAll('img').forEach(im => {
+      if (im.closest && im.closest(CHROME_SEL)) return;
+      const wAttr = parseInt(im.getAttribute('width') || '0', 10) || 0;
+      const hAttr = parseInt(im.getAttribute('height') || '0', 10) || 0;
+      if ((wAttr > 0 && wAttr < 85) || (hAttr > 0 && hAttr < 85)) return;
+
       const cands = [
-        im.getAttribute('data-original'),
         im.getAttribute('data-large-image'),
         im.getAttribute('data-zoom-image'),
+        im.getAttribute('data-original'),
         im.getAttribute('data-src'),
         im.getAttribute('data-lazy-src'),
         im.getAttribute('src')
@@ -377,19 +505,26 @@
         if (parts.length) cands.unshift(parts[parts.length - 1]);
       }
       const picked = cands.find(u => u && !/^data:image\/(svg|gif)/i.test(u));
-      if (picked) rawImages.push(resolveRel(picked));
+      if (!picked) return;
+      const isGallery = !!(im.getAttribute('data-large-image') || im.getAttribute('data-zoom-image') || (im.closest && im.closest(GALLERY_SEL)));
+      rawImages.push({
+        url: resolveRel(picked),
+        alt: im.getAttribute('alt') || im.getAttribute('title') || '',
+        source: isGallery ? 'gallery' : 'img',
+        width: wAttr,
+        height: hAttr
+      });
     });
 
-    const images = rankImages(rawImages, title);
+    const images = rankImages(rawImages, title, { isMarketplace: isMarketplaceUrl(pageUrl) });
 
     // 2. Extract specs from <table>, <dl>, and key-value <li>
     const tableSpecs = [];
     const seenSpec = new Set();
     const pushSpec = (lbl, val) => {
       const l = String(lbl || '').replace(/\s+/g, ' ').replace(/[:：]+$/, '').trim();
-      const v = String(val || '').replace(/\s+/g, ' ').trim();
-      if (!l || !v || l.length > 70 || v.length > 550) return;
-      if (/^(sản phẩm|giá|mua ngay|liên hệ|chia sẻ|bình luận)$/i.test(l)) return;
+      const v = String(val || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (isJunkSpecPair(l, v)) return;
       const k = normStr(l);
       if (seenSpec.has(k)) return;
       seenSpec.add(k);
@@ -408,6 +543,7 @@
       }
     });
     doc.querySelectorAll('li').forEach(li => {
+      if (li.closest && li.closest(CHROME_SEL)) return;
       const txt = li.textContent.replace(/\s+/g, ' ').trim();
       const ci = txt.indexOf(':');
       if (ci > 2 && ci < 42 && txt.length < 240) {
@@ -415,11 +551,11 @@
       }
     });
 
-    doc.querySelectorAll('script, style, nav, footer, header, noscript, iframe, svg').forEach(el => el.remove());
+    doc.querySelectorAll('script, style, nav, footer, header, aside, noscript, iframe, svg, .header, .footer, .navbar, .menu, .breadcrumb, .breadcrumbs, .related-products, .similar-products').forEach(el => el.remove());
     const rawText = (doc.body ? doc.body.innerText || doc.body.textContent : '')
       .split(/\r?\n/)
       .map(l => l.replace(/\s+/g, ' ').trim())
-      .filter(Boolean)
+      .filter(l => l && !isNoiseTextLine(l))
       .slice(0, 320)
       .join('\n');
 
@@ -436,21 +572,21 @@
     let title = '';
     const mTitle = md.match(/^Title:\s*(.+)$/m) || md.match(/^#\s+(.+)$/m);
     if (mTitle) {
-      title = mTitle[1].replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\s*[\-|–|]\s*(Quảng Lợi|An Phát|Phúc Anh|HACOM|Canon|Ricoh).*$/i, '').trim();
+      title = cleanProductTitle(mTitle[1]);
     }
 
-    // Extract ALL markdown images: ![alt](url) and raw image URLs
+    // Extract ALL markdown images: ![alt](url) and raw image URLs with alt metadata
     const rawImages = [];
-    const imgRx = /!\[[^\]]*\]\((https?:\/\/[^)\s]+(?:\.[^)\s]+)?)\)/gi;
+    const imgRx = /!\[([^\]]*)\]\((https?:\/\/[^)\s]+(?:\.[^)\s]+)?)\)/gi;
     let im;
     while ((im = imgRx.exec(md)) !== null) {
-      rawImages.push(resolveRel(im[1]));
+      rawImages.push({ url: resolveRel(im[2]), alt: im[1] || '', source: 'markdown', width: 0, height: 0 });
     }
     const bareImgRx = /(https?:\/\/[^\s"'<>()]+\.(?:jpe?g|png|webp)(?:\?[^\s"'<>()]*)?)/gi;
     while ((im = bareImgRx.exec(md)) !== null) {
-      rawImages.push(resolveRel(im[1]));
+      rawImages.push({ url: resolveRel(im[1]), alt: '', source: 'bare', width: 0, height: 0 });
     }
-    const images = rankImages(rawImages, title);
+    const images = rankImages(rawImages, title, { isMarketplace: isMarketplaceUrl(pageUrl) });
 
     // Extract Markdown tables: | Label | Value |
     const tableSpecs = [];
@@ -465,12 +601,14 @@
       if (/^\|[\s\-:|]+\|$/.test(l)) continue; // table divider
 
       if (l.startsWith('|') && l.endsWith('|')) {
-        const cols = l.slice(1, -1).split('|').map(c => c.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim());
-        if (cols.length >= 2 && cols[0] && cols[1] && cols[0].length < 70 && cols[1].length < 500) {
-          const k = normStr(cols[0].replace(/:$/, ''));
-          if (!seenSpec.has(k) && !/^(thong so|hang muc|chi tiet|ten|mo ta)$/i.test(k)) {
+        const cols = l.slice(1, -1).split('|').map(c => c.replace(/!\[[^\]]*\]\([^)]+\)/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim());
+        if (cols.length >= 2) {
+          const lbl = cols[0].replace(/[:：]+$/, '').trim();
+          const val = cols[1].trim();
+          const k = normStr(lbl);
+          if (!seenSpec.has(k) && !isJunkSpecPair(lbl, val)) {
             seenSpec.add(k);
-            tableSpecs.push({ type: 'row', label: cols[0].replace(/:$/, ''), valueText: cols[1] });
+            tableSpecs.push({ type: 'row', label: lbl, valueText: val });
           }
         }
         continue;
@@ -484,7 +622,7 @@
         .replace(/[*_`]+/g, '')
         .replace(/\s+/g, ' ')
         .trim();
-      if (cleaned.length >= 4) cleanTextLines.push(cleaned);
+      if (cleaned.length >= 4 && !isNoiseTextLine(cleaned)) cleanTextLines.push(cleaned);
     }
 
     return {
@@ -707,7 +845,9 @@
   function findSimilarCatalogProduct(name, brand, category) {
     if (!window.QLAdmin || !window.QLAdmin.DataStore) return null;
     const all = window.QLAdmin.DataStore.getProducts();
-    const tokens = normStr(name).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && /\d/.test(w));
+    const tokens = normStr(name)
+      .split(/[^a-z0-9]+/)
+      .filter(w => w.length >= 4 && /\d/.test(w) && !/^(?:a4|a3|100|200|300|600|1200|2400)$/.test(w));
     if (!tokens.length) return null;
     let best = null, bestSc = 0;
     for (const p of all) {
@@ -722,15 +862,19 @@
 
   function localSmartExtract(rawText, hints) {
     const text = String(rawText || '').trim();
-    const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const lines = text
+      .split(/\r?\n/)
+      .map(l => l.replace(/\s+/g, ' ').trim())
+      .filter(l => l && !isNoiseTextLine(l));
     const firstNonEmpty = lines.find(l => !/^---\s*Trang/i.test(l) && l.length >= 5 && l.length <= 125 && !/^https?:/i.test(l)) || '';
     const slugName = hints.url ? nameFromUrlSlug(hints.url) : '';
-    const name = hints.name || hints.title || slugName || firstNonEmpty || 'Thiết bị văn phòng chính hãng';
+    const rawName = hints.name || hints.title || slugName || firstNonEmpty || 'Thiết bị văn phòng chính hãng';
+    const name = cleanProductTitle(rawName) || rawName;
     const combined = [name, text.slice(0, 2400), hints.url || ''].join('\n');
     const brand = hints.brand || detectBrand(combined, 'Chính hãng');
     const category = hints.category || detectCategory(combined, 'may-photocopy');
 
-    // If user didn't get an image from web, try matching same model in local catalog
+    // Match model in local catalog so genuine photo/specs can fill gaps cleanly
     const similarProd = findSimilarCatalogProduct(name, brand, category);
 
     let price = Number(hints.price) || 0;
@@ -740,60 +884,70 @@
     }
 
     const standardProbes = [
-      ['Loại máy', /(?:loại máy|dòng máy|type|machine type)[^\n:]{0,25}[:\-]\s*([^\n]{4,95})/i],
-      ['Chức năng chuẩn', /(?:chức năng chuẩn|chức năng chính|chức năng|functions)[^\n:]{0,20}[:\-]\s*([^\n]{4,110})/i],
-      ['Tốc độ', /(?:tốc độ\s*(?:in|copy|sao chụp|quét)?|print speed|copy speed)[^\n:]{0,20}[:\-]\s*([^\n]{3,95})/i],
-      ['Khổ giấy', /(?:khổ giấy|kích thước giấy|paper size|media size)[^\n:]{0,20}[:\-]\s*([^\n]{2,95})/i],
-      ['Bộ nhớ ram', /(?:bộ nhớ|memory|ram|ổ cứng|ssd|hdd)[^\n:]{0,20}[:\-]\s*([^\n]{3,95})/i],
-      ['Khay giấy tiêu chuẩn', /(?:khay giấy tiêu chuẩn|khay giấy chính|khay chính|paper capacity|standard paper)[^\n:]{0,25}[:\-]\s*([^\n]{3,95})/i],
-      ['Khay giấy tay', /(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]{0,25}[:\-]\s*([^\n]{2,90})/i],
-      ['Độ phân giải', /(?:độ phân giải|resolution)[^\n:]{0,20}[:\-]\s*([^\n]{4,95})/i],
-      ['Phóng to – thu nhỏ', /(?:phóng to|thu nhỏ|zoom|magnification)[^\n:]{0,20}[:\-]\s*([^\n]{4,70})/i],
-      ['Bộ nạp và đảo mặt bản gốc', /(?:dadf|ardf|bộ nạp|nạp bản gốc)[^\n:]{0,25}[:\-]\s*([^\n]{3,100})/i],
-      ['Bộ đảo bản sao', /(?:duplex|đảo bản sao|in 2 mặt|in hai mặt)[^\n:]{0,25}[:\-]\s*([^\n]{2,90})/i],
-      ['Chức năng in', /(?:chức năng in|in qua mạng|ngôn ngữ in|ngôn ngữ mô tả trang|pdl)[^\n:]{0,25}[:\-]\s*([^\n]{4,110})/i],
-      ['Chức năng scan', /(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]{0,25}[:\-]\s*([^\n]{4,110})/i],
-      ['Tốc độ scan', /(?:tốc độ scan|tốc độ quét|scan speed)[^\n:]{0,20}[:\-]\s*([^\n]{4,90})/i],
-      ['Chuẩn kết nối', /(?:chuẩn kết nối|kết nối giao diện|cổng kết nối|kết nối|interface)[^\n:]{0,25}[:\-]\s*([^\n]{4,115})/i],
-      ['Chức năng đặc biệt', /(?:màn hình|bảng điều khiển|chức năng đặc biệt)[^\n:]{0,25}[:\-]\s*([^\n]{4,125})/i],
-      ['Kích thước & Trọng lượng', /(?:kích thước|dimensions|trọng lượng|weight)[^\n:]{0,25}[:\-]\s*([^\n]{5,115})/i],
-      ['Sử dụng mực', /(?:sử dụng mực|hộp mực|mực in|toner|cartridge)[^\n:]{0,25}[:\-]\s*([^\n]{3,95})/i],
-      ['Xuất xứ', /(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]{0,20}[:\-]\s*([^\n]{3,75})/i]
+      ['Loại máy', /(?:^|\n)\s*[-•*]?\s*(?:loại máy|dòng máy|type|machine type)[^\n:]{0,20}[:：]\s*([^\n]{4,95})/i],
+      ['Chức năng chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:chức năng chuẩn|chức năng chính|chức năng|functions)[^\n:]{0,18}[:：]\s*([^\n]{4,110})/i],
+      ['Tốc độ', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ\s*(?:in|copy|sao chụp|quét)?|print speed|copy speed)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
+      ['Khổ giấy', /(?:^|\n)\s*[-•*]?\s*(?:khổ giấy|kích thước giấy|paper size|media size)[^\n:]{0,18}[:：]\s*([^\n]{2,95})/i],
+      ['Bộ nhớ ram', /(?:^|\n)\s*[-•*]?\s*(?:bộ nhớ(?:\s*ram)?|memory|ram|ổ cứng|ssd|hdd)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
+      ['Khay giấy tiêu chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy tiêu chuẩn|khay giấy chính|khay chính|paper capacity|standard paper)[^\n:]{0,22}[:：]\s*([^\n]{3,95})/i],
+      ['Khay giấy tay', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
+      ['Độ phân giải', /(?:^|\n)\s*[-•*]?\s*(?:độ phân giải|resolution)[^\n:]{0,18}[:：]\s*([^\n]{4,95})/i],
+      ['Phóng to – thu nhỏ', /(?:^|\n)\s*[-•*]?\s*(?:phóng to(?:\s*[-–]\s*thu nhỏ)?|zoom|magnification)[^\n:]{0,18}[:：]\s*([^\n]{4,70})/i],
+      ['Bộ nạp và đảo mặt bản gốc', /(?:^|\n)\s*[-•*]?\s*(?:dadf|ardf|bộ nạp(?:\s*và đảo mặt bản gốc)?|nạp bản gốc)[^\n:]{0,22}[:：]\s*([^\n]{3,100})/i],
+      ['Bộ đảo bản sao', /(?:^|\n)\s*[-•*]?\s*(?:duplex|bộ đảo bản sao|in 2 mặt|in hai mặt)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
+      ['Chức năng in', /(?:^|\n)\s*[-•*]?\s*(?:chức năng in|in qua mạng|ngôn ngữ in|ngôn ngữ mô tả trang|pdl)[^\n:]{0,22}[:：]\s*([^\n]{4,110})/i],
+      ['Chức năng scan', /(?:^|\n)\s*[-•*]?\s*(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]{0,22}[:：]\s*([^\n]{4,110})/i],
+      ['Tốc độ scan', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ scan|tốc độ quét|scan speed)[^\n:]{0,18}[:：]\s*([^\n]{4,90})/i],
+      ['Chuẩn kết nối', /(?:^|\n)\s*[-•*]?\s*(?:chuẩn kết nối|kết nối giao diện|cổng kết nối|kết nối|interface)[^\n:]{0,22}[:：]\s*([^\n]{4,115})/i],
+      ['Chức năng đặc biệt', /(?:^|\n)\s*[-•*]?\s*(?:màn hình|bảng điều khiển|chức năng đặc biệt)[^\n:]{0,22}[:：]\s*([^\n]{4,125})/i],
+      ['Kích thước & Trọng lượng', /(?:^|\n)\s*[-•*]?\s*(?:kích thước|dimensions|trọng lượng|weight)[^\n:]{0,22}[:：]\s*([^\n]{5,115})/i],
+      ['Sử dụng mực', /(?:^|\n)\s*[-•*]?\s*(?:sử dụng mực|hộp mực|mực in|toner|cartridge)[^\n:]{0,22}[:：]\s*([^\n]{3,95})/i],
+      ['Xuất xứ', /(?:^|\n)\s*[-•*]?\s*(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]{0,18}[:：]\s*([^\n]{3,75})/i]
     ];
 
     const cleanSpecVal = (v) => {
       const s = String(v || '')
+        .replace(/!\[[^\]]*\]\([^)]+\)/g, '')
         .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
         .replace(/https?:\/\/\S+/gi, '')
         .replace(/\/\/[^\s)]+/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/[*_`]+/g, '')
         .replace(/^[#*>\-\s]+/, '')
         .replace(/\s+/g, ' ')
         .trim();
-      if (!s || s.length < 2 || /^(thông số kỹ thuật|chi tiết|xem thêm)$/i.test(s)) return '';
+      if (!s || s.length < 2 || /^(thông số kỹ thuật|chi tiết|xem thêm|đang cập nhật|liên hệ)$/i.test(s) || isNoiseTextLine(s)) return '';
       return s;
     };
 
     const probedMap = new Map();
     probedMap.set('Tên sản phẩm', name);
-    standardProbes.forEach(([lbl, rx]) => {
-      const m = text.match(rx);
-      const v = m && m[1] ? cleanSpecVal(m[1]) : '';
-      if (v) probedMap.set(lbl, v);
-    });
 
-    // Also pull from extracted HTML/Markdown tableSpecs into probedMap if missing
+    // 1. Prefer structured table/list specs first (exact labels without free-text regex misfires)
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
+        const cleanV = cleanSpecVal(row.valueText);
+        if (!cleanV || isJunkSpecPair(row.label, cleanV)) return;
         const lk = normStr(row.label);
-        if (!probedMap.has('Tốc độ') && /toc do/.test(lk)) probedMap.set('Tốc độ', row.valueText);
-        else if (!probedMap.has('Khổ giấy') && /kho giay|paper size/.test(lk)) probedMap.set('Khổ giấy', row.valueText);
-        else if (!probedMap.has('Độ phân giải') && /do phan giai|resolution/.test(lk)) probedMap.set('Độ phân giải', row.valueText);
-        else if (!probedMap.has('Chuẩn kết nối') && /ket noi|interface/.test(lk)) probedMap.set('Chuẩn kết nối', row.valueText);
-        else if (!probedMap.has('Bộ nhớ ram') && /bo nho|ram|memory/.test(lk)) probedMap.set('Bộ nhớ ram', row.valueText);
-        else if (!probedMap.has('Chức năng chuẩn') && /chuc nang/.test(lk)) probedMap.set('Chức năng chuẩn', row.valueText);
-        else if (!probedMap.has('Xuất xứ') && /xuat xu|origin/.test(lk)) probedMap.set('Xuất xứ', row.valueText);
+        if (!probedMap.has('Tốc độ') && /toc do(?! scan| quet)/.test(lk)) probedMap.set('Tốc độ', cleanV);
+        else if (!probedMap.has('Tốc độ scan') && /toc do (scan|quet)/.test(lk)) probedMap.set('Tốc độ scan', cleanV);
+        else if (!probedMap.has('Khổ giấy') && /kho giay|paper size/.test(lk)) probedMap.set('Khổ giấy', cleanV);
+        else if (!probedMap.has('Độ phân giải') && /do phan giai|resolution/.test(lk)) probedMap.set('Độ phân giải', cleanV);
+        else if (!probedMap.has('Bộ đảo bản sao') && /duplex|dao ban sao|in 2 mat|in hai mat/.test(lk)) probedMap.set('Bộ đảo bản sao', cleanV);
+        else if (!probedMap.has('Chuẩn kết nối') && /ket noi|interface/.test(lk)) probedMap.set('Chuẩn kết nối', cleanV);
+        else if (!probedMap.has('Bộ nhớ ram') && /bo nho|ram|memory/.test(lk)) probedMap.set('Bộ nhớ ram', cleanV);
+        else if (!probedMap.has('Chức năng chuẩn') && /chuc nang/.test(lk)) probedMap.set('Chức năng chuẩn', cleanV);
+        else if (!probedMap.has('Xuất xứ') && /xuat xu|origin/.test(lk)) probedMap.set('Xuất xứ', cleanV);
       });
     }
+
+    // 2. Fill any remaining canonical rows from clean line-anchored regex probes
+    standardProbes.forEach(([lbl, rx]) => {
+      if (probedMap.has(lbl)) return;
+      const m = text.match(rx);
+      const v = m && m[1] ? cleanSpecVal(m[1]) : '';
+      if (v && !isJunkSpecPair(lbl, v)) probedMap.set(lbl, v);
+    });
 
     if (!probedMap.has('Loại máy')) probedMap.set('Loại máy', (CAT_LABELS[category] || 'Thiết bị văn phòng') + ' chính hãng ' + brand);
     if (!probedMap.has('Bảo hành')) probedMap.set('Bảo hành', '12 tháng chính hãng tại Quảng Lợi');
@@ -811,22 +965,23 @@
 
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
+        const cleanV = cleanSpecVal(row.valueText);
         const k = normStr(row.label);
-        if (k && row.valueText && !seenLbl.has(k)) {
+        if (k && cleanV && !seenLbl.has(k) && !isJunkSpecPair(row.label, cleanV)) {
           seenLbl.add(k);
-          specItems.push({ type: 'row', label: row.label, valueText: row.valueText });
+          specItems.push({ type: 'row', label: row.label, valueText: cleanV });
         }
       });
     }
 
     lines.forEach(line => {
-      if (/^---\s*Trang/i.test(line)) return;
+      if (specItems.length >= 22 || /^---\s*Trang/i.test(line)) return;
       const ci = line.indexOf(':');
-      if (ci > 1 && ci < 48 && line.length - ci > 2 && !/^https?$/i.test(line.slice(0, ci))) {
-        const lbl = line.slice(0, ci).trim();
-        const val = line.slice(ci + 1).trim();
+      if (ci > 1 && ci < 44 && line.length - ci > 2 && !/^https?$/i.test(line.slice(0, ci))) {
+        const lbl = line.slice(0, ci).replace(/[*_`#>-]+/g, '').trim();
+        const val = cleanSpecVal(line.slice(ci + 1));
         const k = normStr(lbl);
-        if (val && val.length < 360 && !seenLbl.has(k) && !/^(gia|lien he|hotline|email|dia chi|chia se|luot xem)$/i.test(k)) {
+        if (val && val.length < 260 && !seenLbl.has(k) && !isJunkSpecPair(lbl, val)) {
           seenLbl.add(k);
           specItems.push({ type: 'row', label: lbl, valueText: val });
         }
@@ -839,23 +994,35 @@
       simLines.forEach(l => {
         const ci = String(l).indexOf(':');
         if (ci > 1 && ci < 45) {
-          const lbl = l.slice(0, ci).trim(), val = l.slice(ci + 1).trim();
+          const lbl = l.slice(0, ci).trim(), val = cleanSpecVal(l.slice(ci + 1));
           const k = normStr(lbl);
-          if (val && !seenLbl.has(k)) { seenLbl.add(k); specItems.push({ type: 'row', label: lbl, valueText: val }); }
+          if (val && !seenLbl.has(k) && !isJunkSpecPair(lbl, val)) {
+            seenLbl.add(k);
+            specItems.push({ type: 'row', label: lbl, valueText: val });
+          }
         }
       });
     }
 
     const highlights = [];
-    if (hints.metaDesc && hints.metaDesc.length >= 25) highlights.push(hints.metaDesc.slice(0, 220));
+    if (hints.metaDesc && hints.metaDesc.length >= 25 && !isNoiseTextLine(hints.metaDesc)) {
+      highlights.push(hints.metaDesc.slice(0, 220));
+    }
     lines.forEach(l => {
       if (highlights.length >= 6) return;
-      if (l.length >= 28 && l.length <= 195 && !/^---\s*Trang/i.test(l) && !/^https?:/i.test(l) && l.indexOf(':') === -1 && !/^(trang chủ|danh mục|giỏ hàng|đăng nhập)/i.test(l)) {
+      if (l.length >= 28 && l.length <= 195 && !/^---\s*Trang/i.test(l) && l.indexOf(':') === -1 && !isNoiseTextLine(l)) {
         highlights.push(l);
       }
     });
+    if (!highlights.length) {
+      specItems
+        .filter(x => x.type === 'row' && !/^(tên sản phẩm|bảo hành)$/i.test(x.label))
+        .slice(0, 4)
+        .forEach(x => highlights.push(`${x.label}: ${x.valueText}`));
+    }
 
-    const imgUrl = hints.imageUrl
+    const validHintsImg = (hints.imageUrl && !isNoiseImageUrl(hints.imageUrl)) ? hints.imageUrl : '';
+    const imgUrl = validHintsImg
       || (Array.isArray(hints.images) && hints.images[0])
       || hints.pdfThumb
       || (similarProd && similarProd.image)
@@ -963,9 +1130,15 @@
     const rawOut = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawOut.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
     const parsed = JSON.parse(cleaned);
+    parsed.name = cleanProductTitle(parsed.name || hints.name || hints.title || '');
     parsed.category = mapCategoryInput(parsed.category) || hints.category || detectCategory(parsed.name || '', 'may-photocopy');
     parsed.brand = parsed.brand || hints.brand || detectBrand(parsed.name || '', 'Chính hãng');
-    const imgUrl = hints.imageUrl || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || '';
+    const simProd = findSimilarCatalogProduct(parsed.name, parsed.brand, parsed.category);
+    if (Array.isArray(parsed.specItems)) {
+      parsed.specItems = parsed.specItems.filter(it => it && (it.type === 'group' || !isJunkSpecPair(it.label, it.valueText)));
+    }
+    const validHintsImg = (hints.imageUrl && !isNoiseImageUrl(hints.imageUrl)) ? hints.imageUrl : '';
+    const imgUrl = validHintsImg || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || (simProd && simProd.image) || '';
     const secondImg = (Array.isArray(hints.images) && hints.images[1]) || hints.pdfThumb2 || '';
     parsed.imageUrl = imgUrl;
     parsed.secondImageUrl = secondImg;
@@ -1080,11 +1253,13 @@
       } catch (fetchErr) {
         fetchWarning = fetchErr.message || 'Không tải trực tiếp được link';
         const slugFallback = parseGoogleDriveId(url) ? '' : nameFromUrlSlug(url);
-        if ((!allowFallback && !collectedText && !mergedHints.name) || (!collectedText && !mergedHints.name && !slugFallback)) {
+        const simHit = slugFallback ? findSimilarCatalogProduct(slugFallback, mergedHints.brand, mergedHints.category) : null;
+        const mktBlockedNoModel = isMarketplaceUrl(url) && !collectedText && !mergedHints.name && !simHit;
+        if ((!allowFallback && !collectedText && !mergedHints.name) || (!collectedText && !mergedHints.name && !slugFallback) || mktBlockedNoModel) {
           throw fetchErr;
         }
-        // Fallback: synthesize from URL slug + template hints/notes so batch rows still build uniform specs & description
-        if (onStatus) onStatus('Web nguồn chặn CORS — đang tự nhận diện từ tên/URL & ghi chú...');
+        // Fallback: synthesize from URL slug + template hints/notes + local catalog match so valid rows still build uniform specs & description
+        if (onStatus) onStatus('Web nguồn chặn CORS — đang tự nhận diện từ tên/URL & dữ liệu catalog...');
         if (slugFallback && !mergedHints.title) mergedHints.title = slugFallback;
       }
     }
