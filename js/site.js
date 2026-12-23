@@ -3107,57 +3107,65 @@
       }, 15000);
     }
 
-    root.addEventListener('click', function (e) {
-      var pdTh = e.target.closest('[data-pd-src]');
-      if (pdTh) {
-        var mainImg = $('#pd-img img');
-        if (mainImg) mainImg.src = pdTh.getAttribute('data-pd-src');
-        $$('.pd-thumb', root).forEach(function (b) { b.classList.remove('on'); });
-        pdTh.classList.add('on');
-        if (typeof setViewMode === 'function') setViewMode('2d');
-        return;
-      }
-      var dTog = e.target.closest('[data-desc-toggle]');
-      if (dTog) {
-        var dcc = $('#pd-desc-collapse');
-        if (dcc) {
-          var isOpen = dcc.classList.toggle('open');
-          dTog.innerHTML = isOpen ? 'Thu gọn <i class="fa fa-angle-double-up"></i>' : 'Xem thêm <i class="fa fa-angle-double-down"></i>';
-          if (!isOpen) { var lay = $('.pd-desc-layout'); if (lay && lay.scrollIntoView) lay.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (!root._qlDetailBound) {
+      root._qlDetailBound = true;
+      root.addEventListener('click', function (e) {
+        var curP = byId(qs('id')) || p;
+        var pdTh = e.target.closest('[data-pd-src]');
+        if (pdTh) {
+          var mainImg = $('#pd-img img');
+          if (mainImg) mainImg.src = pdTh.getAttribute('data-pd-src');
+          $$('.pd-thumb', root).forEach(function (b) { b.classList.remove('on'); });
+          pdTh.classList.add('on');
+          if (typeof setViewMode === 'function') setViewMode('2d');
+          return;
         }
-        return;
-      }
-      var specMore = e.target.closest('[data-spec-modal]');
-      if (specMore) {
-        var sm = $('#spec-modal');
-        if (!sm) {
-          sm = document.createElement('div'); sm.id = 'spec-modal'; sm.className = 'modal'; document.body.appendChild(sm);
-          sm.addEventListener('click', function (ev) { if (ev.target === sm || ev.target.closest('[data-close]')) sm.classList.remove('open'); });
-          document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') sm.classList.remove('open'); });
+        var dTog = e.target.closest('[data-desc-toggle]');
+        if (dTog) {
+          var dcc = $('#pd-desc-collapse');
+          if (dcc) {
+            var isOpen = !dcc.classList.contains('open');
+            dcc.classList.toggle('open', isOpen);
+            dcc.style.maxHeight = isOpen ? 'none' : '';
+            dTog.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            dTog.innerHTML = isOpen ? 'Thu gọn <i class="fa fa-angle-double-up"></i>' : 'Xem thêm <i class="fa fa-angle-double-down"></i>';
+            if (!isOpen) { var lay = $('.pd-desc-layout'); if (lay && lay.scrollIntoView) lay.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+          }
+          return;
         }
-        sm.innerHTML =
-          '<div class="modal-card spec-modal-card">' +
-            '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
-              '<h3>Thông số kỹ thuật</h3><p>' + esc(p.name) + '</p></div>' +
-            '<div class="modal-body">' + specTable(p) + '</div>' +
-          '</div>';
-        sm.classList.add('open');
-        return;
-      }
-      var spTog = e.target.closest('#pd-spec-toggle');
-      if (spTog) {
-        var wrap = $('#pd-hi-specs-wrap');
-        if (wrap) {
-          var isExp = wrap.classList.toggle('expanded');
-          spTog.setAttribute('aria-expanded', isExp ? 'true' : 'false');
-          spTog.textContent = isExp ? '< Thu gọn' : 'Xem thêm >';
+        var specMore = e.target.closest('[data-spec-modal]');
+        if (specMore) {
+          var sm = $('#spec-modal');
+          if (!sm) {
+            sm = document.createElement('div'); sm.id = 'spec-modal'; sm.className = 'modal'; document.body.appendChild(sm);
+            sm.addEventListener('click', function (ev) { if (ev.target === sm || ev.target.closest('[data-close]')) sm.classList.remove('open'); });
+            document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') sm.classList.remove('open'); });
+          }
+          sm.innerHTML =
+            '<div class="modal-card spec-modal-card">' +
+              '<div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
+                '<h3>Thông số kỹ thuật</h3><p>' + esc(curP.name) + '</p></div>' +
+              '<div class="modal-body">' + specTable(curP) + '</div>' +
+            '</div>';
+          sm.classList.add('open');
+          return;
         }
-        return;
-      }
-      var t = e.target.closest('[data-tab]'); if (!t) return;
-      $$('.tabs button').forEach(function (b) { b.classList.remove('on'); }); $$('.tabpane').forEach(function (b) { b.classList.remove('on'); });
-      t.classList.add('on'); $('#' + t.getAttribute('data-tab')).classList.add('on');
-    });
+        var spTog = e.target.closest('#pd-spec-toggle');
+        if (spTog) {
+          var wrap = $('#pd-hi-specs-wrap');
+          if (wrap) {
+            var isExp = !wrap.classList.contains('expanded');
+            wrap.classList.toggle('expanded', isExp);
+            spTog.setAttribute('aria-expanded', isExp ? 'true' : 'false');
+            spTog.textContent = isExp ? '< Thu gọn' : 'Xem thêm >';
+          }
+          return;
+        }
+        var t = e.target.closest('[data-tab]'); if (!t) return;
+        $$('.tabs button').forEach(function (b) { b.classList.remove('on'); }); $$('.tabpane').forEach(function (b) { b.classList.remove('on'); });
+        t.classList.add('on'); $('#' + t.getAttribute('data-tab')).classList.add('on');
+      });
+    }
     var qi = $('#pd-qty'); if (qi) {
       $('#q-').onclick = function () { qi.value = Math.max(1, (parseInt(qi.value, 10) || 1) - 1); };
       $('#q\\+').onclick = function () { qi.value = Math.min(99, (parseInt(qi.value, 10) || 1) + 1); };

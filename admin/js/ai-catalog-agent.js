@@ -175,11 +175,14 @@
     if (!s || s.length < 3) return true;
     const low = s.toLowerCase();
     if (/^!\[|^\[img\]|^\[image\]|^https?:\/\/|^mailto:|^tel:|^javascript:/i.test(low)) return true;
+    if (/^(?:\*\s*\d+|[†‡])\s*(?:[:.\-]|$)/.test(s)) return true;
+    if (/^(?:[a-z]\d+[.)]?\s*\*\s*\d+|ghi\s*chú|chú\s*thích|lưu\s*ý\s*[:*])/i.test(low)) return true;
+    if (/(?:thông số kỹ thuật có thể thay đổi|giá trị đo theo|trademarks of|fujifilm business innovation|all rights reserved)/i.test(low)) return true;
     if (/^(trang chủ|danh mục|giỏ hàng|đăng nhập|đăng ký|tài khoản|tìm kiếm|liên hệ|hỗ trợ|tin tức|khuyến mãi|giới thiệu|chính sách|bảo mật|điều khoản|kết nối|tải ứng dụng|kênh người bán|thông báo|bản quyền|copyright|all rights reserved|xem thêm|thu gọn|chia sẻ|bình luận|đánh giá|hỏi đáp|sản phẩm liên quan|sản phẩm tương tự|sản phẩm đã xem|thêm vào giỏ|mua ngay|chọn mua|chat ngay|theo dõi shop|đã bán|tồn kho|còn hàng|hết hàng|vận chuyển|phí vận chuyển|miễn phí vận chuyển|mã giảm giá|voucher|shopee đảm bảo|lazmall|tikinow|trả hàng|hoàn tiền|hoàn xu|báo xấu|yêu thích|hotline|tổng đài|theo dõi chúng tôi|follow us|cookie)/i.test(low)) return true;
     if (/^(trang chủ|home)\s*[>»\/|]/i.test(low)) return true;
     if (/(shopee\s*việt\s*nam|kênh\s*người\s*bán|tải\s*ứng\s*dụng\s*shopee|bảo\s*vệ\s*quyền\s*lợi\s*người\s*mua|shopee\s*đảm\s*bảo|nhận\s*hàng\s*hoặc\s*hoàn\s*tiền|chat\s*ngay\s*với\s*shop|thêm\s*vào\s*giỏ\s*hàng|freeship\s*xtra|hoàn\s*xu\s*xtra|voucher\s*của\s*shop)/i.test(low)) return true;
     if (/^\d+(?:[.,]\d+)?\s*(?:k|tr)?\s*(?:đã bán|đánh giá|lượt thích|bình luận)/i.test(low)) return true;
-    if (/^[\d\s.,₫đvnd%+\-*/|·•]+$/i.test(low)) return true;
+    if (/^[\d\s.,₫đvnd%+\-*/|·•()]+$/i.test(low)) return true;
     return false;
   }
 
@@ -187,10 +190,15 @@
     const l = String(label || '').replace(/\s+/g, ' ').trim();
     const v = String(val || '').replace(/\s+/g, ' ').trim();
     if (!l || !v || l.length < 2 || l.length > 65 || v.length < 2 || v.length > 480) return true;
-    const lk = normStr(l);
+    // Reject PDF footnote codes such as "*1", "*4", "*13", "B5. *3", "†1"
+    if (/\*\s*\d+|\d+\s*\*|[†‡]/.test(l)) return true;
+    if (/^[*\d•\-.,()\s]+$/.test(l)) return true;
+    const alphaLetters = (l.match(/[a-zA-ZÀ-ỹ]/g) || []).length;
+    if (alphaLetters < 3 && !/^(ram|cpu|ssd|hdd|dpi|usb|lan|nfc|pin|lcd|led|ocr|adf|fax|ram\/ssd|rom)$/i.test(l)) return true;
+    const lk = normStr(l).replace(/[.:;]+$/, '').trim();
     const vk = normStr(v);
     if (!lk || !vk) return true;
-    if (/^(san pham|ten shop|shop|gian hang|nguoi ban|gia|gia ban|gia niem yet|gia khuyen mai|gia goc|khuyen mai|qua tang|uu dai|voucher|ma giam gia|tra gop|tinh trang|kho hang|ton kho|gui tu|van chuyen|phi van chuyen|giao hang|thanh toan|doi tra|hoan tien|danh gia|binh luan|luot xem|da ban|yeu thich|chia se|lien he|hotline|tong dai|email|dia chi|cua hang|chi nhanh|showroom|theo doi|trang chu|danh muc|tag|tu khoa|ma san pham|sku|id|url|link|anh|hinh anh|video|dang ky|dang nhap|gio hang|mua ngay|them vao gio|dat hang|tu van|ho tro|chinh sach|cam ket|thong so ky thuat|thong so|hang muc|chi tiet|mo ta|xem them|thu gon)$/.test(lk)) return true;
+    if (/^(ghi chu|chu thich|note|notes|footnote|chuan|tuy chon|tuy chon them|luu y|thong so khac|ky hieu|xem ghi chu|ap dung|dieu kien|bang thong so|muc|phu kien|san pham|ten shop|shop|gian hang|nguoi ban|gia|gia ban|gia niem yet|gia khuyen mai|gia goc|khuyen mai|qua tang|uu dai|voucher|ma giam gia|tra gop|tinh trang|kho hang|ton kho|gui tu|van chuyen|phi van chuyen|giao hang|thanh toan|doi tra|hoan tien|danh gia|binh luan|luot xem|da ban|yeu thich|chia se|lien he|hotline|tong dai|email|dia chi|cua hang|chi nhanh|showroom|theo doi|trang chu|danh muc|tag|tu khoa|ma san pham|sku|id|url|link|anh|hinh anh|video|dang ky|dang nhap|gio hang|mua ngay|them vao gio|dat hang|tu van|ho tro|chinh sach|cam ket|thong so ky thuat|thong so|hang muc|chi tiet|mo ta|xem them|thu gon)$/.test(lk)) return true;
     if (/https?:\/\/|mailto:|tel:|javascript:|\[img\]|!\[|<script/i.test(v) || /https?:\/\/|!\[/i.test(l)) return true;
     if (isNoiseTextLine(v) || isNoiseTextLine(l)) return true;
     if (/(bảo hành chính hãng\s*\d+\s*tháng\s*tại\s*shopee|trả hàng miễn phí|shopee đảm bảo|liên hệ\s*để\s*có\s*giá)/i.test(v.toLowerCase())) return true;
@@ -370,6 +378,16 @@
     for (const b of BRAND_LIST) {
       if (low.includes(b.toLowerCase())) return b;
     }
+    if (/\b(?:apeos|apeosport|docucentre|docuprint|versalint)\b/.test(low)) return 'Fujifilm';
+    if (/\b(?:imagerunner|ir-?adv|ir\s*\d{3,4}|imageclass|lbp\s*\d|pixma|maxify|dr-?[cmfs]\d)\b/.test(low)) return 'Canon';
+    if (/\b(?:aficio|im\s*c?\d{3,4}|mp\s*c?\d{3,4}|sp\s*\d{3,4})\b/.test(low)) return 'Ricoh';
+    if (/\bbizhub\b/.test(low)) return 'Konica Minolta';
+    if (/\be-?studio\b/.test(low)) return 'Toshiba';
+    if (/\b(?:taskalfa|ecosys)\b/.test(low)) return 'Kyocera';
+    if (/\b(?:laserjet|officejet|deskjet|smart\s*tank|scanjet)\b/.test(low)) return 'HP';
+    if (/\b(?:hl|mfc|dcp|ads)-[a-z0-9]+\b/.test(low)) return 'Brother';
+    if (/\b(?:ecotank|workforce)\b/.test(low)) return 'Epson';
+    if (/\bsmartoffice\b/.test(low)) return 'Plustek';
     return fallback || '';
   }
 
@@ -815,8 +833,10 @@
       const memVal = specMap['bo nho ram'] || specMap['bo nho'] || 'cấu hình xử lý ổn định';
       const connVal = specMap['chuan ket noi'] || specMap['ket noi'] || 'USB / Mạng LAN tiện lợi';
 
+      const brandDisplay = (data.brand && normStr(data.brand) !== 'chinh hang' && normStr(data.brand) !== 'quang loi') ? data.brand : '';
+      const brandIntro = brandDisplay ? ` chính hãng <b>${escapeHtml(brandDisplay)}</b>` : ' chính hãng chất lượng cao';
       parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(prodName)} – Thiết kế hiện đại, dễ dàng thiết lập</h3>`);
-      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())} chính hãng <b>${escapeHtml(data.brand || 'Quảng Lợi')}</b>, được thiết kế tối ưu cho môi trường làm việc chuyên nghiệp tại các cơ quan Nhà nước, tập đoàn, trường học và doanh nghiệp hiện đại.</p>`);
+      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())}${brandIntro}, được thiết kế tối ưu cho môi trường làm việc chuyên nghiệp tại các cơ quan Nhà nước, tập đoàn, trường học và doanh nghiệp hiện đại.</p>`);
       if (imgUrl) {
         parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
       }
@@ -830,7 +850,7 @@
             `Độ phân giải ${resVal}, cho bản in văn bản và bảng biểu sắc nét đồng đều.`
           ];
       parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Hiệu suất vượt trội &amp; Chất lượng hình ảnh sắc nét</h3>`);
-      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến của <b>${escapeHtml(data.brand || 'hãng')}</b>, <b>${escapeHtml(prodName)}</b> mang lại tốc độ vận hành nhanh chóng, tiết kiệm điện năng và tối ưu chi phí trên từng bản in.</p>`);
+      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến${brandDisplay ? ` của <b>${escapeHtml(brandDisplay)}</b>` : ''}, <b>${escapeHtml(prodName)}</b> mang lại tốc độ vận hành nhanh chóng, tiết kiệm điện năng và tối ưu chi phí trên từng bản in.</p>`);
       parts.push('<ul>' + featBullets.map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
 
       if (secondImg && secondImg !== imgUrl) {
@@ -977,9 +997,12 @@
 
     lines.forEach(line => {
       if (specItems.length >= 22 || /^---\s*Trang/i.test(line)) return;
+      if (/^(?:\*\s*\d+|[†‡]|ghi\s*chú|chú\s*thích|lưu\s*ý)\b/i.test(line)) return;
       const ci = line.indexOf(':');
       if (ci > 1 && ci < 44 && line.length - ci > 2 && !/^https?$/i.test(line.slice(0, ci))) {
-        const lbl = line.slice(0, ci).replace(/[*_`#>-]+/g, '').trim();
+        const rawLbl = line.slice(0, ci).trim();
+        if (/\*\s*\d+|^[*\d•\-.,()\s]+$/.test(rawLbl)) return;
+        const lbl = rawLbl.replace(/[*_`#>-]+/g, '').trim();
         const val = cleanSpecVal(line.slice(ci + 1));
         const k = normStr(lbl);
         if (val && val.length < 260 && !seenLbl.has(k) && !isJunkSpecPair(lbl, val)) {
@@ -1107,7 +1130,7 @@
       '  ],',
       '  "promoText": ["Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy", "Miễn phí giao hàng, lắp đặt nội thành Hà Nội", "Bảo hành chính hãng 12 tháng, đầy đủ CO/CQ & VAT"]',
       '}',
-      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị, không bịa đặt thông số sai sự thật.',
+      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị, không bịa đặt thông số sai sự thật, TUYỆT ĐỐI KHÔNG đưa các dòng chú thích chân trang PDF (*1, *2, *3, B5. *3, Ghi chú, Chuẩn, Lưu ý) thành hàng thông số kỹ thuật.',
       hints.name ? ('Gợi ý tên sản phẩm: ' + hints.name) : '',
       hints.brand ? ('Gợi ý hãng: ' + hints.brand) : '',
       hints.category ? ('Gợi ý danh mục: ' + hints.category) : ''
