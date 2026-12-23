@@ -21,7 +21,7 @@
     tels: ['024 3565 7494', '024 3565 7495', '024 3662 3681'],
     email: 'quangloi2010@gmail.com',
     web: 'quangloi.com.vn',
-    siteUrl: 'https://vanhaitech86-lab.github.io/quangloi-ecommerce/',
+    siteUrl: 'https://quangloi.com.vn/',
     zalo: 'https://zalo.me/0913524260',
     facebook: 'https://www.facebook.com/quangloi.com.vn/',
     youtube: 'https://www.youtube.com/@thietbimayvanphongquangloi2847',

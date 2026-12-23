@@ -1335,7 +1335,7 @@
         0,
         0,
         10,
-        'https://vanhaitech86-lab.github.io/quangloi-ecommerce/pages/product-detail.html?id=QL126',
+        'https://quangloi.com.vn/pages/product-detail.html?id=QL126',
         '',
         'Tốc độ: tối đa 35 trang/phút (A4)\nKhổ giấy: tối đa A3\nBộ nhớ ram: 4GB + SSD 128GB\nĐộ phân giải: 1200 x 1200 dpi'
       ],

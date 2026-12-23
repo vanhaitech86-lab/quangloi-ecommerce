@@ -4,4 +4,4 @@ Disallow: /admin/
 Disallow: /pages/cart.html
 Disallow: /pages/thank-you.html
 
-Sitemap: https://vanhaitech86-lab.github.io/quangloi-ecommerce/sitemap.xml
+Sitemap: https://quangloi.com.vn/sitemap.xml
