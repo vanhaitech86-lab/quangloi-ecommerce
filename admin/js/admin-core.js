@@ -1185,6 +1185,20 @@
   }
 
   // Tạo Super Admin đầu tiên (chỉ khi trình duyệt này chưa có tài khoản quản trị nào)
+  function generateRecoveryCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(12);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+    else for (let i = 0; i < 12; i++) bytes[i] = Math.floor(Math.random() * 256);
+    let raw = '';
+    for (let i = 0; i < 12; i++) raw += chars[bytes[i] % chars.length];
+    return `QL-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+  }
+
+  function normRecoveryCode(code) {
+    return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
   async function setupFirstAdmin(data) {
     if (hasAnyAdmin()) return { success: false, message: 'Hệ thống đã có tài khoản quản trị.' };
     const uname = String(data.username || '').trim().toLowerCase();
@@ -1192,9 +1206,11 @@
     const policy = Sec.checkPasswordPolicy(data.password);
     if (policy) return { success: false, message: policy };
     if (data.password !== data.confirm) return { success: false, message: 'Mật khẩu nhập lại chưa khớp.' };
+    const recoveryCode = generateRecoveryCode();
     const acc = {
       username: uname,
       passwordHash: await Sec.hashPassword(data.password),
+      recoveryHash: await Sec.hashPassword(normRecoveryCode(recoveryCode)),
       name: sanitizeValue(String(data.name || 'Quản Trị Viên').slice(0, 80)),
       role: 'Super Admin',
       permissions: 'Toàn quyền hệ thống (Full Access)',
@@ -1207,8 +1223,54 @@
     };
     saveAdminAccounts([acc]);
     setAuthenticated(true, acc);
-    addSecurityLog(uname, 'Khởi tạo tài khoản Super Admin đầu tiên', 'Thành công');
-    return { success: true, account: publicProfile(acc) };
+    try { sessionStorage.setItem('ql_last_recovery_code', JSON.stringify({ username: uname, code: recoveryCode })); } catch (e) { /* ignore */ }
+    addSecurityLog(uname, 'Khởi tạo tài khoản Super Admin đầu tiên & mã khôi phục PBKDF2', 'Thành công');
+    return { success: true, account: publicProfile(acc), recoveryCode };
+  }
+
+  async function recoverWithCode(username, recoveryCode, newPassword, confirmPassword) {
+    const cleanUser = String(username || '').trim().toLowerCase();
+    const normCode = normRecoveryCode(recoveryCode);
+    if (!cleanUser) return { success: false, message: 'Vui lòng nhập tên đăng nhập cần khôi phục.' };
+    if (normCode.length < 8) return { success: false, message: 'Mã khôi phục không hợp lệ (dạng QL-XXXX-XXXX-XXXX).' };
+    const policy = Sec.checkPasswordPolicy(newPassword);
+    if (policy) return { success: false, message: policy };
+    if (newPassword !== confirmPassword) return { success: false, message: 'Mật khẩu nhập lại chưa khớp.' };
+
+    const accounts = getAdminAccountsList();
+    const acc = accounts.find(a => String(a.username).toLowerCase() === cleanUser);
+    if (!acc || !acc.recoveryHash) {
+      return { success: false, message: 'Tài khoản này chưa có Mã Khôi Phục trên trình duyệt. Hãy chuyển sang tab "Đặt lại khẩn cấp" bên cạnh!' };
+    }
+    const check = await Sec.verifyPassword(normCode, acc.recoveryHash);
+    if (!check.ok) {
+      return { success: false, message: 'Mã Khôi Phục chưa đúng! Kiểm tra lại hoặc dùng tab "Đặt lại khẩn cấp".' };
+    }
+    const nextCode = generateRecoveryCode();
+    acc.passwordHash = await Sec.hashPassword(newPassword);
+    acc.recoveryHash = await Sec.hashPassword(normRecoveryCode(nextCode));
+    delete acc.legacyHash;
+    delete acc.mustChangePassword;
+    acc.sessions = [];
+    acc.lastLogin = new Date().toISOString().replace('T', ' ').slice(0, 16);
+    saveAdminAccounts(accounts);
+    Sec.guardReset('admin');
+    setAuthenticated(true, acc);
+    try { sessionStorage.setItem('ql_last_recovery_code', JSON.stringify({ username: acc.username, code: nextCode })); } catch (e) { /* ignore */ }
+    addSecurityLog(acc.username, 'Khôi phục mật khẩu thành công bằng Mã Khôi Phục', 'Thành công');
+    return { success: true, account: publicProfile(acc), recoveryCode: nextCode };
+  }
+
+  async function regenerateRecoveryCode(username) {
+    const accounts = getAdminAccountsList();
+    const acc = accounts.find(a => String(a.username).toLowerCase() === String(username || '').trim().toLowerCase());
+    if (!acc) return { success: false, message: 'Không tìm thấy tài khoản.' };
+    const code = generateRecoveryCode();
+    acc.recoveryHash = await Sec.hashPassword(normRecoveryCode(code));
+    saveAdminAccounts(accounts);
+    try { sessionStorage.setItem('ql_last_recovery_code', JSON.stringify({ username: acc.username, code })); } catch (e) { /* ignore */ }
+    addSecurityLog(acc.username, 'Tạo mới Mã Khôi Phục mật khẩu (PBKDF2)', 'An toàn');
+    return { success: true, recoveryCode: code };
   }
 
   function logout() {
@@ -1268,7 +1330,7 @@
     let inner = '';
     if (mode === 'setup') {
       inner = `
-        <p class="login-subtitle">Trình duyệt này chưa có tài khoản quản trị. Hãy tạo tài khoản <b>Super Admin</b> với mật khẩu của riêng bạn (tối thiểu 10 ký tự, có chữ và số).</p>
+        <p class="login-subtitle">Trình duyệt trên tên miền này chưa có tài khoản quản trị. Tạo ngay tài khoản <b>Super Admin</b> của riêng anh (tối thiểu 10 ký tự, có chữ và số — không dùng lại mật khẩu cũ yếu như <code>quangloi123a@</code>).</p>
         <form id="login-form" autocomplete="off">
           <div class="form-group">
             <label class="form-label required" for="setup-username">Tên đăng nhập</label>
@@ -1278,13 +1340,66 @@
             <label class="form-label" for="setup-name">Tên hiển thị</label>
             <input type="text" id="setup-name" class="form-control" placeholder="Quản Trị Viên Quảng Lợi">
           </div>
-          ${pwField('setup-password', 'Mật khẩu mới', 'Tối thiểu 10 ký tự, có chữ và số')}
-          ${pwField('setup-confirm', 'Nhập lại mật khẩu', 'Nhập lại mật khẩu')}
+          ${pwField('setup-password', 'Mật khẩu mới', 'VD: QuangLoi#2026! (tối thiểu 10 ký tự, gồm chữ & số)')}
+          ${pwField('setup-confirm', 'Nhập lại mật khẩu', 'Nhập lại đúng mật khẩu vừa đặt')}
           <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
           <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
-            <i class="fa-solid fa-user-shield"></i> Tạo tài khoản & vào CRM
+            <i class="fa-solid fa-user-shield"></i> Tạo tài khoản &amp; cấp Mã Khôi Phục
           </button>
         </form>`;
+    } else if (mode === 'recovery-created') {
+      inner = `
+        <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:14px;margin-bottom:14px;">
+          <div style="color:#166534;font-weight:800;font-size:14px;margin-bottom:6px;"><i class="fa-solid fa-circle-check"></i> Đã thiết lập mật khẩu &amp; tài khoản @${escapeHTML(ctx.username || 'admin')}!</div>
+          <div style="font-size:12.5px;color:#334155;line-height:1.5;">Hãy lưu ngay <b>Mã Khôi Phục</b> dưới đây (dùng để đặt lại mật khẩu bất cứ lúc nào nếu quên):</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;background:#fff;border:1.5px dashed #16a34a;border-radius:8px;padding:10px 12px;">
+            <code id="recovery-code-box" style="font-size:15px;font-weight:800;color:#0f172a;letter-spacing:1px;">${escapeHTML(ctx.recoveryCode || '')}</code>
+            <button type="button" id="btn-copy-rec-code" class="btn btn-sm btn-secondary" style="white-space:nowrap;"><i class="fa-regular fa-copy"></i> Sao chép</button>
+          </div>
+        </div>
+        <button type="button" id="btn-enter-crm-now" class="btn btn-primary" style="width:100%;padding:12px;font-weight:700;">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> Tôi đã lưu mã — Vào trang Quản trị ngay
+        </button>`;
+    } else if (mode === 'forgot') {
+      inner = `
+        <p class="login-subtitle">Chọn 1 trong 2 cách bên dưới để khôi phục quyền truy cập Admin (không làm mất dữ liệu sản phẩm, đơn hàng, khách hàng):</p>
+        <div style="display:flex;gap:6px;margin-bottom:12px;">
+          <button type="button" class="btn btn-sm ${ctx.tab !== 'emergency' ? 'btn-primary' : 'btn-secondary'}" id="tab-forgot-code" style="flex:1;font-size:12px;"><i class="fa-solid fa-key"></i> Dùng Mã Khôi Phục</button>
+          <button type="button" class="btn btn-sm ${ctx.tab === 'emergency' ? 'btn-danger' : 'btn-secondary'}" id="tab-forgot-emerg" style="flex:1;font-size:12px;"><i class="fa-solid fa-unlock-keyhole"></i> Quên cả Mã (Đặt lại)</button>
+        </div>
+        <form id="login-form" autocomplete="off">
+          ${ctx.tab !== 'emergency' ? `
+            <div class="form-group">
+              <label class="form-label required" for="rec-username">Tên đăng nhập</label>
+              <input type="text" id="rec-username" class="form-control" required value="admin">
+            </div>
+            <div class="form-group" style="margin-top:10px;">
+              <label class="form-label required" for="rec-code">Mã Khôi Phục (QL-XXXX-XXXX-XXXX)</label>
+              <input type="text" id="rec-code" class="form-control" required placeholder="Nhập mã khôi phục đã lưu...">
+            </div>
+            ${pwField('rec-new-pass', 'Mật khẩu mới', 'Tối thiểu 10 ký tự, có chữ và số')}
+            ${pwField('rec-confirm-pass', 'Nhập lại mật khẩu mới', 'Nhập lại mật khẩu mới')}
+            <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 14px; padding: 11px;">
+              <i class="fa-solid fa-check-double"></i> Đặt Lại Mật Khẩu &amp; Đăng Nhập
+            </button>
+          ` : `
+            <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 12px;font-size:12px;color:#991b1b;line-height:1.5;margin-bottom:12px;">
+              <b>Khôi phục khẩn cấp trên trình duyệt này:</b> Xóa mật khẩu cũ bị quên và mở form tạo lại Super Admin + Mã Khôi Phục mới. Toàn bộ Sản phẩm, Đơn hàng, Leads &amp; Giao diện Web vẫn giữ nguyên 100%.
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="emerg-confirm-txt">Gõ chữ <code>QUANG LOI</code> để xác nhận đặt lại</label>
+              <input type="text" id="emerg-confirm-txt" class="form-control" required placeholder="Nhập chính xác: QUANG LOI">
+            </div>
+            <div id="login-error-msg" style="display: none; color: #ef4444; font-size: 12px; margin-top: 10px; font-weight: 600;"></div>
+            <button type="submit" class="btn btn-danger" style="width: 100%; margin-top: 14px; padding: 11px;">
+              <i class="fa-solid fa-rotate-right"></i> Mở Khóa &amp; Tạo Lại Tài Khoản Admin
+            </button>
+          `}
+        </form>
+        <div style="text-align:center;margin-top:12px;">
+          <button type="button" id="btn-back-to-login" style="background:none;border:0;color:#475569;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;">← Quay lại màn hình đăng nhập</button>
+        </div>`;
     } else if (mode === 'force') {
       inner = `
         <p class="login-subtitle" style="color:#b91c1c;font-weight:600">Tài khoản <b>${escapeHTML(ctx.username)}</b> đang dùng mật khẩu mặc định đã bị lộ công khai. Bạn bắt buộc phải đặt mật khẩu mới.</p>
@@ -1305,7 +1420,7 @@
             <label class="form-label required" for="login-username">Tên đăng nhập Admin</label>
             <div style="position: relative;">
               <i class="fa-solid fa-user-shield" style="position: absolute; left: 12px; top: 11px; color: #94a3b8; font-size: 14px;"></i>
-              <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" required autofocus autocomplete="username" placeholder="Nhập tên đăng nhập quản trị...">
+              <input type="text" id="login-username" class="form-control" style="padding-left: 36px;" required autofocus autocomplete="username" value="admin" placeholder="Nhập tên đăng nhập quản trị...">
             </div>
           </div>
           <div class="form-group" style="margin-top: 14px;">
@@ -1321,9 +1436,9 @@
             <i class="fa-solid fa-right-to-bracket"></i> Đăng Nhập CRM
           </button>
         </form>
-        <div style="text-align:center; margin-top: 10px;">
-          <button type="button" id="btn-reset-local-admin" style="background:none;border:0;color:#1565C0;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;">
-            Quên mật khẩu? Tạo lại tài khoản Admin trên trình duyệt này
+        <div style="text-align:center; margin-top: 12px;">
+          <button type="button" id="btn-reset-local-admin" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;width:100%;">
+            <i class="fa-solid fa-key"></i> Quên mật khẩu? Khôi phục hoặc đặt lại ngay
           </button>
         </div>
         <div style="font-size: 12px; color: #475569; margin-top: 10px; text-align:center">
@@ -1342,17 +1457,37 @@
       });
     });
 
-    const resetBtn = overlay.querySelector('#btn-reset-local-admin');
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        if (!confirm('Xóa tài khoản Admin đã lưu trên trình duyệt này để tạo tài khoản Super Admin mới? (Dữ liệu sản phẩm, đơn hàng, nội dung web vẫn được giữ nguyên)')) return;
-        localStorage.removeItem(STORAGE_KEYS.ADMIN_ACCOUNTS);
-        Sec.guardReset('admin');
-        renderOverlay(overlay, 'setup', {});
-      });
+    if (mode === 'recovery-created') {
+      const copyBtn = overlay.querySelector('#btn-copy-rec-code');
+      const enterBtn = overlay.querySelector('#btn-enter-crm-now');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          if (navigator.clipboard && ctx.recoveryCode) navigator.clipboard.writeText(ctx.recoveryCode).catch(() => {});
+          copyBtn.innerHTML = '<i class="fa-solid fa-check"></i> Đã chép';
+        });
+      }
+      if (enterBtn) {
+        enterBtn.addEventListener('click', () => {
+          overlay.classList.remove('show');
+          window.location.reload();
+        });
+      }
+      return;
     }
 
+    const resetBtn = overlay.querySelector('#btn-reset-local-admin');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => renderOverlay(overlay, 'forgot', { tab: 'code' }));
+    }
+    const tabCode = overlay.querySelector('#tab-forgot-code');
+    const tabEmerg = overlay.querySelector('#tab-forgot-emerg');
+    const backBtn = overlay.querySelector('#btn-back-to-login');
+    if (tabCode) tabCode.addEventListener('click', () => renderOverlay(overlay, 'forgot', { tab: 'code' }));
+    if (tabEmerg) tabEmerg.addEventListener('click', () => renderOverlay(overlay, 'forgot', { tab: 'emergency' }));
+    if (backBtn) backBtn.addEventListener('click', () => renderOverlay(overlay, 'login', { customerWarn: ctx.customerWarn }));
+
     const form = overlay.querySelector('#login-form');
+    if (!form) return;
     const errBox = overlay.querySelector('#login-error-msg');
     const btn = form.querySelector('button[type="submit"]');
     const showErr = (msg) => { errBox.textContent = msg; errBox.style.display = 'block'; };
@@ -1375,6 +1510,34 @@
             password: overlay.querySelector('#setup-password').value,
             confirm: overlay.querySelector('#setup-confirm').value
           });
+          if (res.success && res.recoveryCode) {
+            renderOverlay(overlay, 'recovery-created', { username: res.account.username, recoveryCode: res.recoveryCode });
+            return;
+          }
+        } else if (mode === 'forgot') {
+          if (ctx.tab === 'emergency') {
+            const confTxt = (overlay.querySelector('#emerg-confirm-txt')?.value || '').trim().toUpperCase();
+            if (confTxt !== 'QUANG LOI' && confTxt !== 'QUANGLOI') {
+              res = { success: false, message: 'Vui lòng gõ đúng chữ QUANG LOI vào ô xác nhận.' };
+            } else {
+              localStorage.removeItem(STORAGE_KEYS.ADMIN_ACCOUNTS);
+              Sec.guardReset('admin');
+              showToast('Đã mở khóa khẩn cấp', 'Hãy đặt tên đăng nhập & mật khẩu Admin mới ngay bên dưới!', 'info');
+              renderOverlay(overlay, 'setup', {});
+              return;
+            }
+          } else {
+            res = await recoverWithCode(
+              overlay.querySelector('#rec-username').value,
+              overlay.querySelector('#rec-code').value,
+              overlay.querySelector('#rec-new-pass').value,
+              overlay.querySelector('#rec-confirm-pass').value
+            );
+            if (res.success && res.recoveryCode) {
+              renderOverlay(overlay, 'recovery-created', { username: res.account.username, recoveryCode: res.recoveryCode });
+              return;
+            }
+          }
         } else if (mode === 'force') {
           const n = overlay.querySelector('#force-new').value;
           if (n !== overlay.querySelector('#force-confirm').value) {
@@ -2033,6 +2196,8 @@
     safeImgUrl: Sec.safeImgUrl,
     login,
     logout,
+    recoverWithCode,
+    regenerateRecoveryCode,
     isAuthenticated,
     checkAuth: checkAuthAndRenderLoginOverlay
   };

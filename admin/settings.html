@@ -451,6 +451,15 @@
                   <i class="fa-solid fa-shield-halved"></i> Cập Nhật Mật Khẩu
                 </button>
               </form>
+              <div style="border-top:1px dashed var(--border-color);margin-top:14px;padding-top:12px;">
+                <div style="font-weight:700;font-size:12.5px;color:#0f172a;margin-bottom:6px;"><i class="fa-solid fa-life-ring" style="color:#1565C0;"></i> Mã Khôi Phục Khi Quên Mật Khẩu</div>
+                <div id="recovery-code-status" style="font-size:12px;color:#475569;margin-bottom:8px;">Tạo &amp; lưu mã dự phòng để tự đặt lại mật khẩu nếu lỡ quên.</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-regen-recovery" style="flex:1;">
+                    <i class="fa-solid fa-rotate"></i> Cấp Mã Khôi Phục Mới
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- BACKUP & RESTORE -->
@@ -487,7 +496,7 @@
   </div>
 
   <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223s"></script>
+  <script src="js/admin-core.js?v=20261223u"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
@@ -512,6 +521,33 @@
 
       // Change password
       document.getElementById('form-change-password').addEventListener('submit', handleChangePassword);
+
+      // Recovery code generation & display
+      const recBtn = document.getElementById('btn-regen-recovery');
+      const recStatus = document.getElementById('recovery-code-status');
+      const renderSessionRecCode = () => {
+        try {
+          const cached = JSON.parse(sessionStorage.getItem('ql_last_recovery_code') || 'null');
+          if (cached && cached.code && recStatus) {
+            recStatus.innerHTML = `Mã khôi phục hiện tại cho <code>@${QLAdmin.escapeHTML(cached.username)}</code>: <code style="font-weight:800;color:#166534;background:#dcfce7;padding:2px 6px;border-radius:4px;">${QLAdmin.escapeHTML(cached.code)}</code>`;
+          }
+        } catch (e) { /* ignore */ }
+      };
+      renderSessionRecCode();
+      if (recBtn) {
+        recBtn.addEventListener('click', async () => {
+          const cur = QLAdmin.DataStore.getCurrentAdmin();
+          const uname = (document.getElementById('pass-account-select')?.value || cur?.username || 'admin');
+          const res = await QLAdmin.regenerateRecoveryCode(uname);
+          if (!res.success) {
+            QLAdmin.showToast('Lỗi', res.message, 'danger');
+            return;
+          }
+          renderSessionRecCode();
+          renderSecurityLogs();
+          QLAdmin.showToast('Đã cấp Mã Khôi Phục mới', `Mã của @${uname}: ${res.recoveryCode} — Hãy lưu lại ở nơi an toàn!`, 'success');
+        });
+      }
 
       // Export Backup JSON
       document.getElementById('btn-export-all-backup').addEventListener('click', handleExportBackup);
