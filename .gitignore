@@ -21,3 +21,6 @@ chauphong-tech-ecommerce-source.zip
 *.zip
 *.rar
 *.7z
+
+.vercel
+.env*
