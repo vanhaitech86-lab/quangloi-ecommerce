@@ -2,18 +2,6 @@
   "version": 2,
   "name": "web-tmdt-quang-loi",
   "cleanUrls": true,
-  "redirects": [
-    {
-      "source": "/admin",
-      "destination": "/admin/index.html",
-      "permanent": false
-    },
-    {
-      "source": "/admin/",
-      "destination": "/admin/index.html",
-      "permanent": false
-    }
-  ],
   "rewrites": [
     {
       "source": "/",
