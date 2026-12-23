@@ -733,15 +733,34 @@
       renderSecurityLogs();
     }
 
-    function handleExportBackup() {
+    async function handleExportBackup() {
+      let products = QLAdmin.DataStore.getProducts();
+      let siteCms = null;
+      try { siteCms = JSON.parse(localStorage.getItem('ql_site_cms') || 'null'); } catch (e) { siteCms = null; }
+      if (window.QLSec && window.QLSec.idb) {
+        try {
+          const idbProds = await window.QLSec.idb.get('ql_products');
+          if (idbProds && Array.isArray(idbProds.products) && idbProds.products.length) {
+            products = idbProds.products;
+          }
+        } catch (e) { /* ignore */ }
+        try {
+          const idbCms = await window.QLSec.idb.get('quangloi_site_cms');
+          if (idbCms && (idbCms.cms || typeof idbCms === 'object')) {
+            siteCms = idbCms.cms || idbCms;
+          }
+        } catch (e) { /* ignore */ }
+      }
+
       const backupData = {
-        version: "1.0",
+        version: "2.0",
         exportDate: new Date().toISOString(),
         settings: QLAdmin.DataStore.getSettings(),
-        siteCms: JSON.parse(localStorage.getItem('ql_site_cms') || 'null'),
+        categories: QLAdmin.DataStore.getCategories ? QLAdmin.DataStore.getCategories() : [],
+        siteCms,
         orders: QLAdmin.DataStore.getOrders(),
         customers: QLAdmin.DataStore.getCustomers(),
-        products: QLAdmin.DataStore.getProducts(),
+        products,
         devices: QLAdmin.DataStore.getDevices(),
         leads: QLAdmin.DataStore.getLeads()
       };
@@ -757,7 +776,7 @@
       a.click();
       document.body.removeChild(a);
 
-      QLAdmin.showToast('Sao lưu thành công', `Đã tải về tệp ${filename}!`, 'success');
+      QLAdmin.showToast('Sao lưu thành công', `Đã tải về đầy đủ ${products.length} SP, CMS, Đơn hàng & Leads (${filename})!`, 'success');
     }
 
     function handleRestoreBackup(e) {
@@ -765,22 +784,43 @@
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = function(evt) {
+      reader.onload = async function(evt) {
         try {
           const data = JSON.parse(evt.target.result);
+          const pending = [];
           if (data.orders) QLAdmin.DataStore.saveOrders(data.orders);
           if (data.customers) QLAdmin.DataStore.saveCustomers(data.customers);
-          if (data.products) QLAdmin.DataStore.saveProducts(data.products);
+          if (data.categories && QLAdmin.DataStore.saveCategories) QLAdmin.DataStore.saveCategories(data.categories);
+          if (data.products) {
+            QLAdmin.DataStore.saveProducts(data.products);
+            if (window.QLSec && window.QLSec.idb) {
+              pending.push(window.QLSec.idb.set('ql_products', { ts: Date.now(), products: data.products }));
+            }
+          }
           if (data.devices) QLAdmin.DataStore.saveDevices(data.devices);
           if (data.leads) QLAdmin.DataStore.saveLeads(data.leads);
           if (data.settings) QLAdmin.DataStore.saveSettings(data.settings);
           if (data.siteCms) {
-            localStorage.setItem('ql_site_cms', JSON.stringify(data.siteCms));
-            localStorage.setItem('ql_site_cms_updated_at', String(Date.now()));
+            const stamp = Date.now();
+            if (window.QLSec && window.QLSec.idb) {
+              pending.push(window.QLSec.idb.set('quangloi_site_cms', { ts: stamp, cms: data.siteCms }));
+            }
+            try {
+              localStorage.setItem('ql_site_cms', JSON.stringify(data.siteCms));
+              localStorage.removeItem('ql_site_cms_idb');
+              localStorage.setItem('ql_site_cms_updated_at', String(stamp));
+            } catch (lsErr) {
+              try {
+                localStorage.removeItem('ql_site_cms');
+                localStorage.setItem('ql_site_cms_idb', '1');
+                localStorage.setItem('ql_site_cms_updated_at', String(stamp));
+              } catch (e2) { /* ignore */ }
+            }
           }
+          if (pending.length) await Promise.all(pending);
 
-          QLAdmin.showToast('Khôi phục thành công', 'Toàn bộ dữ liệu hệ thống đã được phục hồi!', 'success');
-          setTimeout(() => window.location.reload(), 1000);
+          QLAdmin.showToast('Khôi phục thành công', 'Toàn bộ dữ liệu hệ thống (kể cả ảnh/PDF IndexedDB) đã được phục hồi!', 'success');
+          setTimeout(() => window.location.reload(), 900);
         } catch (err) {
           QLAdmin.showToast('Lỗi phục hồi', 'Tệp tin không đúng định dạng sao lưu JSON!', 'danger');
         }
