@@ -101,6 +101,20 @@
     if (savedCfg.googleClientId) CFG.googleClientId = savedCfg.googleClientId;
   }
   var SITE_CMS = jget('ql_site_cms', {}) || {};
+  function refreshCmsFromIDB() {
+    if (!window.QLSec || !window.QLSec.idb) return;
+    window.QLSec.idb.get('quangloi_site_cms').then(function (rec) {
+      if (!rec || typeof rec !== 'object') return;
+      var payload = rec.cms && typeof rec.cms === 'object' ? rec.cms : rec;
+      var recTs = Number(rec.ts) || 0;
+      var lsTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
+      if (localStorage.getItem('ql_site_cms_idb') === '1' || recTs > lsTs || !Object.keys(SITE_CMS).length) {
+        SITE_CMS = payload;
+        if (PAGE === 'home' && typeof initHome === 'function') initHome();
+        if (typeof renderNews === 'function') renderNews();
+      }
+    }).catch(function () {});
+  }
   function parseYoutubeId(input) {
     var s = String(input || '').trim();
     if (!s) return '';
@@ -139,8 +153,21 @@
     localStorage.setItem('ql_catalog_ver', CATALOG_VER);
   }
   function loadCatalog() {
+    if (Array.isArray(window.__QL_IDB_PRODUCTS) && window.__QL_IDB_PRODUCTS.length > 0) {
+      return window.__QL_IDB_PRODUCTS.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
+        if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
+        if (p.id === 'QL027') p.category = 'vat-tu-may-photo';
+        return p;
+      });
+    }
     var base = (window.QL_PRODUCTS || []).slice();
-    var adminList = jget('ql_products', null);
+    var adminList = null;
+    if (window.QLSec && window.QLSec.readSyncedProductsSync) {
+      var synced = window.QLSec.readSyncedProductsSync(base, false);
+      if (synced && Array.isArray(synced.list) && synced.list.length > 0) adminList = synced.list;
+    } else {
+      adminList = jget('ql_products', null);
+    }
     if (Array.isArray(adminList) && adminList.length > 0) {
       return adminList.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
         if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
@@ -149,6 +176,31 @@
       });
     }
     return base;
+  }
+  function hydrateStorefrontFromIDB() {
+    if (!window.QLSec || !window.QLSec.idb) return;
+    window.QLSec.idb.get('ql_products').then(function (rec) {
+      if (!rec || !Array.isArray(rec.products) || !rec.products.length) return;
+      var lsTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
+      var idbTs = Number(rec.ts) || 0;
+      var idbOnly = localStorage.getItem('ql_products_idb_only') === '1';
+      var hasSlim = false;
+      try {
+        var d = JSON.parse(localStorage.getItem('ql_products_delta') || 'null');
+        if (d && d.hasIdbMedia) hasSlim = true;
+      } catch (e) { /* ignore */ }
+      if (idbOnly || hasSlim || idbTs > lsTs || rec.products.length !== P.length) {
+        window.__QL_IDB_PRODUCTS = window.QLSec.normalizeListForSide
+          ? window.QLSec.normalizeListForSide(rec.products, false)
+          : rec.products;
+        P = loadCatalog();
+        if (window.QL) window.QL.products = P;
+        if (PAGE === 'home') initHome();
+        if (PAGE === 'products') initProducts();
+        if (PAGE === 'detail') initDetail();
+        Compare.renderTray();
+      }
+    }).catch(function () {});
   }
   var P = loadCatalog();
   function byId(id) { for (var i = 0; i < P.length; i++) if (P[i].id === id) return P[i]; return null; }
@@ -3413,6 +3465,8 @@
     if (PAGE === 'thanks') initThanks();
     if (PAGE === 'rental') initRental();
     initContactForm();
+    refreshCmsFromIDB();
+    hydrateStorefrontFromIDB();
   }
   window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, Auth: QLAuth, openAuth: openAuthModal, openLead: openLead, products: P, money: money };
   function getAdminSyncStamp() {

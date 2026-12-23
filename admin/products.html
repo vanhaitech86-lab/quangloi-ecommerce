@@ -745,9 +745,9 @@
   </div>
 
   <script src="../data/products.js?v=20261218d"></script>
-  <script src="../js/ql-security.js?v=20261219s"></script>
-  <script src="js/admin-core.js?v=20261221b"></script>
-  <script src="js/ai-catalog-agent.js?v=20261221c"></script>
+  <script src="../js/ql-security.js?v=20261223s"></script>
+  <script src="js/admin-core.js?v=20261223s"></script>
+  <script src="js/ai-catalog-agent.js?v=20261223s"></script>
   <script>
     let selectedProductIds = new Set();
 
@@ -818,9 +818,9 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           const isPng = /png/i.test(file.type);
-          let dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.84);
-          if (dataUrl.length > 180000) {
-            dataUrl = canvas.toDataURL('image/webp', 0.8) || canvas.toDataURL('image/jpeg', 0.78);
+          let dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.80);
+          if (dataUrl.length > 85000) {
+            dataUrl = canvas.toDataURL('image/webp', 0.78) || canvas.toDataURL('image/jpeg', 0.75);
           }
           onDone(dataUrl);
         };
@@ -2497,8 +2497,12 @@
         QLAdmin.showToast('Quét hoàn tất', 'Kiểm tra danh mục rồi bấm "Lưu Sản Phẩm Đã Quét Vào Danh Mục"!', 'success');
       });
 
+      window.addEventListener('ql:products-ready', () => {
+        if (typeof renderProductsTable === 'function') renderProductsTable();
+      });
+
       document.getElementById('btn-commit-batch-ai')?.addEventListener('click', () => {
-        let added = 0;
+        const toAdd = [];
         batchRows.forEach(row => {
           if (row.status === 'error') return;
           const ex = row.extracted;
@@ -2507,7 +2511,8 @@
           const specItems = (ex && Array.isArray(ex.specItems)) ? ex.specItems : [];
           const specsText = specItems.map(it => it.type === 'group' ? it.label : (it.label ? `${it.label}: ${it.valueText}` : it.valueText)).join('\n');
           const so = buildShortAndOriginFromSpecs(specItems, finalName, ex && ex.origin);
-          QLAdmin.DataStore.saveProduct({
+          toAdd.push({
+            id: 'prod-' + Date.now().toString().slice(-6) + '-' + Math.floor(100 + Math.random() * 900) + (toAdd.length ? ('-' + toAdd.length) : ''),
             name: finalName,
             category: row.category || (ex && ex.category) || 'may-photocopy',
             brand: row.brand || (ex && ex.brand) || 'Chính hãng',
@@ -2526,16 +2531,18 @@
             description: (ex && ex.description) || row.notes || '',
             descriptionHtml: (ex && ex.descriptionHtml) || null
           });
-          added++;
         });
-        if (!added) {
+        if (!toAdd.length) {
           QLAdmin.showToast('Chưa có sản phẩm hợp lệ', 'Hãy chạy AI Quét trước khi lưu!', 'warning');
           return;
         }
+        const existingList = QLAdmin.DataStore.getProducts();
+        const ok = QLAdmin.DataStore.saveProducts(toAdd.reverse().concat(existingList));
+        if (!ok) return;
         batchRows = [];
         closeBatchAIModal();
         renderProductsTable();
-        QLAdmin.showToast('Thành công', `Đã tự động thêm ${added} sản phẩm vào các danh mục!`, 'success');
+        QLAdmin.showToast('Thành công', `Đã tự động thêm ${toAdd.length} sản phẩm vào các danh mục!`, 'success');
       });
     });
   </script>

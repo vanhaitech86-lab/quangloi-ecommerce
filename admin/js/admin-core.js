@@ -852,39 +852,96 @@
   // =========================================================================
   // INITIALIZATION & LOCALSTORAGE MANAGEMENT
   // =========================================================================
+  // Bộ nhớ đệm RAM dùng chung & đồng bộ IndexedDB (vượt giới hạn 5MB localStorage)
+  let _cachedProducts = null;
+
+  function loadInitialProductsList() {
+    if (Array.isArray(_cachedProducts) && _cachedProducts.length) return _cachedProducts;
+    const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+    const synced = Sec.readSyncedProductsSync ? Sec.readSyncedProductsSync(base, true) : { list: null, ts: 0, source: 'none' };
+    if (Array.isArray(synced.list) && synced.list.length) {
+      _cachedProducts = synced.list;
+      return _cachedProducts;
+    }
+    return [];
+  }
+
+  function hydrateProductsFromIDB() {
+    if (!Sec.idb) return;
+    Sec.idb.get('ql_products').then((rec) => {
+      if (!rec || !Array.isArray(rec.products) || !rec.products.length) return;
+      const lsTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
+      const idbTs = Number(rec.ts) || 0;
+      const idbOnly = localStorage.getItem('ql_products_idb_only') === '1';
+      let needsHydrate = idbOnly || idbTs > lsTs || !_cachedProducts || _cachedProducts.length !== rec.products.length;
+      if (!needsHydrate && localStorage.getItem('ql_products_delta')) {
+        try {
+          const d = JSON.parse(localStorage.getItem('ql_products_delta'));
+          if (d && d.hasIdbMedia) needsHydrate = true;
+        } catch (e) { /* ignore */ }
+      }
+      if (needsHydrate) {
+        _cachedProducts = Sec.normalizeListForSide ? Sec.normalizeListForSide(rec.products, true) : rec.products;
+        window.dispatchEvent(new CustomEvent('ql:products-ready', { detail: { count: _cachedProducts.length, ts: idbTs } }));
+      }
+    }).catch(() => {});
+  }
+
   function initStorage() {
+    if (Sec.trimLocalStorageBloat) Sec.trimLocalStorageBloat();
     if (!localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(SEED_SETTINGS));
     }
-    // Đồng bộ 219 sản phẩm thật từ window.QL_PRODUCTS vào Admin Store
-    let storedProds = [];
-    try { storedProds = JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS)) || []; } catch (e) { storedProds = []; }
-    if (window.QL_PRODUCTS && Array.isArray(window.QL_PRODUCTS) && storedProds.length < 50) {
-      const syncedProds = window.QL_PRODUCTS.map(p => ({
-        id: p.id,
-        slug: p.slug,
-        name: p.name,
-        category: p.category,
-        brand: p.brand || 'Chính hãng',
-        price: p.price || 0,
-        oldPrice: p.oldPrice || 0,
-        listPrice: p.listPrice || p.oldPrice || 0,
-        stock: p.stock || 15,
-        status: (p.status === 'Ẩn' || p.status === 'Hết hàng' || p.status === 'Liên hệ') ? p.status : (p.price ? 'Còn hàng' : 'Liên hệ'),
-        image: p.image ? (p.image.startsWith('http') || p.image.startsWith('../') ? p.image : '../' + p.image) : '',
-        videoUrl: p.videoUrl || '',
-        specs: Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || ''),
-        specItems: Array.isArray(p.specItems) ? p.specItems : [],
-        short: p.short || [],
-        description: p.description || '',
-        descriptionHtml: p.descriptionHtml || '',
-        descImages: Array.isArray(p.descImages) ? p.descImages : [],
-        origin: p.origin || ''
-      }));
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(syncedProds));
-    } else if (!storedProds.length) {
-      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(SEED_PRODUCTS));
+    // Đồng bộ 219 sản phẩm thật từ window.QL_PRODUCTS vào Admin Store (dùng Delta + IndexedDB tránh đầy 5MB)
+    const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+    const curSync = Sec.readSyncedProductsSync ? Sec.readSyncedProductsSync(base, true) : { list: null, source: 'none' };
+    let storedProds = Array.isArray(curSync.list) ? curSync.list : [];
+
+    if (base.length && storedProds.length < 50 && localStorage.getItem('ql_products_idb_only') !== '1') {
+      const syncedProds = Sec.normalizeListForSide ? Sec.normalizeListForSide(
+        base.map(p => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          category: p.category,
+          brand: p.brand || 'Chính hãng',
+          price: p.price || 0,
+          oldPrice: p.oldPrice || 0,
+          listPrice: p.listPrice || p.oldPrice || 0,
+          stock: p.stock || 15,
+          status: (p.status === 'Ẩn' || p.status === 'Hết hàng' || p.status === 'Liên hệ') ? p.status : (p.price ? 'Còn hàng' : 'Liên hệ'),
+          image: p.image ? (p.image.startsWith('http') || p.image.startsWith('../') ? p.image : '../' + p.image) : '',
+          videoUrl: p.videoUrl || '',
+          specs: Array.isArray(p.specs) ? p.specs.join('\n') : (p.specs || ''),
+          specItems: Array.isArray(p.specItems) ? p.specItems : [],
+          short: p.short || [],
+          description: p.description || '',
+          descriptionHtml: p.descriptionHtml || '',
+          descImages: Array.isArray(p.descImages) ? p.descImages : [],
+          origin: p.origin || ''
+        })),
+        true
+      ) : [];
+      storedProds = syncedProds.length ? syncedProds : SEED_PRODUCTS;
+      _cachedProducts = storedProds;
+      if (Sec.syncProductsStorage) {
+        Sec.syncProductsStorage(storedProds, base, Date.now());
+      } else {
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(storedProds));
+      }
+    } else if (!storedProds.length && localStorage.getItem('ql_products_idb_only') !== '1') {
+      storedProds = SEED_PRODUCTS;
+      _cachedProducts = storedProds;
+      if (Sec.syncProductsStorage) Sec.syncProductsStorage(storedProds, base, Date.now());
+      else localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(storedProds));
+    } else {
+      _cachedProducts = storedProds;
+      // Nâng cấp tự động từ bản ql_products cũ (~1.1MB) sang bản Delta + IndexedDB để giải phóng ngay 1MB+
+      if (curSync.source === 'legacy-full' && Sec.syncProductsStorage) {
+        Sec.syncProductsStorage(storedProds, base, curSync.ts || Date.now());
+      }
     }
+    hydrateProductsFromIDB();
     if (!localStorage.getItem(STORAGE_KEYS.CUSTOMERS)) {
       localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(SEED_CUSTOMERS));
     }
@@ -1527,17 +1584,27 @@
       this.saveCustomers(customers);
     },
 
-    // PRODUCTS
+    // PRODUCTS (Kết hợp RAM + IndexedDB không giới hạn + Delta localStorage)
     getProducts() {
-      try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEYS.PRODUCTS)) || [];
-      } catch (e) {
-        return [];
-      }
+      return loadInitialProductsList();
     },
     saveProducts(products) {
+      const list = Array.isArray(products) ? products : [];
+      _cachedProducts = list;
+      const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+      if (Sec.syncProductsStorage) {
+        const res = Sec.syncProductsStorage(list, base, Date.now());
+        if (res.idbPromise && (res.lsMode === 'idb-only' || res.lsMode === 'idb-only-silent')) {
+          res.idbPromise.then((ok) => {
+            if (!ok) {
+              showToast('Lỗi bộ nhớ trình duyệt', 'Trình duyệt từ chối lưu IndexedDB và localStorage đã đầy. Hãy xuất file products.js để sao lưu!', 'danger');
+            }
+          });
+        }
+        return true;
+      }
       try {
-        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+        localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
         localStorage.setItem('ql_products_updated_at', String(Date.now()));
         return true;
       } catch (e) {

@@ -294,6 +294,298 @@
     try { localStorage.removeItem(guardKey(scope)); sessionStorage.removeItem(guardKey(scope)); } catch (e) { /* ignore */ }
   }
 
+  // =========================================================================
+  // INDEXEDDB UNLIMITED STORAGE + DELTA CATALOG SYNC (Tránh tràn 5MB localStorage)
+  // =========================================================================
+  var IDB_NAME = 'QuangLoiEcommerceDB';
+  var IDB_STORE = 'kv';
+  var _idbPromise = null;
+
+  function openIDB() {
+    if (_idbPromise) return _idbPromise;
+    if (typeof window.indexedDB === 'undefined') return Promise.resolve(null);
+    _idbPromise = new Promise(function (resolve) {
+      try {
+        var req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = function (e) {
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = function (e) { resolve(e.target.result); };
+        req.onerror = function () { _idbPromise = null; resolve(null); };
+      } catch (e) { _idbPromise = null; resolve(null); }
+    });
+    return _idbPromise;
+  }
+
+  var idb = {
+    get: function (key) {
+      return openIDB().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(IDB_STORE, 'readonly');
+            var req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+            req.onerror = function () { resolve(null); };
+          } catch (e) { resolve(null); }
+        });
+      });
+    },
+    set: function (key, val) {
+      return openIDB().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(val, key);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+            tx.onabort = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      });
+    },
+    del: function (key) {
+      return openIDB().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).delete(key);
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+          } catch (e) { resolve(false); }
+        });
+      });
+    }
+  };
+
+  function normImgPath(img, forAdmin) {
+    var s = String(img || '').trim();
+    if (!s) return forAdmin ? '../img/site/logo.png' : 'img/site/logo.png';
+    if (/^(https?:|data:|blob:|\/)/i.test(s)) return s;
+    if (forAdmin) return s.indexOf('../') === 0 ? s : '../' + s.replace(/^\.\//, '');
+    return s.replace(/^(\.\.\/)+/, '');
+  }
+
+  function normBaseStatus(p) {
+    if (!p) return 'Liên hệ';
+    if (p.status === 'Ẩn' || p.status === 'Hết hàng' || p.status === 'Liên hệ') return p.status;
+    return Number(p.price) > 0 ? 'Còn hàng' : 'Liên hệ';
+  }
+
+  function canonicalBaseProduct(p, forAdmin) {
+    var specsStr = Array.isArray(p.specs) ? p.specs.join('\n') : String(p.specs || '');
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name || '',
+      category: p.category || '',
+      brand: p.brand || 'Chính hãng',
+      price: Number(p.price) || 0,
+      oldPrice: Number(p.oldPrice) || 0,
+      listPrice: Number(p.listPrice || p.oldPrice) || 0,
+      stock: p.stock != null ? p.stock : 15,
+      status: normBaseStatus(p),
+      image: p.image ? normImgPath(p.image, forAdmin) : '',
+      videoUrl: p.videoUrl || '',
+      specs: specsStr,
+      specItems: Array.isArray(p.specItems) ? p.specItems : [],
+      short: Array.isArray(p.short) ? p.short : [],
+      description: p.description || '',
+      descriptionHtml: p.descriptionHtml || '',
+      descImages: Array.isArray(p.descImages) ? p.descImages : [],
+      origin: p.origin || ''
+    };
+  }
+
+  function prodContentSig(p) {
+    if (!p) return '';
+    var sp = Array.isArray(p.specs) ? p.specs.join('\n') : String(p.specs || '');
+    return JSON.stringify([
+      p.name || '',
+      p.category || '',
+      p.brand || '',
+      Number(p.price) || 0,
+      Number(p.oldPrice) || 0,
+      Number(p.stock != null ? p.stock : 15),
+      normBaseStatus(p),
+      String(p.image || '').replace(/^(\.\.\/)+/, ''),
+      sp,
+      Array.isArray(p.specItems) ? p.specItems : [],
+      p.description || '',
+      p.descriptionHtml || '',
+      p.catalogUrl || '',
+      p.catalogName || '',
+      p.promoText || '',
+      p.origin || '',
+      p.videoUrl || ''
+    ]);
+  }
+
+  function slimProductForLocalStorage(p) {
+    var clone = Object.assign({}, p);
+    var BIG = 28000;
+    if (typeof clone.image === 'string' && clone.image.indexOf('data:') === 0 && clone.image.length > BIG) {
+      clone.image = '';
+      clone._idbMedia = true;
+    }
+    if (typeof clone.catalogUrl === 'string' && clone.catalogUrl.indexOf('data:') === 0 && clone.catalogUrl.length > BIG) {
+      clone.catalogUrl = '';
+      clone._idbMedia = true;
+    }
+    if (typeof clone.descriptionHtml === 'string' && clone.descriptionHtml.indexOf('data:') !== -1 && clone.descriptionHtml.length > BIG) {
+      clone.descriptionHtml = clone.descriptionHtml.replace(/src=(["'])data:[^"']{28000,}["']/gi, 'src="" data-idb-deferred="1"');
+      clone._idbMedia = true;
+    }
+    if (Array.isArray(clone.specItems) && clone.specItems.length && typeof clone.specs === 'string' && clone.specs.length > 300) {
+      clone.specs = '';
+    }
+    return clone;
+  }
+
+  function buildProductsDelta(products, baseProducts, opts) {
+    opts = opts || {};
+    var baseMap = new Map();
+    (baseProducts || []).forEach(function (bp) {
+      baseMap.set(bp.id, prodContentSig(bp));
+    });
+    var order = [];
+    var items = [];
+    (products || []).forEach(function (p) {
+      if (!p || !p.id) return;
+      order.push(p.id);
+      var baseSig = baseMap.get(p.id);
+      if (!baseSig || prodContentSig(p) !== baseSig) {
+        items.push(opts.stripLargeMedia ? slimProductForLocalStorage(p) : p);
+      }
+    });
+    return {
+      v: 1,
+      ts: opts.ts || Date.now(),
+      hasIdbMedia: !!opts.stripLargeMedia,
+      order: order,
+      items: items
+    };
+  }
+
+  function mergeProductsDelta(baseProducts, delta, forAdmin) {
+    if (!delta || !Array.isArray(delta.order)) return null;
+    var baseMap = new Map();
+    (baseProducts || []).forEach(function (bp) {
+      baseMap.set(bp.id, canonicalBaseProduct(bp, forAdmin));
+    });
+    var itemMap = new Map();
+    (delta.items || []).forEach(function (it) {
+      if (!it || !it.id) return;
+      var copy = Object.assign({}, it);
+      if (copy.image) copy.image = normImgPath(copy.image, forAdmin);
+      if (!copy.specs && Array.isArray(copy.specItems) && copy.specItems.length) {
+        copy.specs = copy.specItems.map(function (s) {
+          return s.type === 'group' ? s.label : (s.label ? s.label + ': ' + s.valueText : s.valueText);
+        }).join('\n');
+      }
+      itemMap.set(copy.id, copy);
+    });
+    var out = [];
+    delta.order.forEach(function (id) {
+      var prod = itemMap.get(id) || baseMap.get(id);
+      if (prod) out.push(prod);
+    });
+    return out;
+  }
+
+  function trimLocalStorageBloat() {
+    try {
+      localStorage.removeItem('adminLoggedIn');
+      localStorage.removeItem('ql_auth_session');
+      localStorage.removeItem('ql_admin_cred_2026_v2');
+      var an = localStorage.getItem('ql_analytics');
+      if (an && an.length > 80000) localStorage.removeItem('ql_analytics');
+      var logsRaw = localStorage.getItem('ql_security_logs');
+      if (logsRaw && logsRaw.length > 20000) {
+        try {
+          var logs = JSON.parse(logsRaw);
+          if (Array.isArray(logs) && logs.length > 30) {
+            localStorage.setItem('ql_security_logs', JSON.stringify(logs.slice(0, 30)));
+          }
+        } catch (e) { localStorage.removeItem('ql_security_logs'); }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  function syncProductsStorage(products, baseProducts, ts) {
+    var stamp = Number(ts) || Date.now();
+    // 1. Lưu bản đầy đủ không giới hạn dung lượng vào IndexedDB
+    var idbPromise = idb.set('ql_products', { ts: stamp, products: products });
+
+    // 2. Xóa khóa ql_products phình to (~1.1MB) và lưu bản Delta gọn nhẹ vào localStorage
+    var lsMode = 'delta';
+    try {
+      localStorage.removeItem('ql_products');
+      localStorage.removeItem('ql_products_idb_only');
+    } catch (e) { /* ignore */ }
+
+    var delta = buildProductsDelta(products, baseProducts, { ts: stamp, stripLargeMedia: false });
+    try {
+      localStorage.setItem('ql_products_delta', JSON.stringify(delta));
+      localStorage.setItem('ql_products_updated_at', String(stamp));
+    } catch (e1) {
+      trimLocalStorageBloat();
+      try {
+        var slim = buildProductsDelta(products, baseProducts, { ts: stamp, stripLargeMedia: true });
+        localStorage.setItem('ql_products_delta', JSON.stringify(slim));
+        localStorage.setItem('ql_products_updated_at', String(stamp));
+        lsMode = 'delta-slim';
+      } catch (e2) {
+        try {
+          localStorage.removeItem('ql_products_delta');
+          localStorage.setItem('ql_products_idb_only', '1');
+          localStorage.setItem('ql_products_updated_at', String(stamp));
+          lsMode = 'idb-only';
+        } catch (e3) {
+          lsMode = 'idb-only-silent';
+        }
+      }
+    }
+    return { ts: stamp, lsMode: lsMode, idbPromise: idbPromise };
+  }
+
+  function readSyncedProductsSync(baseProducts, forAdmin) {
+    try {
+      var rawDelta = localStorage.getItem('ql_products_delta');
+      if (rawDelta) {
+        var delta = JSON.parse(rawDelta);
+        var merged = mergeProductsDelta(baseProducts, delta, forAdmin);
+        if (merged && merged.length) return { list: merged, ts: Number(delta.ts) || 0, hasIdbMedia: !!delta.hasIdbMedia, source: 'delta' };
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      var rawFull = localStorage.getItem('ql_products');
+      if (rawFull) {
+        var arr = JSON.parse(rawFull);
+        if (Array.isArray(arr) && arr.length) {
+          var normalized = arr.map(function (p) {
+            var copy = Object.assign({}, p);
+            if (copy.image) copy.image = normImgPath(copy.image, forAdmin);
+            return copy;
+          });
+          return { list: normalized, ts: Number(localStorage.getItem('ql_products_updated_at') || 0), hasIdbMedia: false, source: 'legacy-full' };
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return { list: null, ts: 0, hasIdbMedia: false, source: 'none' };
+  }
+
+  function normalizeListForSide(products, forAdmin) {
+    return (products || []).map(function (p) {
+      var copy = Object.assign({}, p);
+      if (copy.image) copy.image = normImgPath(copy.image, forAdmin);
+      return copy;
+    });
+  }
+
   window.QLSec = {
     escapeHTML: escapeHTML,
     escapeJS: escapeJS,
@@ -312,6 +604,13 @@
     guardCheck: guardCheck,
     guardFail: guardFail,
     guardReset: guardReset,
-    PBKDF2_ITER: PBKDF2_ITER
+    PBKDF2_ITER: PBKDF2_ITER,
+    idb: idb,
+    trimLocalStorageBloat: trimLocalStorageBloat,
+    buildProductsDelta: buildProductsDelta,
+    mergeProductsDelta: mergeProductsDelta,
+    syncProductsStorage: syncProductsStorage,
+    readSyncedProductsSync: readSyncedProductsSync,
+    normalizeListForSide: normalizeListForSide
   };
 })(window);

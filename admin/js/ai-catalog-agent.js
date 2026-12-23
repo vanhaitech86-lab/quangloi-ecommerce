@@ -403,16 +403,17 @@
 
       if (i === 1 || i === 2) {
         try {
-          const vp = page.getViewport({ scale: 1.35 });
+          const vp = page.getViewport({ scale: 1.25 });
           const canvas = document.createElement('canvas');
-          const maxW = i === 1 ? 760 : 680;
+          const maxW = i === 1 ? 500 : 440;
           const ratio = vp.width > maxW ? maxW / vp.width : 1;
           canvas.width = Math.round(vp.width * ratio);
           canvas.height = Math.round(vp.height * ratio);
-          const svp = page.getViewport({ scale: 1.35 * ratio });
+          const svp = page.getViewport({ scale: 1.25 * ratio });
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: svp }).promise;
-          let dUrl = canvas.toDataURL('image/jpeg', 0.82);
-          if (dUrl.length > 180000) dUrl = canvas.toDataURL('image/jpeg', 0.66);
+          let dUrl = canvas.toDataURL('image/jpeg', i === 1 ? 0.72 : 0.62);
+          const cap = i === 1 ? 60000 : 40000;
+          if (dUrl.length > cap) dUrl = canvas.toDataURL('image/jpeg', 0.50);
           if (i === 1) firstPageImg = dUrl;
           else secondPageImg = dUrl;
         } catch (e) { /* ignore render fail */ }
