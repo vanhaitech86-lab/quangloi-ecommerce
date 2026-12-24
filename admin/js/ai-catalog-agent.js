@@ -399,6 +399,7 @@
     let fullText = '';
     let firstPageImg = '';
     let secondPageImg = '';
+    const pdfImages = [];
 
     for (let i = 1; i <= total; i++) {
       const page = await doc.getPage(i);
@@ -419,25 +420,48 @@
       if (curLine.trim()) pageLines.push(curLine.trim());
       fullText += `\n--- Trang ${i} ---\n` + pageLines.join('\n');
 
-      if (i === 1 || i === 2) {
+      if (i <= 4) {
         try {
-          const vp = page.getViewport({ scale: 1.25 });
+          const vp = page.getViewport({ scale: 2.0 });
           const canvas = document.createElement('canvas');
-          const maxW = i === 1 ? 500 : 440;
+          const maxW = i === 1 ? 960 : 880;
           const ratio = vp.width > maxW ? maxW / vp.width : 1;
           canvas.width = Math.round(vp.width * ratio);
           canvas.height = Math.round(vp.height * ratio);
-          const svp = page.getViewport({ scale: 1.25 * ratio });
+          const svp = page.getViewport({ scale: 2.0 * ratio });
           await page.render({ canvasContext: canvas.getContext('2d'), viewport: svp }).promise;
-          let dUrl = canvas.toDataURL('image/jpeg', i === 1 ? 0.72 : 0.62);
-          const cap = i === 1 ? 60000 : 40000;
-          if (dUrl.length > cap) dUrl = canvas.toDataURL('image/jpeg', 0.50);
+          let dUrl = canvas.toDataURL('image/jpeg', 0.88);
+          if (dUrl.length > 220000) dUrl = canvas.toDataURL('image/jpeg', 0.78);
+          if (dUrl.length > 260000) dUrl = canvas.toDataURL('image/jpeg', 0.68);
+          pdfImages.push(dUrl);
           if (i === 1) firstPageImg = dUrl;
-          else secondPageImg = dUrl;
+          else if (i === 2) secondPageImg = dUrl;
+
+          // Nếu PDF chỉ có 1 hoặc 2 trang, tạo thêm ảnh cắt sắc nét vùng trên/dưới để luôn đạt tối thiểu 3 ảnh đẹp rõ ràng
+          if (doc.numPages <= 2 && i === 1 && canvas.height >= 500) {
+            const makeCrop = (sy, sh) => {
+              const c2 = document.createElement('canvas');
+              c2.width = canvas.width;
+              c2.height = Math.max(260, Math.round(sh));
+              const ctx2 = c2.getContext('2d');
+              ctx2.fillStyle = '#ffffff';
+              ctx2.fillRect(0, 0, c2.width, c2.height);
+              ctx2.drawImage(canvas, 0, Math.round(sy), canvas.width, Math.round(sh), 0, 0, c2.width, c2.height);
+              let out = c2.toDataURL('image/jpeg', 0.88);
+              if (out.length > 180000) out = c2.toDataURL('image/jpeg', 0.76);
+              return out;
+            };
+            if (doc.numPages === 1) {
+              pdfImages.push(makeCrop(0, canvas.height * 0.56));
+              pdfImages.push(makeCrop(canvas.height * 0.44, canvas.height * 0.56));
+            } else if (doc.numPages === 2) {
+              pdfImages.push(makeCrop(0, canvas.height * 0.58));
+            }
+          }
         } catch (e) { /* ignore render fail */ }
       }
     }
-    return { text: fullText.trim(), firstPageImg, secondPageImg, numPages: doc.numPages };
+    return { text: fullText.trim(), firstPageImg, secondPageImg, pdfImages, numPages: doc.numPages };
   }
 
   /* ==================== HTML EXTRACTOR (JSON-LD + OG + TABLES + DL + LISTS) ==================== */
@@ -782,20 +806,154 @@
       : 'Website nguồn chặn đọc tự động (CORS/Cloudflare)');
   }
 
-  /* ==================== UNIFORM QUẢNG LỢI FORMATTER (QL126 STANDARD) ==================== */
+  /* ==================== 19 THÔNG SỐ KỸ THUẬT CHUẨN QUẢNG LỢI ==================== */
+  const REQUIRED_19_SPECS = [
+    'Mã máy',
+    'Tốc độ in',
+    'Khổ giấy sao chụp',
+    'Thu nhỏ - Phóng to',
+    'Khay giấy vào',
+    'Khay tay',
+    'Khay giấy ra',
+    'Sao chụp liên tục',
+    'Chia bộ điện tử',
+    'Tự động xoay ảnh',
+    'Bộ nhớ tiêu chuẩn',
+    'Ổ cứng',
+    'Màn hình điều khiển',
+    'Bộ nạp và đảo mặt bản gốc tự động',
+    'Tự động đảo mặt bản sao',
+    'Ngôn ngữ in chuẩn',
+    'Độ phân giải',
+    'Tốc độ scan',
+    'Giao diện kết nối'
+  ];
+
+  function mapToCanonical19Label(rawLabel) {
+    const lk = normStr(rawLabel);
+    if (!lk) return '';
+    if (/^(ma may|model|ten san pham|ma san pham|model name)$/.test(lk) || /ma may|model name/.test(lk)) return 'Mã máy';
+    if (/toc do (scan|quet)|scan speed/.test(lk)) return 'Tốc độ scan';
+    if (/toc do|print speed|copy speed/.test(lk)) return 'Tốc độ in';
+    if (/kho giay|paper size|media size|kich thuoc giay/.test(lk)) return 'Khổ giấy sao chụp';
+    if (/thu nho|phong to|zoom|magnification/.test(lk)) return 'Thu nhỏ - Phóng to';
+    if (/khay (giay )?tay|khay da nang|bypass|multi.?purpose/.test(lk)) return 'Khay tay';
+    if (/khay giay ra|output capacity|paper output|khay ra/.test(lk)) return 'Khay giấy ra';
+    if (/khay giay vao|khay giay tieu chuan|khay giay chinh|paper capacity|paper input|standard paper|paper supply|khay nap giay/.test(lk)) return 'Khay giấy vào';
+    if (/sao chup lien tuc|continuous copy|multiple copy|so ban sao/.test(lk)) return 'Sao chụp liên tục';
+    if (/chia bo|electronic sort|collate|finishing/.test(lk)) return 'Chia bộ điện tử';
+    if (/xoay anh|image rotation|auto rotation|rotate/.test(lk)) return 'Tự động xoay ảnh';
+    if (/o cung|ssd|hdd|hard disk|storage/.test(lk)) return 'Ổ cứng';
+    if (/bo nho|ram|memory/.test(lk)) return 'Bộ nhớ tiêu chuẩn';
+    if (/man hinh|bang dieu khien|control panel|display|touchscreen/.test(lk)) return 'Màn hình điều khiển';
+    if (/ban goc|dadf|ardf|adf|document feeder|nap.*dao.*ban goc/.test(lk)) return 'Bộ nạp và đảo mặt bản gốc tự động';
+    if (/ban sao|duplex|in 2 mat|in hai mat|dao mat.*tu dong/.test(lk)) return 'Tự động đảo mặt bản sao';
+    if (/ngon ngu in|page description|pdl|emulation|pcl|postscript/.test(lk)) return 'Ngôn ngữ in chuẩn';
+    if (/do phan giai|resolution/.test(lk)) return 'Độ phân giải';
+    if (/giao dien|ket noi|interface|connectivity|cong ket noi|network/.test(lk)) return 'Giao diện kết nối';
+    return '';
+  }
+
+  function enforce19StandardSpecs(rawSpecItems, prodName) {
+    const valMap = new Map();
+    const extraRows = [];
+    (rawSpecItems || []).forEach(it => {
+      if (!it || it.type === 'group') return;
+      const val = String(it.valueText || '').trim();
+      if (!val || isJunkSpecPair(it.label, val)) return;
+      const canon = mapToCanonical19Label(it.label);
+      if (canon) {
+        if (!valMap.has(canon)) valMap.set(canon, val);
+      } else {
+        extraRows.push({ type: 'row', label: it.label, valueText: val });
+      }
+    });
+    if (!valMap.has('Mã máy') && prodName) {
+      valMap.set('Mã máy', prodName);
+    }
+    const ordered = [{ type: 'group', label: 'THÔNG SỐ KỸ THUẬT CHI TIẾT' }];
+    REQUIRED_19_SPECS.forEach(lbl => {
+      if (valMap.has(lbl)) {
+        ordered.push({ type: 'row', label: lbl, valueText: valMap.get(lbl) });
+      }
+    });
+    // Nếu tìm thấy thêm thông số phụ hữu ích (như Xuất xứ, Bảo hành) chỉ bổ sung tối đa 3 dòng cuối
+    const seen = new Set(ordered.map(x => normStr(x.label)));
+    extraRows.slice(0, 3).forEach(r => {
+      const k = normStr(r.label);
+      if (!seen.has(k)) {
+        seen.add(k);
+        ordered.push(r);
+      }
+    });
+    return ordered;
+  }
+
+  function collectGalleryImages(hints, similarProd, primaryImg) {
+    const pool = [];
+    const pushClean = (u) => {
+      const s = String(u || '').trim();
+      if (!s || isNoiseImageUrl(s)) return;
+      if (!pool.includes(s)) pool.push(s);
+    };
+    pushClean(primaryImg);
+    pushClean(hints.imageUrl);
+    if (Array.isArray(hints.images)) hints.images.forEach(pushClean);
+    if (Array.isArray(hints.pdfImages)) hints.pdfImages.forEach(pushClean);
+    pushClean(hints.pdfThumb);
+    pushClean(hints.pdfThumb2);
+    if (similarProd && similarProd.image) pushClean(similarProd.image);
+    // Nếu vẫn dưới 3 ảnh rõ ràng, bổ sung từ các ảnh khác của cùng hãng trong kho để không bị thiếu ảnh
+    if (pool.length < 3 && window.QLAdmin && window.QLAdmin.DataStore) {
+      const all = window.QLAdmin.DataStore.getProducts();
+      const brandK = normStr(hints.brand || '');
+      const catK = hints.category || '';
+      all.filter(p => p && p.image && (!catK || p.category === catK) && (!brandK || normStr(p.brand) === brandK))
+        .slice(0, 6)
+        .forEach(p => { if (pool.length < 3) pushClean(p.image); });
+    }
+    return pool.slice(0, 5);
+  }
+
+  /* ==================== UNIFORM QUẢNG LỢI FORMATTER (QL126 STANDARD + >=3 IMAGES) ==================== */
   function buildRichDescriptionHtml(data, imgUrl) {
     const parts = [];
     const prodName = data.name || 'Thiết bị văn phòng chính hãng';
     const upName = prodName.toUpperCase();
-    const banner = data.headline || `${upName} – VẬN HÀNH VƯỢT TRỘI VỚI KHẢ NĂNG TƯƠNG THÍCH CAO`;
+    const banner = data.headline || `${upName} – VẬN HÀNH VƯỢT TRỘI, HIỆU SUẤT CHUYÊN NGHIỆP`;
     parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:19px">${escapeHtml(banner)}</h3>`);
 
+    const gallery = [];
+    if (Array.isArray(data.galleryImages)) {
+      data.galleryImages.forEach(u => { if (u && !gallery.includes(u)) gallery.push(u); });
+    }
+    if (imgUrl && !gallery.includes(imgUrl)) gallery.unshift(imgUrl);
+    if (data.secondImageUrl && !gallery.includes(data.secondImageUrl)) gallery.push(data.secondImageUrl);
+
+    const img1 = gallery[0] || imgUrl || '';
+    const img2 = gallery[1] || img1;
+    const img3 = gallery[2] || img2 || img1;
+
+    const figHtml = (src, caption) => src
+      ? `<figure class="pd-desc-fig"><img src="${escapeHtml(src)}" alt="${escapeHtml(caption)}"><figcaption>${escapeHtml(caption)}</figcaption></figure>`
+      : '';
+
     const blocks = Array.isArray(data.descriptionSections) ? data.descriptionSections : [];
-    const secondImg = data.secondImageUrl || '';
+    const specMap = {};
+    (data.specItems || []).forEach(it => {
+      if (it && it.type !== 'group' && it.label && it.valueText) {
+        specMap[normStr(it.label)] = it.valueText;
+      }
+    });
 
     if (blocks.length) {
-      let insertedMain = false;
-      let insertedSecond = false;
+      let placed = 0;
+      const imgsToPlace = [
+        { src: img1, cap: `Tổng quan thiết kế ${prodName}` },
+        { src: img2, cap: `Khay giấy & hiệu suất vận hành ${prodName}` },
+        { src: img3, cap: `Chi tiết màn hình điều khiển & kết nối ${prodName}` }
+      ].filter(x => x.src);
+
       blocks.forEach((sec, idx) => {
         if (sec.heading) {
           parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(sec.heading)}</h3>`);
@@ -806,58 +964,58 @@
         if (Array.isArray(sec.bullets) && sec.bullets.length) {
           parts.push('<ul>' + sec.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('') + '</ul>');
         }
-        if (!insertedMain && idx === 0 && imgUrl) {
-          parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
-          insertedMain = true;
-        }
-        if (!insertedSecond && idx >= 2 && secondImg && secondImg !== imgUrl) {
-          parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Tính năng')}"><figcaption>Tổng quan tính năng ${escapeHtml(prodName)}</figcaption></figure>`);
-          insertedSecond = true;
+        if (placed < imgsToPlace.length && (idx === 0 || idx === 1 || idx === 2 || idx === blocks.length - 1)) {
+          parts.push(figHtml(imgsToPlace[placed].src, imgsToPlace[placed].cap));
+          placed++;
         }
       });
-      if (!insertedMain && imgUrl) {
-        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
+      while (placed < imgsToPlace.length) {
+        parts.push(figHtml(imgsToPlace[placed].src, imgsToPlace[placed].cap));
+        placed++;
       }
     } else {
       const catLabel = CAT_LABELS[data.category] || 'Thiết bị văn phòng';
-      const specMap = {};
-      (data.specItems || []).forEach(it => {
-        if (it && it.type !== 'group' && it.label && it.valueText) {
-          specMap[normStr(it.label)] = it.valueText;
-        }
-      });
-      const speedVal = specMap['toc do'] || specMap['toc do in'] || specMap['toc do in / sao chup'] || 'tốc độ cao, ổn định';
-      const resVal = specMap['do phan giai'] || 'sắc nét tiêu chuẩn hãng';
-      const paperVal = specMap['kho giay'] || specMap['kho giay ho tro'] || 'A3 / A4 linh hoạt';
-      const trayVal = specMap['khay giay tieu chuan'] || 'khay nạp giấy dung lượng lớn';
-      const memVal = specMap['bo nho ram'] || specMap['bo nho'] || 'cấu hình xử lý ổn định';
-      const connVal = specMap['chuan ket noi'] || specMap['ket noi'] || 'USB / Mạng LAN tiện lợi';
+      const speedVal = specMap['toc do in'] || specMap['toc do'] || 'tốc độ cao, ổn định';
+      const paperVal = specMap['kho giay sao chup'] || specMap['kho giay'] || 'A3 / A4 linh hoạt';
+      const zoomVal = specMap['thu nho - phong to'] || '25% – 400%';
+      const trayInVal = specMap['khay giay vao'] || 'khay nạp giấy dung lượng lớn';
+      const trayBypassVal = specMap['khay tay'] || 'khay tay đa năng tiện lợi';
+      const trayOutVal = specMap['khay giay ra'] || 'khay giấy ra sắp xếp gọn gàng';
+      const contCopyVal = specMap['sao chup lien tuc'] || 'sao chụp liên tục số lượng lớn';
+      const memVal = specMap['bo nho tieu chuan'] || 'bộ nhớ tiêu chuẩn dung lượng cao';
+      const hddVal = specMap['o cung'] || 'lưu trữ tài liệu tốc độ cao';
+      const panelVal = specMap['man hinh dieu khien'] || 'màn hình điều khiển trực quan, dễ thao tác';
+      const dadfVal = specMap['bo nap va dao mat ban goc tu dong'] || 'bộ nạp & đảo mặt bản gốc tự động';
+      const duplexVal = specMap['tu dong dao mat ban sao'] || 'tự động đảo mặt bản sao (Duplex)';
+      const pdlVal = specMap['ngon ngu in chuan'] || 'hỗ trợ ngôn ngữ in tiêu chuẩn doanh nghiệp';
+      const resVal = specMap['do phan giai'] || 'độ phân giải sắc nét tiêu chuẩn hãng';
+      const scanVal = specMap['toc do scan'] || 'quét tài liệu 2 mặt tốc độ cao';
+      const connVal = specMap['giao dien ket noi'] || 'USB / Mạng LAN tốc độ cao';
 
       const brandDisplay = (data.brand && normStr(data.brand) !== 'chinh hang' && normStr(data.brand) !== 'quang loi') ? data.brand : '';
       const brandIntro = brandDisplay ? ` chính hãng <b>${escapeHtml(brandDisplay)}</b>` : ' chính hãng chất lượng cao';
-      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">${escapeHtml(prodName)} – Thiết kế hiện đại, dễ dàng thiết lập</h3>`);
-      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())}${brandIntro}, được thiết kế tối ưu cho môi trường làm việc chuyên nghiệp tại các cơ quan Nhà nước, tập đoàn, trường học và doanh nghiệp hiện đại.</p>`);
-      if (imgUrl) {
-        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(prodName)}"><figcaption>${escapeHtml(prodName)}</figcaption></figure>`);
+
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">1. Tổng quan thiết kế &amp; khả năng đáp ứng văn phòng của ${escapeHtml(prodName)}</h3>`);
+      parts.push(`<p><b>${escapeHtml(prodName)}</b> là dòng ${escapeHtml(catLabel.toLowerCase())}${brandIntro}, được thiết kế chuyên biệt cho các cơ quan Nhà nước, tập đoàn, trường học và doanh nghiệp có nhu cầu in ấn – sao chụp chuyên nghiệp. Máy sở hữu <b>${escapeHtml(panelVal)}</b> giúp người dùng thao tác nhanh chóng, tiết kiệm thời gian và tối ưu quy trình làm việc hàng ngày.</p>`);
+      parts.push(figHtml(img1, `Hình ảnh tổng quan ${prodName}`));
+
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">2. Hiệu suất in ấn, sao chụp &amp; hệ thống khay giấy chuyên nghiệp</h3>`);
+      parts.push(`<p>Sở hữu <b>tốc độ in ${escapeHtml(speedVal)}</b> trên khổ giấy <b>${escapeHtml(paperVal)}</b> cùng khả năng <b>thu nhỏ - phóng to ${escapeHtml(zoomVal)}</b>, <b>${escapeHtml(prodName)}</b> xử lý mượt mà mọi khối lượng tài liệu lớn mà vẫn đảm bảo độ ổn định bền bỉ.</p>`);
+      parts.push('<ul>' + [
+        `Hệ thống nạp giấy mạnh mẽ: Khay giấy vào ${trayInVal}, kết hợp khay tay ${trayBypassVal} và khay giấy ra ${trayOutVal}.`,
+        `Hỗ trợ sao chụp liên tục (${contCopyVal}), tính năng tự động đảo mặt bản sao (${duplexVal}) giúp tiết kiệm 50% chi phí giấy.`,
+        `Tích hợp ${dadfVal}, hỗ trợ chia bộ điện tử và tự động xoay ảnh giúp đóng tập tài liệu khoa học, không cần sắp xếp thủ công.`
+      ].map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
+      parts.push(figHtml(img2, `Thiết kế khay giấy & vận hành mạnh mẽ trên ${prodName}`));
+
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">3. Cấu hình phần cứng, tốc độ Scan &amp; chuẩn kết nối linh hoạt</h3>`);
+      parts.push(`<p>Trang bị <b>bộ nhớ tiêu chuẩn ${escapeHtml(memVal)}</b>, <b>ổ cứng ${escapeHtml(hddVal)}</b> và hỗ trợ <b>ngôn ngữ in chuẩn ${escapeHtml(pdlVal)}</b>, máy cho khả năng xử lý đồng thời nhiều lệnh in phức tạp từ nhiều phòng ban. Bản in đạt <b>độ phân giải ${escapeHtml(resVal)}</b> rõ nét từng ký tự, đồng thời <b>tốc độ scan ${escapeHtml(scanVal)}</b> qua <b>giao diện kết nối ${escapeHtml(connVal)}</b> giúp số hóa hồ sơ cực nhanh.</p>`);
+      if (Array.isArray(data.highlights) && data.highlights.length >= 2) {
+        parts.push('<ul>' + data.highlights.slice(0, 5).map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
       }
+      parts.push(figHtml(img3, `Chi tiết công nghệ hình ảnh & kết nối của ${prodName}`));
 
-      const featBullets = (Array.isArray(data.highlights) && data.highlights.length >= 2)
-        ? data.highlights.slice(0, 6)
-        : [
-            `Tốc độ xử lý ấn tượng: ${speedVal}, hỗ trợ khổ giấy ${paperVal}.`,
-            `Hệ thống nạp giấy chuyên nghiệp với ${trayVal}, hạn chế tối đa kẹt giấy.`,
-            `Cấu hình mạnh mẽ (${memVal}), hỗ trợ kết nối ${connVal}.`,
-            `Độ phân giải ${resVal}, cho bản in văn bản và bảng biểu sắc nét đồng đều.`
-          ];
-      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Hiệu suất vượt trội &amp; Chất lượng hình ảnh sắc nét</h3>`);
-      parts.push(`<p>Trang bị công nghệ xử lý hình ảnh tiên tiến${brandDisplay ? ` của <b>${escapeHtml(brandDisplay)}</b>` : ''}, <b>${escapeHtml(prodName)}</b> mang lại tốc độ vận hành nhanh chóng, tiết kiệm điện năng và tối ưu chi phí trên từng bản in.</p>`);
-      parts.push('<ul>' + featBullets.map(h => `<li>${escapeHtml(h)}</li>`).join('') + '</ul>');
-
-      if (secondImg && secondImg !== imgUrl) {
-        parts.push(`<figure class="pd-desc-fig"><img src="${escapeHtml(secondImg)}" alt="${escapeHtml(prodName + ' - Tổng quan')}"><figcaption>Chi tiết ${escapeHtml(prodName)}</figcaption></figure>`);
-      }
-
-      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">Cam kết chính hãng tại Tổng Đại Lý Quảng Lợi</h3>`);
+      parts.push(`<h3 style="text-align:center;color:#2563EB;font-size:16px">4. Cam kết chính hãng &amp; dịch vụ hậu mãi tại Tổng Đại Lý Quảng Lợi</h3>`);
       parts.push(`<p>Quý khách mua <b>${escapeHtml(prodName)}</b> tại <b>Công ty TNHH Thương mại và Dịch vụ Quảng Lợi</b> được đảm bảo 100% hàng chính hãng đầy đủ chứng từ CO/CQ, hóa đơn GTGT (VAT), miễn phí giao lắp đặt &amp; hướng dẫn vận hành tận nơi tại Hà Nội, bảo hành chính hãng 12 tháng. Hotline tư vấn kỹ thuật &amp; báo giá dự án: <b>0913 524 260 · 0977277516 · 0987782626 · 0345887622</b>.</p>`);
     }
     return parts.join('');
@@ -905,25 +1063,25 @@
     }
 
     const standardProbes = [
-      ['Loại máy', /(?:^|\n)\s*[-•*]?\s*(?:loại máy|dòng máy|type|machine type)[^\n:]{0,20}[:：]\s*([^\n]{4,95})/i],
-      ['Chức năng chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:chức năng chuẩn|chức năng chính|chức năng|functions)[^\n:]{0,18}[:：]\s*([^\n]{4,110})/i],
-      ['Tốc độ', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ\s*(?:in|copy|sao chụp|quét)?|print speed|copy speed)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
-      ['Khổ giấy', /(?:^|\n)\s*[-•*]?\s*(?:khổ giấy|kích thước giấy|paper size|media size)[^\n:]{0,18}[:：]\s*([^\n]{2,95})/i],
-      ['Bộ nhớ ram', /(?:^|\n)\s*[-•*]?\s*(?:bộ nhớ(?:\s*ram)?|memory|ram|ổ cứng|ssd|hdd)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
-      ['Khay giấy tiêu chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy tiêu chuẩn|khay giấy chính|khay chính|paper capacity|standard paper)[^\n:]{0,22}[:：]\s*([^\n]{3,95})/i],
-      ['Khay giấy tay', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy tay|khay đa năng|bypass|multi-purpose)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
+      ['Mã máy', /(?:^|\n)\s*[-•*]?\s*(?:mã máy|model(?:\s*name)?|mã sản phẩm)[^\n:]{0,18}[:：]\s*([^\n]{2,85})/i],
+      ['Tốc độ in', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ\s*(?:in|copy|sao chụp)?|print speed|copy speed)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
+      ['Khổ giấy sao chụp', /(?:^|\n)\s*[-•*]?\s*(?:khổ giấy(?:\s*sao chụp|\s*hỗ trợ)?|kích thước giấy|paper size|media size)[^\n:]{0,18}[:：]\s*([^\n]{2,95})/i],
+      ['Thu nhỏ - Phóng to', /(?:^|\n)\s*[-•*]?\s*(?:thu nhỏ\s*[-–]\s*phóng to|phóng to(?:\s*[-–]\s*thu nhỏ)?|zoom|magnification)[^\n:]{0,18}[:：]\s*([^\n]{4,70})/i],
+      ['Khay giấy vào', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy vào|khay giấy tiêu chuẩn|khay giấy chính|khay chính|paper capacity|paper input|standard paper)[^\n:]{0,22}[:：]\s*([^\n]{3,110})/i],
+      ['Khay tay', /(?:^|\n)\s*[-•*]?\s*(?:khay(?:\s*giấy)?\s*tay|khay đa năng|bypass|multi-purpose)[^\n:]{0,22}[:：]\s*([^\n]{2,95})/i],
+      ['Khay giấy ra', /(?:^|\n)\s*[-•*]?\s*(?:khay giấy ra|khay ra|output capacity|paper output)[^\n:]{0,22}[:：]\s*([^\n]{2,95})/i],
+      ['Sao chụp liên tục', /(?:^|\n)\s*[-•*]?\s*(?:sao chụp liên tục|continuous copy|multiple copy|số bản sao)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
+      ['Chia bộ điện tử', /(?:^|\n)\s*[-•*]?\s*(?:chia bộ điện tử|chia bộ|electronic sort|collate)[^\n:]{0,22}[:：]\s*([^\n]{2,95})/i],
+      ['Tự động xoay ảnh', /(?:^|\n)\s*[-•*]?\s*(?:tự động xoay ảnh|xoay ảnh|image rotation|auto rotation)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
+      ['Bộ nhớ tiêu chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:bộ nhớ(?:\s*tiêu chuẩn|\s*ram)?|memory|ram)[^\n:]{0,18}[:：]\s*([^\n]{2,95})/i],
+      ['Ổ cứng', /(?:^|\n)\s*[-•*]?\s*(?:ổ cứng|ssd|hdd|hard disk|storage)[^\n:]{0,18}[:：]\s*([^\n]{2,95})/i],
+      ['Màn hình điều khiển', /(?:^|\n)\s*[-•*]?\s*(?:màn hình(?:\s*điều khiển)?|bảng điều khiển|control panel|display)[^\n:]{0,22}[:：]\s*([^\n]{3,120})/i],
+      ['Bộ nạp và đảo mặt bản gốc tự động', /(?:^|\n)\s*[-•*]?\s*(?:bộ nạp(?:\s*và đảo mặt bản gốc(?:\s*tự động)?)?|dadf|ardf|adf|nạp bản gốc)[^\n:]{0,24}[:：]\s*([^\n]{2,110})/i],
+      ['Tự động đảo mặt bản sao', /(?:^|\n)\s*[-•*]?\s*(?:tự động đảo mặt bản sao|bộ đảo bản sao|duplex|in 2 mặt|in hai mặt)[^\n:]{0,22}[:：]\s*([^\n]{2,95})/i],
+      ['Ngôn ngữ in chuẩn', /(?:^|\n)\s*[-•*]?\s*(?:ngôn ngữ in(?:\s*chuẩn)?|ngôn ngữ mô tả trang|pdl|page description|emulation)[^\n:]{0,22}[:：]\s*([^\n]{3,115})/i],
       ['Độ phân giải', /(?:^|\n)\s*[-•*]?\s*(?:độ phân giải|resolution)[^\n:]{0,18}[:：]\s*([^\n]{4,95})/i],
-      ['Phóng to – thu nhỏ', /(?:^|\n)\s*[-•*]?\s*(?:phóng to(?:\s*[-–]\s*thu nhỏ)?|zoom|magnification)[^\n:]{0,18}[:：]\s*([^\n]{4,70})/i],
-      ['Bộ nạp và đảo mặt bản gốc', /(?:^|\n)\s*[-•*]?\s*(?:dadf|ardf|bộ nạp(?:\s*và đảo mặt bản gốc)?|nạp bản gốc)[^\n:]{0,22}[:：]\s*([^\n]{3,100})/i],
-      ['Bộ đảo bản sao', /(?:^|\n)\s*[-•*]?\s*(?:duplex|bộ đảo bản sao|in 2 mặt|in hai mặt)[^\n:]{0,22}[:：]\s*([^\n]{2,90})/i],
-      ['Chức năng in', /(?:^|\n)\s*[-•*]?\s*(?:chức năng in|in qua mạng|ngôn ngữ in|ngôn ngữ mô tả trang|pdl)[^\n:]{0,22}[:：]\s*([^\n]{4,110})/i],
-      ['Chức năng scan', /(?:^|\n)\s*[-•*]?\s*(?:chức năng scan|scan màu|quét màu|scan to)[^\n:]{0,22}[:：]\s*([^\n]{4,110})/i],
-      ['Tốc độ scan', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ scan|tốc độ quét|scan speed)[^\n:]{0,18}[:：]\s*([^\n]{4,90})/i],
-      ['Chuẩn kết nối', /(?:^|\n)\s*[-•*]?\s*(?:chuẩn kết nối|kết nối giao diện|cổng kết nối|kết nối|interface)[^\n:]{0,22}[:：]\s*([^\n]{4,115})/i],
-      ['Chức năng đặc biệt', /(?:^|\n)\s*[-•*]?\s*(?:màn hình|bảng điều khiển|chức năng đặc biệt)[^\n:]{0,22}[:：]\s*([^\n]{4,125})/i],
-      ['Kích thước & Trọng lượng', /(?:^|\n)\s*[-•*]?\s*(?:kích thước|dimensions|trọng lượng|weight)[^\n:]{0,22}[:：]\s*([^\n]{5,115})/i],
-      ['Sử dụng mực', /(?:^|\n)\s*[-•*]?\s*(?:sử dụng mực|hộp mực|mực in|toner|cartridge)[^\n:]{0,22}[:：]\s*([^\n]{3,95})/i],
-      ['Xuất xứ', /(?:^|\n)\s*[-•*]?\s*(?:xuất xứ|origin|made in|sản xuất tại)[^\n:]{0,18}[:：]\s*([^\n]{3,75})/i]
+      ['Tốc độ scan', /(?:^|\n)\s*[-•*]?\s*(?:tốc độ scan|tốc độ quét|scan speed)[^\n:]{0,18}[:：]\s*([^\n]{3,95})/i],
+      ['Giao diện kết nối', /(?:^|\n)\s*[-•*]?\s*(?:giao diện kết nối|chuẩn kết nối|kết nối giao diện|cổng kết nối|kết nối|interface)[^\n:]{0,22}[:：]\s*([^\n]{3,120})/i]
     ];
 
     const cleanSpecVal = (v) => {
@@ -942,23 +1100,15 @@
     };
 
     const probedMap = new Map();
-    probedMap.set('Tên sản phẩm', name);
+    probedMap.set('Mã máy', name);
 
-    // 1. Prefer structured table/list specs first (exact labels without free-text regex misfires)
+    // 1. Prefer structured table/list specs first mapped to the exact 19 required spec labels
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
         const cleanV = cleanSpecVal(row.valueText);
         if (!cleanV || isJunkSpecPair(row.label, cleanV)) return;
-        const lk = normStr(row.label);
-        if (!probedMap.has('Tốc độ') && /toc do(?! scan| quet)/.test(lk)) probedMap.set('Tốc độ', cleanV);
-        else if (!probedMap.has('Tốc độ scan') && /toc do (scan|quet)/.test(lk)) probedMap.set('Tốc độ scan', cleanV);
-        else if (!probedMap.has('Khổ giấy') && /kho giay|paper size/.test(lk)) probedMap.set('Khổ giấy', cleanV);
-        else if (!probedMap.has('Độ phân giải') && /do phan giai|resolution/.test(lk)) probedMap.set('Độ phân giải', cleanV);
-        else if (!probedMap.has('Bộ đảo bản sao') && /duplex|dao ban sao|in 2 mat|in hai mat/.test(lk)) probedMap.set('Bộ đảo bản sao', cleanV);
-        else if (!probedMap.has('Chuẩn kết nối') && /ket noi|interface/.test(lk)) probedMap.set('Chuẩn kết nối', cleanV);
-        else if (!probedMap.has('Bộ nhớ ram') && /bo nho|ram|memory/.test(lk)) probedMap.set('Bộ nhớ ram', cleanV);
-        else if (!probedMap.has('Chức năng chuẩn') && /chuc nang/.test(lk)) probedMap.set('Chức năng chuẩn', cleanV);
-        else if (!probedMap.has('Xuất xứ') && /xuat xu|origin/.test(lk)) probedMap.set('Xuất xứ', cleanV);
+        const canon = mapToCanonical19Label(row.label);
+        if (canon && !probedMap.has(canon)) probedMap.set(canon, cleanV);
       });
     }
 
@@ -970,33 +1120,22 @@
       if (v && !isJunkSpecPair(lbl, v)) probedMap.set(lbl, v);
     });
 
-    if (!probedMap.has('Loại máy')) probedMap.set('Loại máy', (CAT_LABELS[category] || 'Thiết bị văn phòng') + ' chính hãng ' + brand);
-    if (!probedMap.has('Bảo hành')) probedMap.set('Bảo hành', '12 tháng chính hãng tại Quảng Lợi');
-
-    const specItems = [{ type: 'group', label: 'THÔNG SỐ KỸ THUẬT CHI TIẾT' }];
-    const seenLbl = new Set();
-
+    const rawSpecItems = [];
     probedMap.forEach((val, lbl) => {
-      const k = normStr(lbl);
-      if (val && !seenLbl.has(k)) {
-        seenLbl.add(k);
-        specItems.push({ type: 'row', label: lbl, valueText: val });
-      }
+      if (val) rawSpecItems.push({ type: 'row', label: lbl, valueText: val });
     });
 
     if (Array.isArray(hints.tableSpecs) && hints.tableSpecs.length) {
       hints.tableSpecs.forEach(row => {
         const cleanV = cleanSpecVal(row.valueText);
-        const k = normStr(row.label);
-        if (k && cleanV && !seenLbl.has(k) && !isJunkSpecPair(row.label, cleanV)) {
-          seenLbl.add(k);
-          specItems.push({ type: 'row', label: row.label, valueText: cleanV });
+        if (cleanV && !isJunkSpecPair(row.label, cleanV)) {
+          rawSpecItems.push({ type: 'row', label: row.label, valueText: cleanV });
         }
       });
     }
 
     lines.forEach(line => {
-      if (specItems.length >= 22 || /^---\s*Trang/i.test(line)) return;
+      if (rawSpecItems.length >= 36 || /^---\s*Trang/i.test(line)) return;
       if (/^(?:\*\s*\d+|[†‡]|ghi\s*chú|chú\s*thích|lưu\s*ý)\b/i.test(line)) return;
       const ci = line.indexOf(':');
       if (ci > 1 && ci < 44 && line.length - ci > 2 && !/^https?$/i.test(line.slice(0, ci))) {
@@ -1004,29 +1143,24 @@
         if (/\*\s*\d+|^[*\d•\-.,()\s]+$/.test(rawLbl)) return;
         const lbl = rawLbl.replace(/[*_`#>-]+/g, '').trim();
         const val = cleanSpecVal(line.slice(ci + 1));
-        const k = normStr(lbl);
-        if (val && val.length < 260 && !seenLbl.has(k) && !isJunkSpecPair(lbl, val)) {
-          seenLbl.add(k);
-          specItems.push({ type: 'row', label: lbl, valueText: val });
+        if (val && val.length < 260 && !isJunkSpecPair(lbl, val)) {
+          rawSpecItems.push({ type: 'row', label: lbl, valueText: val });
         }
       }
     });
 
-    // If still very few specs and a matching model exists in catalog, enrich with its specs
-    if (specItems.length <= 5 && similarProd && similarProd.specs) {
+    if (rawSpecItems.length <= 5 && similarProd && similarProd.specs) {
       const simLines = Array.isArray(similarProd.specs) ? similarProd.specs : String(similarProd.specs).split(/\r?\n/);
       simLines.forEach(l => {
         const ci = String(l).indexOf(':');
         if (ci > 1 && ci < 45) {
           const lbl = l.slice(0, ci).trim(), val = cleanSpecVal(l.slice(ci + 1));
-          const k = normStr(lbl);
-          if (val && !seenLbl.has(k) && !isJunkSpecPair(lbl, val)) {
-            seenLbl.add(k);
-            specItems.push({ type: 'row', label: lbl, valueText: val });
-          }
+          if (val && !isJunkSpecPair(lbl, val)) rawSpecItems.push({ type: 'row', label: lbl, valueText: val });
         }
       });
     }
+
+    const specItems = enforce19StandardSpecs(rawSpecItems, name);
 
     const highlights = [];
     if (hints.metaDesc && hints.metaDesc.length >= 25 && !isNoiseTextLine(hints.metaDesc)) {
@@ -1045,16 +1179,10 @@
         .forEach(x => highlights.push(`${x.label}: ${x.valueText}`));
     }
 
-    const validHintsImg = (hints.imageUrl && !isNoiseImageUrl(hints.imageUrl)) ? hints.imageUrl : '';
-    const imgUrl = validHintsImg
-      || (Array.isArray(hints.images) && hints.images[0])
-      || hints.pdfThumb
-      || (similarProd && similarProd.image)
-      || '';
-    const secondImg = (Array.isArray(hints.images) && hints.images[1])
-      || hints.pdfThumb2
-      || '';
-    const origin = probedMap.get('Xuất xứ') || (similarProd && similarProd.origin) || '';
+    const galleryImages = collectGalleryImages(hints, similarProd, '');
+    const imgUrl = galleryImages[0] || '';
+    const secondImg = galleryImages[1] || '';
+    const origin = (similarProd && similarProd.origin) || '';
 
     const data = {
       name,
@@ -1067,6 +1195,7 @@
       highlights,
       imageUrl: imgUrl,
       secondImageUrl: secondImg,
+      galleryImages,
       promoText: [
         'Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy',
         'Miễn phí giao hàng, lắp đặt & cài đặt in/scan mạng nội thành Hà Nội',
@@ -1096,41 +1225,36 @@
       '  "oldPrice": 0,',
       '  "headline": "Tiêu đề nổi bật in hoa kiểu: MÁY PHOTOCOPY [TÊN MÁY] SỬ DỤNG VƯỢT TRỘI VỚI KHẢ NĂNG TƯƠNG THÍCH CAO",',
       '  "specItems": [',
-      '    {"type": "group", "label": "THÔNG SỐ CHUNG"},',
-      '    {"type": "row", "label": "Tên sản phẩm", "valueText": "..."},',
-      '    {"type": "row", "label": "Loại máy", "valueText": "..."},',
-      '    {"type": "row", "label": "Chức năng chuẩn", "valueText": "..."},',
-      '    {"type": "row", "label": "Tốc độ", "valueText": "..."},',
-      '    {"type": "row", "label": "Khổ giấy", "valueText": "..."},',
-      '    {"type": "row", "label": "Bộ nhớ ram", "valueText": "..."},',
-      '    {"type": "row", "label": "Khay giấy tiêu chuẩn", "valueText": "..."},',
-      '    {"type": "row", "label": "Khay giấy tay", "valueText": "..."},',
+      '    {"type": "group", "label": "THÔNG SỐ KỸ THUẬT CHI TIẾT"},',
+      '    {"type": "row", "label": "Mã máy", "valueText": "..."},',
+      '    {"type": "row", "label": "Tốc độ in", "valueText": "..."},',
+      '    {"type": "row", "label": "Khổ giấy sao chụp", "valueText": "..."},',
+      '    {"type": "row", "label": "Thu nhỏ - Phóng to", "valueText": "..."},',
+      '    {"type": "row", "label": "Khay giấy vào", "valueText": "..."},',
+      '    {"type": "row", "label": "Khay tay", "valueText": "..."},',
+      '    {"type": "row", "label": "Khay giấy ra", "valueText": "..."},',
+      '    {"type": "row", "label": "Sao chụp liên tục", "valueText": "..."},',
+      '    {"type": "row", "label": "Chia bộ điện tử", "valueText": "..."},',
+      '    {"type": "row", "label": "Tự động xoay ảnh", "valueText": "..."},',
+      '    {"type": "row", "label": "Bộ nhớ tiêu chuẩn", "valueText": "..."},',
+      '    {"type": "row", "label": "Ổ cứng", "valueText": "..."},',
+      '    {"type": "row", "label": "Màn hình điều khiển", "valueText": "..."},',
+      '    {"type": "row", "label": "Bộ nạp và đảo mặt bản gốc tự động", "valueText": "..."},',
+      '    {"type": "row", "label": "Tự động đảo mặt bản sao", "valueText": "..."},',
+      '    {"type": "row", "label": "Ngôn ngữ in chuẩn", "valueText": "..."},',
       '    {"type": "row", "label": "Độ phân giải", "valueText": "..."},',
-      '    {"type": "row", "label": "Phóng to – thu nhỏ", "valueText": "..."},',
-      '    {"type": "row", "label": "Bộ nạp và đảo mặt bản gốc", "valueText": "..."},',
-      '    {"type": "row", "label": "Bộ đảo bản sao", "valueText": "..."},',
-      '    {"type": "row", "label": "Chức năng in", "valueText": "..."},',
-      '    {"type": "row", "label": "Chức năng scan", "valueText": "..."},',
       '    {"type": "row", "label": "Tốc độ scan", "valueText": "..."},',
-      '    {"type": "row", "label": "Chuẩn kết nối", "valueText": "..."},',
-      '    {"type": "row", "label": "Chức năng đặc biệt", "valueText": "..."},',
-      '    {"type": "row", "label": "Kích thước & Trọng lượng", "valueText": "..."},',
-      '    {"type": "row", "label": "Sử dụng mực", "valueText": "..."},',
-      '    {"type": "row", "label": "Xuất xứ", "valueText": "..."},',
-      '    {"type": "row", "label": "Bảo hành", "valueText": "12 tháng (theo tiêu chuẩn NSX)"},',
-      '    {"type": "group", "label": "IN"},',
-      '    {"type": "group", "label": "COPY"},',
-      '    {"type": "group", "label": "QUÉT (SCAN)"}',
+      '    {"type": "row", "label": "Giao diện kết nối", "valueText": "..."}',
       '  ],',
       '  "descriptionSections": [',
-      '    {"heading": "Thiết kế nhỏ gọn, hiện đại & dễ dàng thiết lập", "text": "Mô tả kiểu dáng, kích thước, khay giấy...", "bullets": ["Ưu điểm 1", "Ưu điểm 2"]},',
-      '    {"heading": "Chất lượng hình ảnh vượt trội & bản in sắc nét", "text": "Phân tích độ phân giải, công nghệ in/mực...", "bullets": ["Ưu điểm 1", "Ưu điểm 2"]},',
-      '    {"heading": "Khởi động nhanh & hiệu suất vận hành cao", "text": "Tốc độ in/scan 2 mặt, nạp giấy tự động...", "bullets": ["Hiệu suất 1", "Hiệu suất 2"]},',
-      '    {"heading": "Kết nối thông minh & cam kết chính hãng tại Quảng Lợi", "text": "Kết nối LAN/Wi-Fi, bảo mật và cam kết CO/CQ, VAT, bảo hành 12 tháng tại Quảng Lợi.", "bullets": []}',
+      '    {"heading": "1. Tổng quan thiết kế hiện đại & dễ dàng vận hành", "text": "Viết chi tiết 3-5 câu về kiểu dáng, màn hình điều khiển, đối tượng doanh nghiệp phù hợp...", "bullets": ["Ưu điểm thiết kế 1", "Ưu điểm thiết kế 2", "Ưu điểm thiết kế 3"]},',
+      '    {"heading": "2. Hiệu suất in ấn, sao chụp & hệ thống khay giấy chuyên nghiệp", "text": "Phân tích chi tiết tốc độ in, khổ giấy, khay giấy vào/tay/ra, sao chụp liên tục, chia bộ điện tử, tự động xoay ảnh & đảo mặt...", "bullets": ["Hiệu suất 1", "Hiệu suất 2", "Hiệu suất 3"]},',
+      '    {"heading": "3. Cấu hình bộ nhớ, tốc độ scan & kết nối thông minh", "text": "Phân tích bộ nhớ tiêu chuẩn, ổ cứng, ngôn ngữ in chuẩn, độ phân giải, tốc độ scan và giao diện kết nối...", "bullets": ["Công nghệ 1", "Công nghệ 2", "Công nghệ 3"]},',
+      '    {"heading": "4. Cam kết chính hãng & hậu mãi tại Tổng Đại Lý Quảng Lợi", "text": "Cam kết hàng chính hãng CO/CQ, hóa đơn VAT, miễn phí giao lắp Hà Nội và bảo hành 12 tháng tại Công ty TNHH TM & DV Quảng Lợi.", "bullets": []}',
       '  ],',
       '  "promoText": ["Giảm ngay 3-5% vật tư mực in chính hãng khi mua kèm máy", "Miễn phí giao hàng, lắp đặt nội thành Hà Nội", "Bảo hành chính hãng 12 tháng, đầy đủ CO/CQ & VAT"]',
       '}',
-      'Lưu ý: Chỉ đưa vào các hạng mục phù hợp với loại thiết bị, không bịa đặt thông số sai sự thật, TUYỆT ĐỐI KHÔNG đưa các dòng chú thích chân trang PDF (*1, *2, *3, B5. *3, Ghi chú, Chuẩn, Lưu ý) thành hàng thông số kỹ thuật.',
+      'Lưu ý BẮT BUỘC: Giữ ĐÚNG TÊN 19 hạng mục thông số kỹ thuật như trên (chỉ bỏ hạng mục nào tài liệu hoàn toàn không có thông tin), không bịa đặt thông số sai sự thật, TUYỆT ĐỐI KHÔNG đưa các dòng chú thích chân trang PDF (*1, *2, *3, B5. *3, Ghi chú, Chuẩn, Lưu ý) thành hàng thông số kỹ thuật. Phần mô tả viết thật chi tiết, chuyên nghiệp bằng tiếng Việt.',
       hints.name ? ('Gợi ý tên sản phẩm: ' + hints.name) : '',
       hints.brand ? ('Gợi ý hãng: ' + hints.brand) : '',
       hints.category ? ('Gợi ý danh mục: ' + hints.category) : ''
@@ -1159,13 +1283,14 @@
     parsed.brand = parsed.brand || hints.brand || detectBrand(parsed.name || '', 'Chính hãng');
     const simProd = findSimilarCatalogProduct(parsed.name, parsed.brand, parsed.category);
     if (Array.isArray(parsed.specItems)) {
-      parsed.specItems = parsed.specItems.filter(it => it && (it.type === 'group' || !isJunkSpecPair(it.label, it.valueText)));
+      parsed.specItems = enforce19StandardSpecs(parsed.specItems, parsed.name);
     }
-    const validHintsImg = (hints.imageUrl && !isNoiseImageUrl(hints.imageUrl)) ? hints.imageUrl : '';
-    const imgUrl = validHintsImg || (Array.isArray(hints.images) && hints.images[0]) || hints.pdfThumb || (simProd && simProd.image) || '';
-    const secondImg = (Array.isArray(hints.images) && hints.images[1]) || hints.pdfThumb2 || '';
+    const galleryImages = collectGalleryImages(hints, simProd, '');
+    const imgUrl = galleryImages[0] || '';
+    const secondImg = galleryImages[1] || '';
     parsed.imageUrl = imgUrl;
     parsed.secondImageUrl = secondImg;
+    parsed.galleryImages = galleryImages;
     parsed.descriptionHtml = buildRichDescriptionHtml(parsed, imgUrl);
     parsed.description = (parsed.descriptionSections || []).map(s => [s.heading, s.text, ...(s.bullets || [])].filter(Boolean).join('\n')).join('\n\n');
     return parsed;
@@ -1195,6 +1320,7 @@
           collectedText = [pdfInfo.text, collectedText].filter(Boolean).join('\n');
           if (pdfInfo.firstPageImg) mergedHints.pdfThumb = pdfInfo.firstPageImg;
           if (pdfInfo.secondPageImg) mergedHints.pdfThumb2 = pdfInfo.secondPageImg;
+          if (Array.isArray(pdfInfo.pdfImages) && pdfInfo.pdfImages.length) mergedHints.pdfImages = pdfInfo.pdfImages;
         } catch (e) { /* fallback to Gemini inline_data */ }
         if (bytes.length <= 18 * 1024 * 1024) {
           geminiParts.push({ inline_data: { mime_type: 'application/pdf', data: uint8ToBase64(bytes) } });

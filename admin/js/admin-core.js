@@ -2405,11 +2405,31 @@
         body: bodyStr
       });
       const out = await resp.json().catch(() => null);
-      if (resp.status === 401 && !_warnedUnauthCloud) {
-        _warnedUnauthCloud = true;
-        showToast('Cần đăng nhập lại để đồng bộ Web', 'Thay đổi đã lưu trên máy này. Hãy Đăng xuất rồi Đăng nhập lại (Admin / Quangloi@2027) để đẩy trực tiếp lên mọi thiết bị!', 'warning');
+      if (resp.ok && out && out.ok) {
+        const srvTs = Number(out.ts) || Date.now();
+        const tsKeyMap = {
+          products: 'ql_products_updated_at',
+          settings: 'ql_settings_updated_at',
+          siteCms: 'ql_site_cms_updated_at',
+          categories: 'ql_categories_updated_at'
+        };
+        if (tsKeyMap[kind]) {
+          try {
+            localStorage.setItem(tsKeyMap[kind], String(srvTs));
+            localStorage.setItem('ql_cloud_applied_' + kind + '_ts', String(srvTs));
+          } catch (e) { /* ignore */ }
+        }
+        return out;
       }
-      return out || { ok: resp.ok, status: resp.status };
+      if (resp.status === 401) {
+        if (!_warnedUnauthCloud) {
+          _warnedUnauthCloud = true;
+          showToast('Chưa đồng bộ lên Web (Hết phiên máy chủ)', 'Thay đổi mới lưu trên máy này. Hãy bấm Đăng xuất rồi Đăng nhập lại bằng admin / Quangloi@2027 để đẩy lên Website!', 'danger');
+        }
+      } else if (resp.status !== 413) {
+        showToast('Lỗi đồng bộ lên máy chủ', (out && out.message) || (`Máy chủ trả mã lỗi HTTP ${resp.status}. Vui lòng thử bấm "Đẩy Lên Web Ngay".`), 'danger');
+      }
+      return out || { ok: false, status: resp.status };
     } catch (e) {
       return { ok: false, error: e && e.message };
     }
@@ -2432,12 +2452,12 @@
       } catch (e) { /* ignore */ }
     }
     const tasks = [
-      pushCloudState('products', prodDelta ? null : list, Number(localStorage.getItem('ql_products_updated_at') || stamp), prodDelta ? { delta: prodDelta } : undefined),
-      pushCloudState('settings', DataStore.getSettings(), Number(localStorage.getItem('ql_settings_updated_at') || stamp)),
-      pushCloudState('categories', DataStore.getCategories(), Number(localStorage.getItem('ql_categories_updated_at') || stamp))
+      pushCloudState('products', prodDelta ? null : list, stamp, prodDelta ? { delta: prodDelta } : undefined),
+      pushCloudState('settings', DataStore.getSettings(), stamp),
+      pushCloudState('categories', DataStore.getCategories(), stamp)
     ];
     if (siteCms) {
-      tasks.push(pushCloudState('siteCms', siteCms, Number(localStorage.getItem('ql_site_cms_updated_at') || stamp)));
+      tasks.push(pushCloudState('siteCms', siteCms, stamp));
     }
     const results = await Promise.all(tasks);
     const allOk = results.every(r => r && r.ok);
@@ -2458,7 +2478,14 @@
       const cloud = await resp.json().catch(() => null);
       if (!cloud || !cloud.ok) return null;
       let changed = false;
-      const hasToken = !!sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY);
+      let hasServerAuth = !!sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY);
+      if (!hasServerAuth) {
+        try {
+          const authChk = await window.fetch('/api/admin-login', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r && r.ok ? r.json() : null));
+          if (authChk && authChk.authenticated) hasServerAuth = true;
+        } catch (e) { /* ignore */ }
+      }
+      const hasToken = hasServerAuth;
       const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
 
       if (cloud.settings && cloud.settings.data) {
@@ -2526,7 +2553,7 @@
         const curDelta = Sec.buildProductsDelta ? Sec.buildProductsDelta(curList, base, { ts: localProdTs || Date.now(), stripLargeMedia: false }) : null;
         const hasDiff = curDelta && (curDelta.items.length > 0 || curDelta.order.length !== base.length);
         if (hasDiff || localProdTs > cloudProdTs) {
-          pushCloudState('products', curDelta ? null : curList, localProdTs || Date.now(), curDelta ? { delta: curDelta } : undefined);
+          pushCloudState('products', curDelta ? null : curList, Date.now(), curDelta ? { delta: curDelta } : undefined);
         }
       }
 

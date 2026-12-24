@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { signAdminToken } = require('./_auth');
+const { signAdminToken, verifyAdminToken } = require('./_auth');
 
 const ALLOWED_ROLES = new Set(['Super Admin', 'Quản Lý Kinh Doanh', 'Quản Lý Kỹ Thuật']);
 
@@ -47,7 +47,8 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'GET') {
     const configured = Boolean(parsePbkdf2Hash(process.env.QL_ADMIN_PASS_HASH || ''));
-    return res.status(200).json({ ok: true, configured });
+    const authenticated = Boolean(verifyAdminToken(req));
+    return res.status(200).json({ ok: true, configured, authenticated });
   }
 
   if (req.method !== 'POST') {

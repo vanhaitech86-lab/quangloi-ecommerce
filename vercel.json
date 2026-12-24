@@ -2,6 +2,19 @@
   "version": 2,
   "name": "web-tmdt-quang-loi",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.quangloi.com.vn"
+        }
+      ],
+      "destination": "https://quangloi.com.vn/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/",

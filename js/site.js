@@ -3628,35 +3628,44 @@
     }
   }
 
-  function syncFromCloudServer() {
+  var _lastCloudSyncAt = 0;
+  function syncFromCloudServer(force) {
     if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) return;
+    var nowMs = Date.now();
+    if (!force && nowMs - _lastCloudSyncAt < 2500) return;
+    _lastCloudSyncAt = nowMs;
     window.fetch('/api/site-data', { cache: 'no-store' }).then(function (r) {
       return r && r.ok ? r.json() : null;
     }).then(function (cloud) {
       if (!cloud || !cloud.ok) return;
       var needsUiRefresh = false;
 
-      if (cloud.settings && cloud.settings.data) {
+      if (cloud.settings && cloud.settings.data && cloud.settings.ts) {
+        var appliedStgTs = localStorage.getItem('ql_cloud_applied_settings_ts') || '';
         var stgLocalTs = Number(localStorage.getItem('ql_settings_updated_at') || 0);
-        if (cloud.settings.ts > stgLocalTs) {
+        if (String(cloud.settings.ts) !== appliedStgTs || cloud.settings.ts > stgLocalTs) {
           jset('ql_settings', cloud.settings.data);
           localStorage.setItem('ql_settings_updated_at', String(cloud.settings.ts));
+          localStorage.setItem('ql_cloud_applied_settings_ts', String(cloud.settings.ts));
           applySavedSettingsObj(cloud.settings.data);
           needsUiRefresh = true;
         }
       }
-      if (cloud.categories && Array.isArray(cloud.categories.data)) {
+      if (cloud.categories && Array.isArray(cloud.categories.data) && cloud.categories.ts) {
+        var appliedCatTs = localStorage.getItem('ql_cloud_applied_categories_ts') || '';
         var catLocalTs = Number(localStorage.getItem('ql_categories_updated_at') || 0);
-        if (cloud.categories.ts > catLocalTs) {
+        if (String(cloud.categories.ts) !== appliedCatTs || cloud.categories.ts > catLocalTs) {
           CATS = cloud.categories.data;
           jset('ql_categories', CATS);
           localStorage.setItem('ql_categories_updated_at', String(cloud.categories.ts));
+          localStorage.setItem('ql_cloud_applied_categories_ts', String(cloud.categories.ts));
           needsUiRefresh = true;
         }
       }
-      if (cloud.siteCms && cloud.siteCms.data) {
+      if (cloud.siteCms && cloud.siteCms.data && cloud.siteCms.ts) {
+        var appliedCmsTs = localStorage.getItem('ql_cloud_applied_siteCms_ts') || '';
         var cmsLocalTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
-        if (cloud.siteCms.ts > cmsLocalTs) {
+        if (String(cloud.siteCms.ts) !== appliedCmsTs || cloud.siteCms.ts > cmsLocalTs) {
           SITE_CMS = cloud.siteCms.data;
           if (window.QLSec && window.QLSec.idb) {
             window.QLSec.idb.set('quangloi_site_cms', { ts: cloud.siteCms.ts, cms: SITE_CMS }).catch(function () {});
@@ -3669,6 +3678,7 @@
             localStorage.setItem('ql_site_cms_idb', '1');
           }
           localStorage.setItem('ql_site_cms_updated_at', String(cloud.siteCms.ts));
+          localStorage.setItem('ql_cloud_applied_siteCms_ts', String(cloud.siteCms.ts));
           needsUiRefresh = true;
         }
       }
@@ -3676,9 +3686,10 @@
       var cloudProds = (cloud.products && cloud.products.delta && window.QLSec && window.QLSec.mergeProductsDelta)
         ? window.QLSec.mergeProductsDelta(cloudBase, cloud.products.delta, false)
         : (cloud.products && Array.isArray(cloud.products.data) ? cloud.products.data : null);
-      if (Array.isArray(cloudProds)) {
+      if (Array.isArray(cloudProds) && cloud.products.ts) {
+        var appliedProdTs = localStorage.getItem('ql_cloud_applied_products_ts') || '';
         var prodLocalTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
-        if (cloud.products.ts > prodLocalTs) {
+        if (String(cloud.products.ts) !== appliedProdTs || cloud.products.ts > prodLocalTs) {
           var normalized = (window.QLSec && window.QLSec.normalizeListForSide)
             ? window.QLSec.normalizeListForSide(cloudProds, false)
             : cloudProds;
@@ -3689,6 +3700,7 @@
             jset('ql_products', normalized);
             localStorage.setItem('ql_products_updated_at', String(cloud.products.ts));
           }
+          localStorage.setItem('ql_cloud_applied_products_ts', String(cloud.products.ts));
           P = loadCatalog();
           if (window.QL) window.QL.products = P;
           needsUiRefresh = true;
@@ -3747,8 +3759,14 @@
     if (e.persisted) reloadIfAdminChanged();
   });
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) reloadIfAdminChanged();
+    if (!document.hidden) {
+      reloadIfAdminChanged();
+      syncFromCloudServer(false);
+    }
   });
-  window.addEventListener('focus', reloadIfAdminChanged);
+  window.addEventListener('focus', function () {
+    reloadIfAdminChanged();
+    syncFromCloudServer(false);
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

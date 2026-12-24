@@ -80,7 +80,8 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ ok: false, message: 'Loại dữ liệu đồng bộ không hợp lệ.' });
     }
     const pathname = ALLOWED_KINDS[body.kind];
-    const stamp = Number(body.ts) || Date.now();
+    // Luôn đóng dấu thời gian mới nhất từ máy chủ để mọi trình duyệt khách hàng luôn nhận được bản cập nhật
+    const stamp = Date.now();
     try {
       if (body.reset === true) {
         await del(pathname).catch(() => {});
