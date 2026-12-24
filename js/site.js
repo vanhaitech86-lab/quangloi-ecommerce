@@ -1966,7 +1966,7 @@
         if (t.hasAttribute('data-buy')) location.href = ROOT + 'pages/cart.html';
       } else if (t.hasAttribute('data-catalog')) {
         var pcat = byId(t.getAttribute('data-catalog'));
-        if (pcat) catalogGate(pcat);
+        if (pcat) deliverCatalog(pcat);
       } else if (t.hasAttribute('data-award-idx')) {
         openAwardLightbox(+t.getAttribute('data-award-idx'));
       } else if (t.hasAttribute('data-cmp')) {
@@ -2197,39 +2197,7 @@
     ];
   }
 
-  /* Tải Catalog: bắt buộc để lại Họ tên + SĐT (lưu vào CRM Leads) rồi mới cho tải */
-  function catalogGate(p) {
-    if (!p) return;
-    var m = $('#catalog-modal');
-    if (!m) {
-      m = document.createElement('div');
-      m.className = 'modal'; m.id = 'catalog-modal';
-      m.innerHTML = '<div class="modal-card"><div class="modal-head"><button class="modal-x" data-close aria-label="Đóng">&times;</button>' +
-        '<h3>Tải Catalog sản phẩm</h3><p id="cat-gate-prod"></p></div>' +
-        '<form class="modal-body" id="catalog-form" novalidate>' +
-        '<p style="font-size:13px;color:#475569;margin-bottom:12px">Vui lòng để lại <b>họ tên</b> và <b>số điện thoại</b> để tải catalog. Phòng kinh doanh Quảng Lợi sẽ liên hệ tư vấn khi cần.</p>' +
-        '<div class="form-g"><label>Họ và tên *</label><input name="name" required placeholder="Nguyễn Văn A"></div>' +
-        '<div class="form-g"><label>Số điện thoại *</label><input name="phone" type="tel" required placeholder="09xx xxx xxx"></div>' +
-        '<button class="btn btn-red btn-lg btn-block" type="submit"><i class="fa fa-download"></i> Xác nhận &amp; Tải về</button>' +
-        '</form></div>';
-      document.body.appendChild(m);
-      m.addEventListener('click', function (e) { if (e.target === m || e.target.hasAttribute('data-close')) m.classList.remove('open'); });
-      $('#catalog-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        var f = e.target, prod = m._p;
-        var d = { name: f.name.value.trim(), phone: f.phone.value.trim() };
-        if (!d.name) { toast('Vui lòng nhập họ tên', true); f.name.focus(); return; }
-        if (!validPhone(d.phone)) { toast('Số điện thoại chưa đúng định dạng', true); f.phone.focus(); return; }
-        saveLead({ name: d.name, phone: d.phone, product: prod ? prod.name : '', note: 'Khách tải catalog sản phẩm', source: 'Website - Tải Catalog' });
-        f.reset(); m.classList.remove('open');
-        if (prod) deliverCatalog(prod);
-      });
-    }
-    m._p = p;
-    $('#cat-gate-prod').textContent = p.name;
-    m.classList.add('open');
-    var nm = $('#catalog-form input[name="name"]'); if (nm) nm.focus();
-  }
+  /* Tải Catalog trực tiếp (không yêu cầu nhập họ tên / số điện thoại) */
   function deliverCatalog(p) {
     var u = String(p.catalogUrl || '').trim();
     if (!u) { openCatalogSheet(p); return; }
