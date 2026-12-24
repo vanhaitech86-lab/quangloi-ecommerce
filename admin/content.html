@@ -203,6 +203,7 @@
           <button type="button" class="cms-tab" data-tab="plans"><i class="fa-solid fa-tags"></i> 6. Gói Thuê Tham Khảo</button>
           <button type="button" class="cms-tab" data-tab="rental-devices"><i class="fa-solid fa-print"></i> 7. Thiết Bị Cho Thuê</button>
           <button type="button" class="cms-tab" data-tab="hotlines"><i class="fa-solid fa-phone-volume"></i> 8. Tư Vấn &amp; Chữ Chạy</button>
+          <button type="button" class="cms-tab" data-tab="featured"><i class="fa-solid fa-star"></i> 9. Sản Phẩm Nổi Bật</button>
         </div>
 
         <!-- TAB 1: HERO BANNERS -->
@@ -367,6 +368,55 @@
                 <label class="form-label">Chữ nút bấm kêu gọi hành động</label>
                 <input type="text" id="cs-cta" class="form-control" placeholder="Nhận báo giá nhanh">
               </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 9: HOMEPAGE FEATURED PRODUCTS PER CATEGORY BLOCK -->
+        <section class="cms-panel" id="panel-featured">
+          <div class="cms-guide">
+            <b><i class="fa-solid fa-star" style="color:#d97706"></i> Quản Lý Sản Phẩm "Nổi Bật" Ngoài Trang Chủ (Theo Từng Danh Mục):</b><br>
+            Chọn khối danh mục bên dưới (VD: <b>Máy Photocopy Chính Hãng</b>, <b>Máy In Văn Phòng</b>...) rồi chọn các sản phẩm muốn ghim lên đầu tab <b>Nổi bật</b> ở trang chủ. Có thể đổi thứ tự <b>↑ / ↓</b> hoặc bỏ ghim bất cứ lúc nào. Các ô còn lại trong lưới sẽ tự động điền bổ sung để không bị trống.
+          </div>
+
+          <div class="cms-item-card" style="margin-bottom:16px;padding:14px 16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <label class="form-label" for="featured-block-select" style="margin:0;white-space:nowrap;">Chọn khối danh mục Trang chủ:</label>
+                <select id="featured-block-select" class="form-control" style="min-width:260px;font-weight:700;">
+                  <option value="may-photocopy">Máy Photocopy Chính Hãng</option>
+                  <option value="may-in">Máy In Văn Phòng</option>
+                  <option value="may-scan">Máy Scan Tài Liệu</option>
+                  <option value="may-huy">Máy Hủy Tài Liệu</option>
+                  <option value="hut-am">Máy Hút Ẩm &amp; Lọc Không Khí</option>
+                  <option value="ma-vach">Máy Quét Mã Vạch</option>
+                  <option value="vat-tu">Vật Tư – Linh Kiện Chính Hãng</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" id="btn-clear-featured-block" style="color:#dc2626;border-color:#fecaca;">
+                <i class="fa-solid fa-rotate-left"></i> Đặt khối này về tự động
+              </button>
+            </div>
+          </div>
+
+          <div class="rental-picker-grid">
+            <div class="cms-item-card" style="margin:0">
+              <div class="cms-item-head">
+                <div class="cms-item-title"><i class="fa-solid fa-star" style="color:#f59e0b"></i> Đang ghim ở mục "Nổi bật" (<span id="featured-sel-count">0</span>)</div>
+              </div>
+              <div id="cms-featured-selected"></div>
+            </div>
+            <div class="cms-item-card" style="margin:0">
+              <div class="cms-item-head">
+                <div class="cms-item-title"><i class="fa-solid fa-boxes-stacked" style="color:#2563eb"></i> Danh sách sản phẩm trong khối để chọn</div>
+              </div>
+              <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+                <input type="text" id="featured-cat-search" class="form-control" style="flex:1;min-width:180px" placeholder="Tìm theo tên máy, mã SP, hãng...">
+                <select id="featured-brand-filter" class="form-control" style="width:160px">
+                  <option value="">Tất cả hãng</option>
+                </select>
+              </div>
+              <div class="rental-catalog-list" id="cms-featured-catalog"></div>
             </div>
           </div>
         </section>
@@ -556,6 +606,7 @@
           }
         ],
         rentalProductIds: [],
+        featuredByBlock: {},
         topbar: {
           address: 'C11, Lô 9, Khu đô thị mới Định Công, P. Phương Liệt, TP. Hà Nội',
           email: 'quangloi2010@gmail.com',
@@ -668,6 +719,7 @@
         if (!Array.isArray(cms.rentalProductIds) || !cms.rentalProductIds.length) {
           cms.rentalProductIds = allProducts.filter(p => p.category === 'cho-thue').map(p => p.id);
         }
+        cms.featuredByBlock = (cms.featuredByBlock && typeof cms.featuredByBlock === 'object') ? cms.featuredByBlock : {};
         cms.topbar = Object.assign(deepClone(DEFAULT_CMS.topbar), cms.topbar || {});
         cms.consult = Object.assign(deepClone(DEFAULT_CMS.consult), cms.consult || {});
       }
@@ -1237,6 +1289,128 @@
         document.getElementById('cs-cta').value = cms.consult.ctaText || '';
       }
 
+      /* ---------- RENDER TAB 9: HOMEPAGE FEATURED PRODUCTS ---------- */
+      const FEATURED_BLOCK_CATS = {
+        'may-photocopy': ['may-photocopy'],
+        'may-in': ['may-in'],
+        'may-scan': ['may-scan'],
+        'may-huy': ['may-huy'],
+        'hut-am': ['hut-am'],
+        'ma-vach': ['ma-vach'],
+        'vat-tu': ['vat-tu-may-in', 'vat-tu-may-photo', 'vat-tu']
+      };
+
+      function getActiveFeaturedBlockKey() {
+        const el = document.getElementById('featured-block-select');
+        return (el && el.value) ? el.value : 'may-photocopy';
+      }
+
+      function renderFeaturedProducts() {
+        const blockKey = getActiveFeaturedBlockKey();
+        const allowedCats = FEATURED_BLOCK_CATS[blockKey] || [blockKey];
+        const blockProds = allProducts.filter(p => p && p.status !== 'Ẩn' && allowedCats.includes(p.category));
+
+        // Populate brand filter options for active block
+        const brSel = document.getElementById('featured-brand-filter');
+        if (brSel) {
+          const prevVal = brSel.value;
+          const brands = Array.from(new Set(blockProds.map(p => (p.brand || '').trim()).filter(Boolean))).sort();
+          brSel.innerHTML = '<option value="">Tất cả hãng</option>' +
+            brands.map(b => `<option value="${QLAdmin.escapeHTML(b)}" ${b === prevVal ? 'selected' : ''}>${QLAdmin.escapeHTML(b)}</option>`).join('');
+        }
+
+        if (!cms.featuredByBlock || typeof cms.featuredByBlock !== 'object') cms.featuredByBlock = {};
+        const selectedIds = Array.isArray(cms.featuredByBlock[blockKey]) ? cms.featuredByBlock[blockKey] : [];
+        const selHost = document.getElementById('cms-featured-selected');
+        const catHost = document.getElementById('cms-featured-catalog');
+        const cntEl = document.getElementById('featured-sel-count');
+        if (cntEl) cntEl.textContent = String(selectedIds.length);
+
+        if (selHost) {
+          if (!selectedIds.length) {
+            selHost.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-size:13px;border:1px dashed #cbd5e1;border-radius:8px;">Đang hiển thị tự động theo mặc định (ưu tiên sản phẩm có giá).<br>Chọn sản phẩm ở cột bên phải để ghim lên đầu mục <b>Nổi bật</b>!</div>';
+          } else {
+            selHost.innerHTML = selectedIds.map((id, idx) => {
+              const p = allProducts.find(x => x.id === id);
+              if (!p) return '';
+              return `
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #fde68a;background:#fffbeb;border-radius:8px;margin-bottom:8px;">
+                  <span style="font-weight:800;color:#d97706;min-width:24px;">#${idx + 1}</span>
+                  <img src="${QLAdmin.escapeHTML(resolveImgAdmin(p.image))}" style="width:42px;height:42px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid #e2e8f0;" alt="">
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${QLAdmin.escapeHTML(p.name)}</div>
+                    <div style="font-size:11.5px;color:#64748b;">${QLAdmin.escapeHTML(p.id)} · <strong style="color:#dc2626">${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</strong></div>
+                  </div>
+                  <div style="display:flex;gap:4px;">
+                    <button type="button" class="btn btn-sm btn-outline" onclick="moveFeaturedProd(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Lên trên"><i class="fa-solid fa-arrow-up"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="moveFeaturedProd(${idx}, 1)" ${idx === selectedIds.length - 1 ? 'disabled' : ''} title="Xuống dưới"><i class="fa-solid fa-arrow-down"></i></button>
+                    <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="removeFeaturedProd('${QLAdmin.escapeJS(id)}')" title="Bỏ ghim"><i class="fa-solid fa-xmark"></i></button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+
+        if (catHost) {
+          const q = (document.getElementById('featured-cat-search')?.value || '').toLowerCase().trim();
+          const br = (document.getElementById('featured-brand-filter')?.value || '').toLowerCase().trim();
+          const list = blockProds.filter(p => {
+            const matchQ = !q || (p.name + ' ' + p.id + ' ' + (p.brand || '')).toLowerCase().includes(q);
+            const matchB = !br || String(p.brand || '').toLowerCase() === br;
+            return matchQ && matchB;
+          });
+          if (!list.length) {
+            catHost.innerHTML = '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:13px;">Không tìm thấy sản phẩm phù hợp trong danh mục này.</div>';
+          } else {
+            catHost.innerHTML = list.slice(0, 120).map(p => {
+              const isPicked = selectedIds.includes(p.id);
+              return `
+                <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #f1f5f9;">
+                  <img src="${QLAdmin.escapeHTML(resolveImgAdmin(p.image))}" style="width:40px;height:40px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid #e2e8f0;" alt="">
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-size:13px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${QLAdmin.escapeHTML(p.name)}</div>
+                    <div style="font-size:11.5px;color:#64748b;">${QLAdmin.escapeHTML(p.id)} · ${QLAdmin.escapeHTML(p.brand || '')} · <strong style="color:#dc2626">${p.price ? QLAdmin.formatVND(p.price) : 'Liên hệ'}</strong></div>
+                  </div>
+                  ${isPicked
+                    ? `<button type="button" class="btn btn-sm btn-outline" style="color:#16a34a;border-color:#bbf7d0;background:#f0fdf4;" onclick="removeFeaturedProd('${QLAdmin.escapeJS(p.id)}')"><i class="fa-solid fa-check"></i> Đã chọn</button>`
+                    : `<button type="button" class="btn btn-sm btn-primary" onclick="addFeaturedProd('${QLAdmin.escapeJS(p.id)}')"><i class="fa-solid fa-plus"></i> Chọn</button>`
+                  }
+                </div>
+              `;
+            }).join('');
+          }
+        }
+      }
+
+      window.addFeaturedProd = (id) => {
+        const k = getActiveFeaturedBlockKey();
+        if (!cms.featuredByBlock || typeof cms.featuredByBlock !== 'object') cms.featuredByBlock = {};
+        if (!Array.isArray(cms.featuredByBlock[k])) cms.featuredByBlock[k] = [];
+        if (!cms.featuredByBlock[k].includes(id)) {
+          cms.featuredByBlock[k].push(id);
+          saveCms(true);
+          renderFeaturedProducts();
+        }
+      };
+      window.removeFeaturedProd = (id) => {
+        const k = getActiveFeaturedBlockKey();
+        if (!cms.featuredByBlock || !Array.isArray(cms.featuredByBlock[k])) return;
+        cms.featuredByBlock[k] = cms.featuredByBlock[k].filter(x => x !== id);
+        saveCms(true);
+        renderFeaturedProducts();
+      };
+      window.moveFeaturedProd = (idx, dir) => {
+        const k = getActiveFeaturedBlockKey();
+        const arr = cms.featuredByBlock && cms.featuredByBlock[k];
+        if (!Array.isArray(arr)) return;
+        const ni = idx + dir;
+        if (ni < 0 || ni >= arr.length) return;
+        const tmp = arr[idx]; arr[idx] = arr[ni]; arr[ni] = tmp;
+        saveCms(true);
+        renderFeaturedProducts();
+      };
+
       function renderAll() {
         renderHero();
         renderPromo();
@@ -1246,6 +1420,7 @@
         renderPlans();
         renderRentalDevices();
         renderHotlines();
+        renderFeaturedProducts();
       }
 
       document.addEventListener('DOMContentLoaded', function () {
@@ -1271,6 +1446,7 @@
           allProducts = QLAdmin.DataStore.getProducts();
           renderBestsellers();
           renderRentalDevices();
+          renderFeaturedProducts();
         });
 
         // Tab switch
@@ -1291,6 +1467,22 @@
         document.getElementById('bs-search').addEventListener('input', renderBestsellers);
         document.getElementById('rental-cat-search').addEventListener('input', renderRentalDevices);
         document.getElementById('rental-cat-filter').addEventListener('change', renderRentalDevices);
+        document.getElementById('featured-block-select').addEventListener('change', () => {
+          const br = document.getElementById('featured-brand-filter');
+          if (br) br.value = '';
+          renderFeaturedProducts();
+        });
+        document.getElementById('featured-cat-search').addEventListener('input', renderFeaturedProducts);
+        document.getElementById('featured-brand-filter').addEventListener('change', renderFeaturedProducts);
+        document.getElementById('btn-clear-featured-block').addEventListener('click', () => {
+          const k = getActiveFeaturedBlockKey();
+          if (cms.featuredByBlock && Array.isArray(cms.featuredByBlock[k]) && cms.featuredByBlock[k].length) {
+            cms.featuredByBlock[k] = [];
+            saveCms(true);
+            renderFeaturedProducts();
+            QLAdmin.showToast('Đã đặt lại khối về tự động', 'Khối danh mục này sẽ tự động ưu tiên sản phẩm có giá như mặc định.', 'info');
+          }
+        });
 
         // Add buttons
         document.getElementById('btn-add-hero').addEventListener('click', () => {

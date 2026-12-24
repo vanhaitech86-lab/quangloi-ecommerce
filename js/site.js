@@ -2574,13 +2574,14 @@
       a.href = f ? plink(f) : listLink('may-photocopy');
     });
     var blocks = [
-      { t: 'Máy Photocopy Chính Hãng', icon: 'fa-files-o', cats: ['may-photocopy'], brandOrder: ['Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Sharp', 'Kyocera'] },
-      { t: 'Máy In Văn Phòng', icon: 'fa-print', cats: ['may-in'] },
-      { t: 'Máy Scan Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan'] },
-      { t: 'Máy Hủy Tài Liệu', icon: 'fa-scissors', cats: ['may-huy'] },
-      { t: 'Máy Hút Ẩm & Lọc Không Khí', icon: 'fa-tint', cats: ['hut-am'] },
-      { t: 'Máy Quét Mã Vạch', icon: 'fa-barcode', cats: ['ma-vach'] },
+      { key: 'may-photocopy', t: 'Máy Photocopy Chính Hãng', icon: 'fa-files-o', cats: ['may-photocopy'], brandOrder: ['Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Sharp', 'Kyocera'] },
+      { key: 'may-in', t: 'Máy In Văn Phòng', icon: 'fa-print', cats: ['may-in'] },
+      { key: 'may-scan', t: 'Máy Scan Tài Liệu', icon: 'fa-file-image-o', cats: ['may-scan'] },
+      { key: 'may-huy', t: 'Máy Hủy Tài Liệu', icon: 'fa-scissors', cats: ['may-huy'] },
+      { key: 'hut-am', t: 'Máy Hút Ẩm & Lọc Không Khí', icon: 'fa-tint', cats: ['hut-am'] },
+      { key: 'ma-vach', t: 'Máy Quét Mã Vạch', icon: 'fa-barcode', cats: ['ma-vach'] },
       {
+        key: 'vat-tu',
         t: 'Vật Tư – Linh Kiện Chính Hãng',
         icon: 'fa-cogs',
         cats: ['vat-tu-may-in', 'vat-tu-may-photo', 'vat-tu'],
@@ -2633,6 +2634,23 @@
         if (subcat) return p.category === subcat;
         return b.cats.indexOf(p.category) > -1 && (!brand || (p.brand && p.brand.toLowerCase() === brand.toLowerCase()));
       }));
+      // Nếu đang ở tab "Nổi bật" (hoặc "Tất cả" vật tư) và Admin đã ghim sản phẩm nổi bật -> đưa đúng thứ tự lên đầu
+      if (!brand && !subcat && SITE_CMS && SITE_CMS.featuredByBlock && Array.isArray(SITE_CMS.featuredByBlock[b.key]) && SITE_CMS.featuredByBlock[b.key].length) {
+        var pinnedIds = SITE_CMS.featuredByBlock[b.key];
+        var byIdInBlock = {};
+        list.forEach(function (item) { byIdInBlock[item.id] = item; });
+        var pinnedItems = [];
+        var seenPinned = {};
+        pinnedIds.forEach(function (pid) {
+          if (byIdInBlock[pid] && !seenPinned[pid]) {
+            pinnedItems.push(byIdInBlock[pid]);
+            seenPinned[pid] = true;
+          }
+        });
+        if (pinnedItems.length) {
+          list = pinnedItems.concat(list.filter(function (item) { return !seenPinned[item.id]; }));
+        }
+      }
       if (!list.length && brand) {
         $('.sec-body', sec).innerHTML = '<div class="empty"><i class="fa fa-print" style="color:#DA251D"></i><p>Các dòng máy <b>' + esc(brand) + '</b> chính hãng đang được cập nhật giá đại lý mới nhất.</p><br><button type="button" class="btn btn-red" data-lead="Báo giá thiết bị ' + esc(brand) + ' chính hãng" data-title="Nhận báo giá ' + esc(brand) + ' chính hãng"><i class="fa fa-file-text-o"></i> Nhận báo giá ' + esc(brand) + ' ngay</button></div>';
       } else {
