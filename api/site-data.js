@@ -60,7 +60,7 @@ module.exports = async function handler(req, res) {
       ]);
       return res.status(200).json({
         ok: true,
-        products: productsRec ? { ts: Number(productsRec.ts) || 0, data: Array.isArray(productsRec.data) ? productsRec.data : null } : null,
+        products: productsRec ? { ts: Number(productsRec.ts) || 0, delta: productsRec.delta || null, data: Array.isArray(productsRec.data) ? productsRec.data : null } : null,
         siteCms: cmsRec ? { ts: Number(cmsRec.ts) || 0, data: cmsRec.data || null } : null,
         settings: settingsRec ? { ts: Number(settingsRec.ts) || 0, data: sanitizePublicSettings(settingsRec.data) } : null,
         categories: catsRec ? { ts: Number(catsRec.ts) || 0, data: Array.isArray(catsRec.data) ? catsRec.data : null } : null
@@ -86,7 +86,12 @@ module.exports = async function handler(req, res) {
         await del(pathname).catch(() => {});
         return res.status(200).json({ ok: true, kind: body.kind, ts: stamp, reset: true });
       }
-      const payload = JSON.stringify({ ts: stamp, data: body.data, by: auth.u });
+      const payload = JSON.stringify({
+        ts: stamp,
+        data: body.data !== undefined ? body.data : null,
+        delta: body.delta || null,
+        by: auth.u
+      });
       await put(pathname, payload, {
         access: 'private',
         allowOverwrite: true,

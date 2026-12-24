@@ -1267,6 +1267,61 @@
       var idDigits = idLow.replace(/\s+/g, '');
 
       if (isAdminIdentifier(idLow)) {
+        if (typeof window.fetch === 'function' && /^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+          return window.fetch('/api/admin-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ username: idLow, password: password })
+          }).then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok, data: d }; });
+          }).then(function (resp) {
+            if (!resp.ok || !resp.data || !resp.data.ok || !resp.data.account) {
+              window.QLSec.guardFail('web');
+              return { ok: false, adminRedirect: true, msg: 'Sai mật khẩu tài khoản Quản trị! Nếu quên mật khẩu, bấm vào đây:' };
+            }
+            window.QLSec.guardReset('web');
+            if (resp.data.token) {
+              try { sessionStorage.setItem('ql_admin_server_token', resp.data.token); } catch (e) { /* ignore */ }
+            }
+            return window.QLSec.hashPassword(password).then(function (pwHash) {
+              var accs = jget('ql_admin_accounts', []);
+              if (!Array.isArray(accs)) accs = [];
+              var uname = resp.data.account.username || 'admin';
+              var found = accs.filter(function (x) { return x && String(x.username || '').toLowerCase() === uname.toLowerCase(); })[0];
+              var tok = window.QLSec.randomToken(32);
+              var exp = Date.now() + 8 * 3600 * 1000;
+              if (!found) {
+                found = {
+                  username: uname,
+                  passwordHash: pwHash,
+                  name: resp.data.account.name || 'Quản Trị Viên Quảng Lợi',
+                  role: resp.data.account.role || 'Super Admin',
+                  permissions: resp.data.account.permissions || 'Toàn quyền hệ thống (Full Access)',
+                  email: CFG.email || 'quangloi2010@gmail.com',
+                  phone: '',
+                  status: 'Đang hoạt động',
+                  createdAt: nowStr(),
+                  lastLogin: nowStr(),
+                  avatar: '',
+                  sessions: [{ token: tok, expiresAt: exp }]
+                };
+                accs.push(found);
+              } else {
+                found.passwordHash = pwHash;
+                delete found.mustChangePassword;
+                delete found.legacyHash;
+                found.lastLogin = nowStr();
+                found.sessions = (Array.isArray(found.sessions) ? found.sessions : []).filter(function (s) { return s && Date.now() < s.expiresAt; }).slice(-4).concat([{ token: tok, expiresAt: exp }]);
+              }
+              jset('ql_admin_accounts', accs);
+              sessionStorage.setItem('ql_admin_session', JSON.stringify({ username: found.username, token: tok, expiresAt: exp }));
+              return { ok: true, isAdmin: true, user: { name: found.name, type: 'admin' } };
+            });
+          }).catch(function () {
+            return { ok: false, adminRedirect: true, msg: 'Tài khoản Quản trị vui lòng đăng nhập tại trang Quản trị CRM.' };
+          });
+        }
         return Promise.resolve({ ok: false, adminRedirect: true, msg: 'Tài khoản Quản trị vui lòng đăng nhập tại trang Quản trị CRM.' });
       }
 
@@ -1722,6 +1777,12 @@
                 a.href = ROOT + 'admin/index.html'; a.textContent = ' → Mở trang Quản trị CRM'; a.style.fontWeight = '700';
                 err.appendChild(a);
               }
+              return;
+            }
+            if (res.isAdmin) {
+              toast('Đăng nhập Quản trị thành công! Đang chuyển vào CRM...');
+              m.classList.remove('open');
+              setTimeout(function () { location.href = ROOT + 'admin/index.html'; }, 350);
               return;
             }
             syncWebAuthUI();
@@ -2733,7 +2794,14 @@
       sync();
     }
 
-    $('.sidebar').addEventListener('change', function (e) {
+    var sbEl = $('.sidebar');
+    if (sbEl && !sbEl._qlProdBound) {
+      sbEl._qlProdBound = true;
+      sbEl.addEventListener('change', function (e) {
+        if (window._qlProdRender) window._qlProdOnSidebarChange(e);
+      });
+    }
+    window._qlProdOnSidebarChange = function (e) {
       var n = e.target.name;
       if (n === 'fc') { state.cat = e.target.value; if (state.cat !== 'may-in') state.type = ''; }
       if (n === 'ft') {
@@ -2747,7 +2815,7 @@
       if (n === 'fb') state.brand = e.target.value;
       if (n === 'fp') state.price = e.target.value;
       state.page = 1; render();
-    });
+    };
 
     // Hydrate hộp Tư vấn & Báo giá dự án từ Admin CMS
     var cBox = $('#ql-consult-box');
@@ -2776,19 +2844,34 @@
       if (cBtn && cCms.ctaText) cBtn.innerHTML = '<i class="fa fa-file-text-o"></i> ' + esc(cCms.ctaText);
     }
     var chipHost = $('#pl-chips');
-    if (chipHost) {
+    if (chipHost && !chipHost._qlBound) {
+      chipHost._qlBound = true;
       chipHost.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-clr]'); if (!b) return;
-        var k = b.getAttribute('data-clr');
-        if (k === 'all') { state.cat = ''; state.brand = ''; state.type = ''; state.price = ''; state.q = ''; }
-        else state[k] = '';
-        if (k === 'cat' && state.cat !== 'may-in') state.type = '';
-        if (k === 'q' || k === 'all') { var qi = $('#q-input'); if (qi) qi.value = ''; }
-        state.page = 1; render();
+        if (window._qlProdOnChip) window._qlProdOnChip(e);
       });
     }
-    $('#pl-sort').addEventListener('change', function (e) { state.sort = e.target.value; state.page = 1; render(); });
-    $('#pl-pager').addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (b) { state.page = +b.dataset.p; render(); window.scrollTo({ top: 120, behavior: 'smooth' }); } });
+    window._qlProdOnChip = function (e) {
+      var b = e.target.closest('[data-clr]'); if (!b) return;
+      var k = b.getAttribute('data-clr');
+      if (k === 'all') { state.cat = ''; state.brand = ''; state.type = ''; state.price = ''; state.q = ''; }
+      else state[k] = '';
+      if (k === 'cat' && state.cat !== 'may-in') state.type = '';
+      if (k === 'q' || k === 'all') { var qi = $('#q-input'); if (qi) qi.value = ''; }
+      state.page = 1; render();
+    };
+    var sortEl = $('#pl-sort');
+    if (sortEl && !sortEl._qlBound) {
+      sortEl._qlBound = true;
+      sortEl.addEventListener('change', function (e) { if (window._qlProdOnSort) window._qlProdOnSort(e); });
+    }
+    window._qlProdOnSort = function (e) { state.sort = e.target.value; state.page = 1; render(); };
+    var pagerEl = $('#pl-pager');
+    if (pagerEl && !pagerEl._qlBound) {
+      pagerEl._qlBound = true;
+      pagerEl.addEventListener('click', function (e) { if (window._qlProdOnPager) window._qlProdOnPager(e); });
+    }
+    window._qlProdOnPager = function (e) { var b = e.target.closest('[data-p]'); if (b) { state.page = +b.dataset.p; render(); window.scrollTo({ top: 120, behavior: 'smooth' }); } };
+    window._qlProdRender = render;
     render();
   }
 
@@ -3603,16 +3686,19 @@
           needsUiRefresh = true;
         }
       }
-      if (cloud.products && Array.isArray(cloud.products.data)) {
+      var cloudBase = (window.QL_PRODUCTS || []).slice();
+      var cloudProds = (cloud.products && cloud.products.delta && window.QLSec && window.QLSec.mergeProductsDelta)
+        ? window.QLSec.mergeProductsDelta(cloudBase, cloud.products.delta, false)
+        : (cloud.products && Array.isArray(cloud.products.data) ? cloud.products.data : null);
+      if (Array.isArray(cloudProds)) {
         var prodLocalTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
         if (cloud.products.ts > prodLocalTs) {
           var normalized = (window.QLSec && window.QLSec.normalizeListForSide)
-            ? window.QLSec.normalizeListForSide(cloud.products.data, false)
-            : cloud.products.data;
+            ? window.QLSec.normalizeListForSide(cloudProds, false)
+            : cloudProds;
           window.__QL_IDB_PRODUCTS = normalized;
-          var base = (window.QL_PRODUCTS || []).slice();
           if (window.QLSec && window.QLSec.syncProductsStorage) {
-            window.QLSec.syncProductsStorage(normalized, base, cloud.products.ts);
+            window.QLSec.syncProductsStorage(normalized, cloudBase, cloud.products.ts);
           } else {
             jset('ql_products', normalized);
             localStorage.setItem('ql_products_updated_at', String(cloud.products.ts));

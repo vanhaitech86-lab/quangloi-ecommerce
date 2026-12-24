@@ -522,6 +522,9 @@
               </p>
 
               <div style="display: flex; flex-direction: column; gap: 10px;">
+                <button class="btn btn-primary" id="btn-push-all-cloud" style="width: 100%; background:#0284c7; border-color:#0284c7;">
+                  <i class="fa-solid fa-cloud-arrow-up"></i> Đẩy Toàn Bộ Dữ Liệu Lên Web Ngay
+                </button>
                 <button class="btn btn-primary" id="btn-export-all-backup" style="width: 100%;">
                   <i class="fa-solid fa-download"></i> Tải Về Bản Sao Lưu (.JSON)
                 </button>
@@ -542,8 +545,8 @@
     </div>
   </div>
 
-  <script src="../js/ql-security.js?v=20261224a"></script>
-  <script src="js/admin-core.js?v=20261224a"></script>
+  <script src="../js/ql-security.js?v=20261224c"></script>
+  <script src="js/admin-core.js?v=20261224c"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
@@ -624,6 +627,12 @@
           renderSecurityLogs();
           QLAdmin.showToast('Đã cấp Mã Khôi Phục mới', `Mã của @${uname}: ${res.recoveryCode} — Hãy lưu lại ở nơi an toàn!`, 'success');
         });
+      }
+
+      // Sync all local data to Cloud
+      const pushBtn = document.getElementById('btn-push-all-cloud');
+      if (pushBtn) {
+        pushBtn.addEventListener('click', () => QLAdmin.syncAllLocalToCloud && QLAdmin.syncAllLocalToCloud(false));
       }
 
       // Export Backup JSON

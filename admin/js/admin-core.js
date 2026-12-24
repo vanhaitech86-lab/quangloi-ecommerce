@@ -1216,46 +1216,45 @@
       return { success: false, message: e.message };
     }
 
-    // Nếu trình duyệt chưa có tài khoản hoặc mật khẩu local khác mật khẩu trên máy chủ Vercel -> xác thực qua /api/admin-login
-    if (!res.ok) {
-      const remote = await verifyRemoteServerLogin(cleanUser, password);
-      if (remote && remote.ok && remote.account) {
-        Sec.guardReset('admin');
-        if (remote.token) {
-          try { sessionStorage.setItem(ADMIN_SERVER_TOKEN_KEY, remote.token); } catch (e) { /* ignore */ }
-        }
-        const newHash = await Sec.hashPassword(password);
-        const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
-        if (found) {
-          found.passwordHash = newHash;
-          delete found.legacyHash;
-          delete found.mustChangePassword;
-          found.lastLogin = nowStr;
-        } else {
-          const lockedExists = accounts.find(a => String(a.username).toLowerCase() === cleanUser);
-          if (lockedExists && lockedExists.status === 'Đã khóa') {
-            return { success: false, message: 'Tài khoản này đang bị khóa trên trình duyệt.' };
-          }
-          found = {
-            username: remote.account.username || cleanUser,
-            passwordHash: newHash,
-            name: remote.account.name || 'Quản Trị Viên Quảng Lợi',
-            role: remote.account.role || 'Super Admin',
-            permissions: remote.account.permissions || 'Toàn quyền hệ thống (Full Access)',
-            email: 'quangloi2010@gmail.com',
-            phone: '',
-            status: 'Đang hoạt động',
-            createdAt: nowStr,
-            lastLogin: nowStr,
-            avatar: ''
-          };
-          accounts.push(found);
-        }
-        saveAdminAccounts(accounts);
-        setAuthenticated(true, found);
-        addSecurityLog(found.username, `Đăng nhập thành công qua máy chủ xác thực (${found.role})`, 'Thành công');
-        return { success: true, account: publicProfile(found) };
+    // Luôn kiểm tra với máy chủ /api/admin-login khi online để luôn nhận được token đồng bộ Vercel Blob
+    // (kể cả khi trình duyệt đã có sẵn mật khẩu local trùng khớp ở lần đăng nhập trước)
+    const remote = await verifyRemoteServerLogin(cleanUser, password);
+    if (remote && remote.ok && remote.account) {
+      Sec.guardReset('admin');
+      if (remote.token) {
+        try { sessionStorage.setItem(ADMIN_SERVER_TOKEN_KEY, remote.token); } catch (e) { /* ignore */ }
       }
+      const newHash = res.ok && found && !res.legacy && !res.leaked ? found.passwordHash : await Sec.hashPassword(password);
+      const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
+      if (found) {
+        found.passwordHash = newHash;
+        delete found.legacyHash;
+        delete found.mustChangePassword;
+        found.lastLogin = nowStr;
+      } else {
+        const lockedExists = accounts.find(a => String(a.username).toLowerCase() === cleanUser);
+        if (lockedExists && lockedExists.status === 'Đã khóa') {
+          return { success: false, message: 'Tài khoản này đang bị khóa trên trình duyệt.' };
+        }
+        found = {
+          username: remote.account.username || cleanUser,
+          passwordHash: newHash,
+          name: remote.account.name || 'Quản Trị Viên Quảng Lợi',
+          role: remote.account.role || 'Super Admin',
+          permissions: remote.account.permissions || 'Toàn quyền hệ thống (Full Access)',
+          email: 'quangloi2010@gmail.com',
+          phone: '',
+          status: 'Đang hoạt động',
+          createdAt: nowStr,
+          lastLogin: nowStr,
+          avatar: ''
+        };
+        accounts.push(found);
+      }
+      saveAdminAccounts(accounts);
+      setAuthenticated(true, found);
+      addSecurityLog(found.username, `Đăng nhập thành công qua máy chủ xác thực (${found.role})`, 'Thành công');
+      return { success: true, account: publicProfile(found) };
     }
 
     if (found && res.ok) {
@@ -1946,7 +1945,14 @@
       if (Sec.syncProductsStorage) {
         const res = Sec.syncProductsStorage(list, base, stamp);
         pingTabs();
-        pushCloudState('products', list, stamp);
+        const delta = Sec.buildProductsDelta ? Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: false }) : null;
+        pushCloudState('products', delta ? null : list, stamp, delta ? { delta } : undefined).then((cRes) => {
+          if (cRes && cRes.status === 413 && Sec.buildProductsDelta) {
+            const slim = Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: true });
+            pushCloudState('products', null, stamp, { delta: slim });
+            showToast('Ảnh/PDF quá lớn cho đám mây', 'Các thông số & xóa sản phẩm đã đẩy lên Web; các ảnh/PDF vượt quá 4MB nên lưu bằng Link URL.', 'warning');
+          }
+        });
         if (res.idbPromise) {
           res.idbPromise.then((ok) => {
             pingTabs();
@@ -2381,11 +2387,22 @@
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
     try {
+      const payloadObj = {
+        kind,
+        ts: Number(ts) || Date.now(),
+        reset: Boolean(opts && opts.reset)
+      };
+      if (opts && opts.delta) payloadObj.delta = opts.delta;
+      else payloadObj.data = data;
+      const bodyStr = JSON.stringify(payloadObj);
+      if (bodyStr.length > 4200000) {
+        return { ok: false, status: 413, message: 'Dữ liệu vượt quá giới hạn 4.2MB.' };
+      }
       const resp = await window.fetch('/api/site-data', {
         method: 'POST',
         headers,
         credentials: 'same-origin',
-        body: JSON.stringify({ kind, ts: Number(ts) || Date.now(), data, reset: Boolean(opts && opts.reset) })
+        body: bodyStr
       });
       const out = await resp.json().catch(() => null);
       if (resp.status === 401 && !_warnedUnauthCloud) {
@@ -2398,6 +2415,39 @@
     }
   }
 
+  async function syncAllLocalToCloud(silent) {
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      return { ok: false, offline: true };
+    }
+    const stamp = Date.now();
+    const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+    const list = DataStore.getProducts();
+    const prodDelta = Sec.buildProductsDelta ? Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: false }) : null;
+    let siteCms = null;
+    try { siteCms = JSON.parse(localStorage.getItem('ql_site_cms') || 'null'); } catch (e) { siteCms = null; }
+    if (!siteCms && Sec.idb) {
+      try {
+        const rec = await Sec.idb.get('quangloi_site_cms');
+        if (rec && rec.cms) siteCms = rec.cms;
+      } catch (e) { /* ignore */ }
+    }
+    const tasks = [
+      pushCloudState('products', prodDelta ? null : list, Number(localStorage.getItem('ql_products_updated_at') || stamp), prodDelta ? { delta: prodDelta } : undefined),
+      pushCloudState('settings', DataStore.getSettings(), Number(localStorage.getItem('ql_settings_updated_at') || stamp)),
+      pushCloudState('categories', DataStore.getCategories(), Number(localStorage.getItem('ql_categories_updated_at') || stamp))
+    ];
+    if (siteCms) {
+      tasks.push(pushCloudState('siteCms', siteCms, Number(localStorage.getItem('ql_site_cms_updated_at') || stamp)));
+    }
+    const results = await Promise.all(tasks);
+    const allOk = results.every(r => r && r.ok);
+    if (!silent) {
+      if (allOk) showToast('Đã đồng bộ lên Web!', 'Toàn bộ Sản phẩm, Cài đặt, Danh mục & Giao diện đã được đẩy lên quangloi.com.vn cho mọi khách hàng!', 'success');
+      else showToast('Đồng bộ chưa đầy đủ', 'Hãy đảm bảo đã đăng nhập bằng Admin / Quangloi@2027 và dung lượng ảnh không vượt 4MB.', 'warning');
+    }
+    return { ok: allOk, results };
+  }
+
   async function pullCloudState() {
     if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
       return null;
@@ -2408,6 +2458,8 @@
       const cloud = await resp.json().catch(() => null);
       if (!cloud || !cloud.ok) return null;
       let changed = false;
+      const hasToken = !!sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY);
+      const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
 
       if (cloud.settings && cloud.settings.data) {
         const localTs = Number(localStorage.getItem('ql_settings_updated_at') || 0);
@@ -2415,16 +2467,26 @@
           localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(cloud.settings.data));
           localStorage.setItem('ql_settings_updated_at', String(cloud.settings.ts));
           changed = true;
+        } else if (hasToken && localTs > cloud.settings.ts) {
+          pushCloudState('settings', DataStore.getSettings(), localTs);
         }
+      } else if (hasToken && localStorage.getItem(STORAGE_KEYS.SETTINGS)) {
+        pushCloudState('settings', DataStore.getSettings(), Number(localStorage.getItem('ql_settings_updated_at') || Date.now()));
       }
+
       if (cloud.categories && Array.isArray(cloud.categories.data)) {
         const localTs = Number(localStorage.getItem('ql_categories_updated_at') || 0);
         if (cloud.categories.ts > localTs) {
           localStorage.setItem('ql_categories', JSON.stringify(cloud.categories.data));
           localStorage.setItem('ql_categories_updated_at', String(cloud.categories.ts));
           changed = true;
+        } else if (hasToken && localTs > cloud.categories.ts) {
+          pushCloudState('categories', DataStore.getCategories(), localTs);
         }
+      } else if (hasToken && localStorage.getItem('ql_categories_updated_at')) {
+        pushCloudState('categories', DataStore.getCategories(), Number(localStorage.getItem('ql_categories_updated_at') || Date.now()));
       }
+
       if (cloud.siteCms && cloud.siteCms.data) {
         const localTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
         if (cloud.siteCms.ts > localTs) {
@@ -2440,23 +2502,34 @@
           changed = true;
         }
       }
-      if (cloud.products && Array.isArray(cloud.products.data)) {
-        const localTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
-        if (cloud.products.ts > localTs) {
-          const list = Sec.normalizeListForSide ? Sec.normalizeListForSide(cloud.products.data, true) : cloud.products.data;
-          _cachedProducts = list;
-          const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
-          if (Sec.syncProductsStorage) {
-            Sec.syncProductsStorage(list, base, cloud.products.ts);
-          } else {
-            localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
-            localStorage.setItem('ql_products_updated_at', String(cloud.products.ts));
-          }
-          localStorage.setItem('ql_products_seeded', '1');
-          window.dispatchEvent(new CustomEvent('ql:products-ready', { detail: { count: list.length, ts: cloud.products.ts } }));
-          changed = true;
+
+      const cloudProdTs = cloud.products ? (Number(cloud.products.ts) || 0) : 0;
+      const cloudProds = (cloud.products && cloud.products.delta && Sec.mergeProductsDelta)
+        ? Sec.mergeProductsDelta(base, cloud.products.delta, true)
+        : (cloud.products && Array.isArray(cloud.products.data) ? cloud.products.data : null);
+
+      const localProdTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
+      if (Array.isArray(cloudProds) && cloudProdTs > localProdTs) {
+        const list = Sec.normalizeListForSide ? Sec.normalizeListForSide(cloudProds, true) : cloudProds;
+        _cachedProducts = list;
+        if (Sec.syncProductsStorage) {
+          Sec.syncProductsStorage(list, base, cloudProdTs);
+        } else {
+          localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
+          localStorage.setItem('ql_products_updated_at', String(cloudProdTs));
+        }
+        localStorage.setItem('ql_products_seeded', '1');
+        window.dispatchEvent(new CustomEvent('ql:products-ready', { detail: { count: list.length, ts: cloudProdTs } }));
+        changed = true;
+      } else if (hasToken && (!cloud.products || localProdTs > cloudProdTs)) {
+        const curList = DataStore.getProducts();
+        const curDelta = Sec.buildProductsDelta ? Sec.buildProductsDelta(curList, base, { ts: localProdTs || Date.now(), stripLargeMedia: false }) : null;
+        const hasDiff = curDelta && (curDelta.items.length > 0 || curDelta.order.length !== base.length);
+        if (hasDiff || localProdTs > cloudProdTs) {
+          pushCloudState('products', curDelta ? null : curList, localProdTs || Date.now(), curDelta ? { delta: curDelta } : undefined);
         }
       }
+
       if (changed) {
         window.dispatchEvent(new CustomEvent('ql:cloud-ready', { detail: cloud }));
       }
@@ -2507,6 +2580,7 @@
     updateSidebarBadges,
     pushCloudState,
     pullCloudState,
+    syncAllLocalToCloud,
     isAuthenticated,
     checkAuth: checkAuthAndRenderLoginOverlay
   };

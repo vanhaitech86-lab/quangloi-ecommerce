@@ -265,6 +265,9 @@
             <button class="btn btn-secondary" id="btn-export-products-csv">
               <i class="fa-solid fa-file-csv"></i> Xuất CSV
             </button>
+            <button class="btn btn-secondary" onclick="QLAdmin.syncAllLocalToCloud && QLAdmin.syncAllLocalToCloud(false)" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;" title="Đẩy toàn bộ sản phẩm, cài đặt & nội dung web lên máy chủ cho khách hàng">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Đẩy Lên Web Ngay
+            </button>
             <button class="btn btn-secondary" id="btn-export-products-js" title="Tải file data/products.js mới nhất để đẩy lên GitHub cho toàn bộ khách hàng">
               <i class="fa-solid fa-cloud-arrow-down"></i> Xuất products.js
             </button>
@@ -745,8 +748,8 @@
   </div>
 
   <script src="../data/products.js?v=20261218d"></script>
-  <script src="../js/ql-security.js?v=20261224a"></script>
-  <script src="js/admin-core.js?v=20261224a"></script>
+  <script src="../js/ql-security.js?v=20261224c"></script>
+  <script src="js/admin-core.js?v=20261224c"></script>
   <script src="js/ai-catalog-agent.js?v=20261223t"></script>
   <script>
     let selectedProductIds = new Set();
