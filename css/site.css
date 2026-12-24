@@ -1281,6 +1281,9 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .grid,.grid.g4{grid-template-columns:repeat(3,minmax(0,1fr))}
   .home-hero .row{grid-template-columns:1fr}
   .hero-slide{grid-template-columns:1fr;padding:20px 44px 14px;text-align:center}
+  .hero-slide.hs-full-banner{padding:0;min-height:0}
+  .hero-slide.hs-full-banner a.hs-full-link{min-height:0}
+  .hero-slide.hs-full-banner img.hs-full-img{height:auto;max-height:360px}
   .hs-info{align-items:center}
   .hs-perks{justify-content:center}
   .hs-visual{height:240px}
@@ -1338,6 +1341,8 @@ table.cmp-table tr.cmp-diff td:first-child::after{
   .menu-toggle{padding:5px 9px;font-size:19px}
   .slider{min-height:0}
   .hero-slide{padding:14px 36px}
+  .hero-slide.hs-full-banner{padding:0}
+  .hero-slide.hs-full-banner img.hs-full-img{height:auto;min-height:175px}
   .hs-title{font-size:18px}
   .hs-visual{height:175px}
   .sl-thumbs{display:none}

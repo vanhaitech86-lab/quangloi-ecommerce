@@ -149,6 +149,9 @@
             <p class="page-desc">Theo dõi luồng xử lý đơn hàng: Mới &rarr; Xác nhận &rarr; Đang giao &rarr; Hoàn thành</p>
           </div>
           <div class="page-header-actions">
+            <button class="btn btn-secondary" id="btn-clear-demo-crm" style="color: #dc2626; border-color: #fecaca;">
+              <i class="fa-solid fa-broom"></i> Xóa dữ liệu mẫu
+            </button>
             <button class="btn btn-secondary" id="btn-export-orders-csv">
               <i class="fa-solid fa-file-csv"></i> Xuất CSV
             </button>
@@ -192,12 +195,42 @@
           </button>
         </div>
 
+        <!-- BULK ACTIONS BAR -->
+        <div id="orders-bulk-bar" style="display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: #1e3a8a;">
+            <i class="fa-solid fa-square-check" style="color: var(--primary); font-size: 16px;"></i>
+            <span>Đã chọn <span id="orders-selected-count" style="color: var(--primary);">0</span> đơn hàng</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-clear-selection" style="margin-left: 4px; padding: 4px 10px; font-size: 12px;">
+              Bỏ chọn
+            </button>
+          </div>
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+            <select id="bulk-order-status" class="filter-select" style="font-size: 13px; padding: 6px 10px; min-width: 170px;">
+              <option value="">-- Đổi trạng thái hàng loạt --</option>
+              <option value="Mới">Mới</option>
+              <option value="Đang xử lý">Đang xử lý</option>
+              <option value="Đang giao">Đang giao</option>
+              <option value="Hoàn thành">Hoàn thành (Đã thanh toán)</option>
+              <option value="Đã hủy">Đã hủy</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-bulk-apply-status">
+              <i class="fa-solid fa-check"></i> Áp dụng
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-delete-orders" style="background: #dc2626; color: #ffffff; border-color: #dc2626;">
+              <i class="fa-solid fa-trash-can"></i> Xóa đã chọn
+            </button>
+          </div>
+        </div>
+
         <!-- ORDERS TABLE CARD -->
         <div class="card">
           <div class="table-responsive">
             <table class="admin-table">
               <thead>
                 <tr>
+                  <th style="width: 40px; text-align: center;">
+                    <input type="checkbox" id="select-all-orders" title="Chọn tất cả đơn đang hiển thị" style="width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary);">
+                  </th>
                   <th>Mã Đơn</th>
                   <th>Khách Hàng</th>
                   <th>Số Điện Thoại</th>
@@ -328,10 +361,11 @@
     </div>
   </div>
 
-  <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223u"></script>
+  <script src="../js/ql-security.js?v=20261224a"></script>
+  <script src="js/admin-core.js?v=20261224a"></script>
   <script>
     let activeEditingOrderId = null;
+    const selectedOrderIds = new Set();
 
     document.addEventListener('DOMContentLoaded', () => {
       // Check query param from global search
@@ -342,6 +376,13 @@
       }
 
       renderOrdersTable();
+
+      // Bulk selection & demo cleanup
+      document.getElementById('select-all-orders').addEventListener('change', (e) => toggleSelectAllOrders(e.target.checked));
+      document.getElementById('btn-bulk-clear-selection').addEventListener('click', clearOrderSelection);
+      document.getElementById('btn-bulk-apply-status').addEventListener('click', handleBulkApplyStatus);
+      document.getElementById('btn-bulk-delete-orders').addEventListener('click', handleBulkDeleteOrders);
+      document.getElementById('btn-clear-demo-crm').addEventListener('click', handleClearDemoCRM);
 
       // Filters
       document.getElementById('order-search').addEventListener('input', renderOrdersTable);
@@ -365,16 +406,16 @@
       document.getElementById('btn-save-order-status').addEventListener('click', handleSaveOrderStatus);
     });
 
-    function renderOrdersTable() {
+    function getFilteredOrders() {
       const orders = QLAdmin.DataStore.getOrders();
       const q = document.getElementById('order-search').value.trim().toLowerCase();
       const statusFilter = document.getElementById('order-filter-status').value;
       const paymentFilter = document.getElementById('order-filter-payment').value;
 
-      const filtered = orders.filter(o => {
-        const matchQ = !q || 
-          o.id.toLowerCase().includes(q) || 
-          (o.customerName && o.customerName.toLowerCase().includes(q)) || 
+      return orders.filter(o => {
+        const matchQ = !q ||
+          o.id.toLowerCase().includes(q) ||
+          (o.customerName && o.customerName.toLowerCase().includes(q)) ||
           (o.customerPhone && o.customerPhone.includes(q)) ||
           (o.company && o.company.toLowerCase().includes(q));
 
@@ -383,10 +424,103 @@
 
         return matchQ && matchStatus && matchPayment;
       });
+    }
 
+    function updateOrdersBulkBar(filteredOrders) {
+      const allOrders = QLAdmin.DataStore.getOrders();
+      const existingIds = new Set(allOrders.map(o => o.id));
+      Array.from(selectedOrderIds).forEach(id => {
+        if (!existingIds.has(id)) selectedOrderIds.delete(id);
+      });
+
+      const visible = Array.isArray(filteredOrders) ? filteredOrders : getFilteredOrders();
+      const selectAllEl = document.getElementById('select-all-orders');
+      if (selectAllEl) {
+        if (visible.length === 0) {
+          selectAllEl.checked = false;
+          selectAllEl.indeterminate = false;
+        } else {
+          const selectedVisible = visible.filter(o => selectedOrderIds.has(o.id)).length;
+          selectAllEl.checked = selectedVisible > 0 && selectedVisible === visible.length;
+          selectAllEl.indeterminate = selectedVisible > 0 && selectedVisible < visible.length;
+        }
+      }
+
+      const bar = document.getElementById('orders-bulk-bar');
+      const countEl = document.getElementById('orders-selected-count');
+      if (bar && countEl) {
+        countEl.textContent = String(selectedOrderIds.size);
+        bar.style.display = selectedOrderIds.size > 0 ? 'flex' : 'none';
+      }
+    }
+
+    function toggleOrderSelect(orderId, checked) {
+      if (checked) {
+        selectedOrderIds.add(orderId);
+      } else {
+        selectedOrderIds.delete(orderId);
+      }
+      updateOrdersBulkBar();
+    }
+
+    function toggleSelectAllOrders(checked) {
+      const visible = getFilteredOrders();
+      visible.forEach(o => {
+        if (checked) selectedOrderIds.add(o.id);
+        else selectedOrderIds.delete(o.id);
+      });
+      renderOrdersTable();
+    }
+
+    function clearOrderSelection() {
+      selectedOrderIds.clear();
+      renderOrdersTable();
+    }
+
+    function handleBulkApplyStatus() {
+      const ids = Array.from(selectedOrderIds);
+      if (ids.length === 0) return;
+      const newStatus = document.getElementById('bulk-order-status').value;
+      if (!newStatus) {
+        QLAdmin.showToast('Chưa chọn trạng thái', 'Vui lòng chọn trạng thái muốn cập nhật cho các đơn đã chọn.', 'warning');
+        return;
+      }
+      const newPayment = newStatus === 'Hoàn thành' ? 'Đã thanh toán' : null;
+      const updated = QLAdmin.DataStore.updateOrdersStatusBatch(ids, newStatus, newPayment);
+      QLAdmin.showToast('Đã cập nhật hàng loạt', `Đã chuyển ${updated} đơn hàng sang trạng thái [${newStatus}].`, 'success');
+      selectedOrderIds.clear();
+      document.getElementById('bulk-order-status').value = '';
+      renderOrdersTable();
+      if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
+    }
+
+    function handleBulkDeleteOrders() {
+      const ids = Array.from(selectedOrderIds);
+      if (ids.length === 0) return;
+      if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn ${ids.length} đơn hàng đã chọn? Dữ liệu sẽ không khôi phục lại sau khi tải lại trang.`)) return;
+
+      QLAdmin.DataStore.deleteOrdersBatch(ids);
+      selectedOrderIds.clear();
+      QLAdmin.showToast('Đã xóa hàng loạt', `Đã xóa ${ids.length} đơn hàng khỏi hệ thống.`, 'info');
+      renderOrdersTable();
+      if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
+    }
+
+    function handleClearDemoCRM() {
+      if (!confirm('Xóa toàn bộ đơn hàng, khách hàng, thiết bị & leads mẫu để bắt đầu vận hành thực tế từ 0?\n(Danh mục sản phẩm vẫn được giữ nguyên!)')) return;
+      QLAdmin.DataStore.clearDemoCRMData();
+      selectedOrderIds.clear();
+      QLAdmin.showToast('Đã làm sạch dữ liệu mẫu', 'Đơn hàng và các chỉ số Dashboard đã đặt về 0 thực tế.', 'success');
+      renderOrdersTable();
+      if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
+    }
+
+    function renderOrdersTable() {
+      const filtered = getFilteredOrders();
       const tbody = document.getElementById('orders-table-body');
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; padding: 32px; color: #94a3b8;">Không tìm thấy đơn hàng phù hợp</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; padding: 32px; color: #94a3b8;">Chưa có đơn hàng nào</td></tr>`;
+        updateOrdersBulkBar(filtered);
         return;
       }
 
@@ -397,12 +531,16 @@
         if (o.orderStatus === 'Đang giao') badgeClass = 'badge-info';
         if (o.orderStatus === 'Đã hủy') badgeClass = 'badge-danger';
 
+        const isChecked = selectedOrderIds.has(o.id);
         const totalQty = (o.items || []).reduce((sum, item) => sum + (item.quantity || 1), 0);
         const itemSummary = (o.items && o.items[0]) ? o.items[0].name : 'Sản phẩm Quảng Lợi';
         const moreCount = (o.items && o.items.length > 1) ? ` <span style="font-size:11px; color:#64748b;">(+${o.items.length - 1} loại)</span>` : '';
 
         return `
-          <tr>
+          <tr${isChecked ? ' style="background: #f0f9ff;"' : ''}>
+            <td style="text-align: center;">
+              <input type="checkbox" class="order-row-checkbox" data-order-id="${QLAdmin.escapeHTML(o.id)}" ${isChecked ? 'checked' : ''} onchange="toggleOrderSelect('${QLAdmin.escapeJS(o.id)}', this.checked)" style="width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary);">
+            </td>
             <td><strong style="color: var(--primary); font-family: monospace;">${QLAdmin.escapeHTML(o.id)}</strong></td>
             <td>
               <div style="font-weight: 600;">${QLAdmin.escapeHTML(o.customerName)}</div>
@@ -437,6 +575,8 @@
           </tr>
         `;
       }).join('');
+
+      updateOrdersBulkBar(filtered);
     }
 
     function openManageOrderModal(orderId) {
@@ -528,13 +668,16 @@
       QLAdmin.showToast('Cập nhật thành công', `Đơn hàng #${activeEditingOrderId} đã cập nhật sang [${newStatus}]!`, 'success');
       closeManageModal();
       renderOrdersTable();
+      if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
     }
 
     function deleteOrder(orderId) {
       if (confirm(`Bạn có chắc chắn muốn xóa đơn hàng #${orderId}? Hành động này không thể hoàn tác.`)) {
         QLAdmin.DataStore.deleteOrder(orderId);
+        selectedOrderIds.delete(orderId);
         QLAdmin.showToast('Đã xóa', `Đơn hàng #${orderId} đã được xóa!`, 'info');
         renderOrdersTable();
+        if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
       }
     }
 

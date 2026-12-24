@@ -152,12 +152,12 @@
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
           <!-- LEFT COLUMN: MAIN FORMS -->
           <div style="display: flex; flex-direction: column; gap: 24px;">
-            <!-- 1. COMPANY INFO FORM -->
+            <!-- 1. COMPANY & FOOTER INFO FORM -->
             <div class="card">
               <div class="card-header">
                 <div class="card-title">
                   <i class="fa-solid fa-building"></i>
-                  Thông Tin Doanh Nghiệp (Hiển thị trên website & hóa đơn)
+                  Thông Tin Doanh Nghiệp &amp; Chân Trang Website (Thêm / Bớt trực tiếp)
                 </div>
               </div>
               <form id="form-settings-company">
@@ -167,20 +167,27 @@
                     <input type="text" id="setting-company-name" class="form-control" required>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Tên Viết Tắt / Thương Hiệu</label>
-                    <input type="text" id="setting-short-name" class="form-control">
+                    <label class="form-label">Tên Thương Hiệu / Logo</label>
+                    <input type="text" id="setting-short-name" class="form-control" placeholder="QUẢNG LỢI">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Dòng Phụ Logo</label>
+                    <input type="text" id="setting-sub-brand" class="form-control" placeholder="Thiết bị văn phòng">
+                  </div>
+                  <div class="form-group col-span-2">
+                    <label class="form-label">Khẩu Hiệu Thương Hiệu (Slogan)</label>
+                    <input type="text" id="setting-slogan" class="form-control" placeholder="Tổng đại lý chính hãng">
                   </div>
                   <div class="form-group">
                     <label class="form-label">Mã Số Thuế (MST)</label>
                     <input type="text" id="setting-tax-id" class="form-control">
                   </div>
                   <div class="form-group">
-                    <label class="form-label required">Hotline Kinh Doanh</label>
-                    <input type="text" id="setting-hotline" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">Điện Thoại Bàn</label>
-                    <input type="text" id="setting-phone" class="form-control">
+                    <label class="form-label">Giấy Phép Kinh Doanh (GPKD) &amp; Ngày Cấp</label>
+                    <div style="display:flex;gap:8px;">
+                      <input type="text" id="setting-license" class="form-control" placeholder="0102006404" style="flex:1;">
+                      <input type="text" id="setting-license-date" class="form-control" placeholder="25/09/2002" style="width:125px;">
+                    </div>
                   </div>
                   <div class="form-group">
                     <label class="form-label required">Email Liên Hệ</label>
@@ -191,48 +198,88 @@
                     <input type="text" id="setting-website" class="form-control">
                   </div>
                   <div class="form-group col-span-2">
-                    <label class="form-label required">Địa Chỉ Trụ Sở & Showroom</label>
+                    <label class="form-label required">Địa Chỉ Trụ Sở &amp; Showroom</label>
                     <input type="text" id="setting-address" class="form-control" required>
+                  </div>
+
+                  <!-- Danh sách Hotline động -->
+                  <div class="form-group col-span-2" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-phone" style="color:#dc2626;"></i> Danh sách Số Hotline (Chân trang &amp; Đầu trang)</label>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-add-hotline"><i class="fa-solid fa-plus"></i> Thêm Hotline</button>
+                    </div>
+                    <div id="setting-hotlines-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                  </div>
+
+                  <!-- Danh sách Điện thoại bàn động -->
+                  <div class="form-group col-span-2" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-tty" style="color:#2563eb;"></i> Danh sách Điện Thoại Bàn</label>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-add-landline"><i class="fa-solid fa-plus"></i> Thêm Số Bàn</button>
+                    </div>
+                    <div id="setting-landlines-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                  </div>
+
+                  <!-- Kết nối Zalo / Fanpage / YouTube -->
+                  <div class="form-group">
+                    <label class="form-label">Link Chat Zalo</label>
+                    <input type="text" id="setting-zalo-url" class="form-control" placeholder="https://zalo.me/0913524260">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Link Fanpage Facebook</label>
+                    <input type="text" id="setting-facebook-url" class="form-control" placeholder="https://www.facebook.com/quangloi.com.vn/">
+                  </div>
+                  <div class="form-group col-span-2">
+                    <label class="form-label">Link Kênh YouTube</label>
+                    <input type="text" id="setting-youtube-url" class="form-control" placeholder="https://www.youtube.com/@thietbimayvanphongquangloi2847">
+                  </div>
+
+                  <!-- Cột Chính sách & Quản trị Footer -->
+                  <div class="form-group col-span-2" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-list-check" style="color:#0f172a;"></i> Cột "Chính Sách &amp; Quản Trị" ở Chân trang</label>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-add-policy"><i class="fa-solid fa-plus"></i> Thêm Liên Kết</button>
+                    </div>
+                    <div id="setting-policies-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                  </div>
+
+                  <!-- Cột Cam kết Zalo & Fanpage Footer -->
+                  <div class="form-group col-span-2" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                      <label class="form-label" style="margin:0;"><i class="fa-solid fa-circle-check" style="color:#16a34a;"></i> Các Dòng Cam Kết Ở Cột "Kết Nối Zalo &amp; Fanpage"</label>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-add-commitment"><i class="fa-solid fa-plus"></i> Thêm Dòng</button>
+                    </div>
+                    <div id="setting-commitments-list" style="display:flex;flex-direction:column;gap:8px;"></div>
                   </div>
                 </div>
                 <div style="margin-top: 14px; text-align: right;">
                   <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Thông Tin Doanh Nghiệp
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Thông Tin Doanh Nghiệp &amp; Chân Trang
                   </button>
                 </div>
               </form>
             </div>
 
-            <!-- 2. BANKING & PAYMENT SETTINGS -->
+            <!-- 2. BANKING & PAYMENT SETTINGS (DYNAMIC LIST) -->
             <div class="card">
-              <div class="card-header">
+              <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
                 <div class="card-title">
                   <i class="fa-solid fa-building-columns"></i>
-                  Tài Khoản Ngân Hàng Thanh Toán
+                  Danh Sách Tài Khoản Ngân Hàng (Thêm / Bớt trực tiếp)
                 </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-add-bank-account">
+                  <i class="fa-solid fa-plus"></i> Thêm Tài Khoản Ngân Hàng
+                </button>
               </div>
               <form id="form-settings-bank">
-                <div class="form-grid">
-                  <div class="form-group col-span-2">
-                    <label class="form-label required">Tên Ngân Hàng</label>
-                    <input type="text" id="setting-bank-name" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label required">Số Tài Khoản</label>
-                    <input type="text" id="setting-bank-account" class="form-control" required>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label required">Chủ Tài Khoản (Không dấu)</label>
-                    <input type="text" id="setting-bank-holder" class="form-control" required>
-                  </div>
-                  <div class="form-group col-span-2">
-                    <label class="form-label">Chi Nhánh Mở Tài Khoản</label>
-                    <input type="text" id="setting-bank-branch" class="form-control">
-                  </div>
+                <div class="form-group" style="margin-bottom: 14px;">
+                  <label class="form-label required">Tên Chủ Tài Khoản (Hiển thị chung trên khung Ngân hàng &amp; VietQR)</label>
+                  <input type="text" id="setting-bank-holder" class="form-control" required placeholder="CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI">
                 </div>
+                <div id="setting-banks-list" style="display:flex;flex-direction:column;gap:12px;"></div>
                 <div style="margin-top: 14px; text-align: right;">
                   <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Tài Khoản Ngân Hàng
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Danh Sách Tài Khoản Ngân Hàng
                   </button>
                 </div>
               </form>
@@ -495,13 +542,43 @@
     </div>
   </div>
 
-  <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223u"></script>
+  <script src="../js/ql-security.js?v=20261224a"></script>
+  <script src="js/admin-core.js?v=20261224a"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
       renderAdminAccounts();
       renderSecurityLogs();
+
+      // Dynamic Company/Footer/Bank list buttons
+      document.getElementById('btn-add-hotline').addEventListener('click', () => {
+        draftCompanyLists.hotlines.push('');
+        renderSimpleList('setting-hotlines-list', draftCompanyLists.hotlines, 'VD: 0913 524 260');
+      });
+      document.getElementById('btn-add-landline').addEventListener('click', () => {
+        draftCompanyLists.landlines.push('');
+        renderSimpleList('setting-landlines-list', draftCompanyLists.landlines, 'VD: 024 3565 7494');
+      });
+      document.getElementById('btn-add-policy').addEventListener('click', () => {
+        draftCompanyLists.policies.push({ label: 'Liên kết mới', url: 'pages/contact.html' });
+        renderPoliciesList();
+      });
+      document.getElementById('btn-add-commitment').addEventListener('click', () => {
+        draftCompanyLists.commitments.push('Cam kết dịch vụ mới');
+        renderSimpleList('setting-commitments-list', draftCompanyLists.commitments, 'VD: Bảo hành 12 tháng theo tiêu chuẩn NSX');
+      });
+      document.getElementById('btn-add-bank-account').addEventListener('click', () => {
+        draftBanks.push({
+          id: 'bank-' + Date.now().toString(36),
+          bankName: 'Vietcombank',
+          bin: '970436',
+          account: '',
+          desc: '',
+          logo: 'img/site/logo-vietcombank.svg',
+          isVietQR: draftBanks.length === 0
+        });
+        renderBanksList();
+      });
 
       // Company info submit
       document.getElementById('form-settings-company').addEventListener('submit', handleSaveCompany);
@@ -647,23 +724,238 @@
       renderSecurityLogs();
     };
 
+    const BANK_PRESETS = [
+      { label: 'Techcombank (970407)', bankName: 'Techcombank', bin: '970407', logo: 'img/site/logo-techcombank.png' },
+      { label: 'Vietcombank (970436)', bankName: 'Vietcombank', bin: '970436', logo: 'img/site/logo-vietcombank.svg' },
+      { label: 'BIDV (970418)', bankName: 'BIDV', bin: '970418', logo: '' },
+      { label: 'VietinBank (970415)', bankName: 'VietinBank', bin: '970415', logo: '' },
+      { label: 'MB Bank (970422)', bankName: 'MB Bank', bin: '970422', logo: '' },
+      { label: 'ACB (970416)', bankName: 'ACB', bin: '970416', logo: '' },
+      { label: 'Agribank (970405)', bankName: 'Agribank', bin: '970405', logo: '' },
+      { label: 'VPBank (970432)', bankName: 'VPBank', bin: '970432', logo: '' },
+      { label: 'TPBank (970423)', bankName: 'TPBank', bin: '970423', logo: '' },
+      { label: 'Sacombank (970403)', bankName: 'Sacombank', bin: '970403', logo: '' }
+    ];
+
+    const draftCompanyLists = {
+      hotlines: [],
+      landlines: [],
+      policies: [],
+      commitments: []
+    };
+    let draftBanks = [];
+
+    function renderSimpleList(containerId, arr, placeholder) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      if (!arr.length) {
+        box.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:4px 0;">Chưa có mục nào — bấm nút Thêm bên trên để bổ sung.</div>';
+        return;
+      }
+      box.innerHTML = arr.map((val, idx) => `
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" class="form-control simple-item-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(val || '')}" placeholder="${QLAdmin.escapeHTML(placeholder || '')}" style="flex:1;">
+          <button type="button" class="btn btn-secondary btn-sm simple-item-del" data-idx="${idx}" style="color:#dc2626;border-color:#fecaca;" title="Xóa dòng này">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+      box.querySelectorAll('.simple-item-inp').forEach(inp => {
+        inp.addEventListener('input', () => {
+          arr[Number(inp.dataset.idx)] = inp.value;
+        });
+      });
+      box.querySelectorAll('.simple-item-del').forEach(btn => {
+        btn.addEventListener('click', () => {
+          arr.splice(Number(btn.dataset.idx), 1);
+          renderSimpleList(containerId, arr, placeholder);
+        });
+      });
+    }
+
+    function renderPoliciesList() {
+      const box = document.getElementById('setting-policies-list');
+      if (!box) return;
+      if (!draftCompanyLists.policies.length) {
+        box.innerHTML = '<div style="font-size:12px;color:#94a3b8;padding:4px 0;">Chưa có liên kết chính sách nào.</div>';
+        return;
+      }
+      box.innerHTML = draftCompanyLists.policies.map((it, idx) => `
+        <div style="display:grid;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:center;">
+          <input type="text" class="form-control pol-label-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(it.label || '')}" placeholder="Tên mục hiển thị">
+          <input type="text" class="form-control pol-url-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(it.url || '')}" placeholder="Đường dẫn (VD: pages/about.html)">
+          <button type="button" class="btn btn-secondary btn-sm pol-del-btn" data-idx="${idx}" style="color:#dc2626;border-color:#fecaca;" title="Xóa mục">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+      box.querySelectorAll('.pol-label-inp').forEach(el => {
+        el.addEventListener('input', () => { draftCompanyLists.policies[Number(el.dataset.idx)].label = el.value; });
+      });
+      box.querySelectorAll('.pol-url-inp').forEach(el => {
+        el.addEventListener('input', () => { draftCompanyLists.policies[Number(el.dataset.idx)].url = el.value; });
+      });
+      box.querySelectorAll('.pol-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          draftCompanyLists.policies.splice(Number(btn.dataset.idx), 1);
+          renderPoliciesList();
+        });
+      });
+    }
+
+    function renderBanksList() {
+      const box = document.getElementById('setting-banks-list');
+      if (!box) return;
+      if (!draftBanks.length) {
+        box.innerHTML = '<div style="font-size:12.5px;color:#94a3b8;padding:12px;text-align:center;border:1px dashed #cbd5e1;border-radius:10px;">Chưa có tài khoản ngân hàng nào. Nhấn "Thêm Tài Khoản Ngân Hàng" ở góc trên để thêm mới.</div>';
+        return;
+      }
+      box.innerHTML = draftBanks.map((b, idx) => `
+        <div style="border:1px solid ${b.isVietQR ? '#93c5fd' : '#e2e8f0'};background:${b.isVietQR ? '#eff6ff' : '#f8fafc'};border-radius:10px;padding:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+            <strong style="font-size:13px;color:#0f172a;">Tài khoản #${idx + 1} ${b.bankName ? '— ' + QLAdmin.escapeHTML(b.bankName) : ''}</strong>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#1d4ed8;cursor:pointer;">
+                <input type="radio" name="bank-vietqr-default" class="bank-qr-radio" data-idx="${idx}" ${b.isVietQR ? 'checked' : ''}>
+                Dùng cho mã VietQR
+              </label>
+              <button type="button" class="btn btn-secondary btn-sm bank-del-btn" data-idx="${idx}" style="color:#dc2626;border-color:#fecaca;padding:3px 9px;font-size:12px;">
+                <i class="fa-solid fa-trash-can"></i> Xóa
+              </button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">Chọn Nhanh Ngân Hàng</label>
+              <select class="form-control bank-preset-sel" data-idx="${idx}">
+                <option value="">-- Tùy chỉnh bên cạnh --</option>
+                ${BANK_PRESETS.map(p => `<option value="${QLAdmin.escapeHTML(p.bin)}" ${b.bin === p.bin ? 'selected' : ''}>${QLAdmin.escapeHTML(p.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label required">Tên Ngân Hàng</label>
+              <input type="text" class="form-control bank-name-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(b.bankName || '')}" placeholder="VD: Techcombank, Vietcombank..." required>
+            </div>
+            <div class="form-group">
+              <label class="form-label required">Số Tài Khoản</label>
+              <input type="text" class="form-control bank-acc-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(b.account || '')}" placeholder="VD: 103 21 36 36 76 013" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mã BIN VietQR (6 số)</label>
+              <input type="text" class="form-control bank-bin-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(b.bin || '')}" placeholder="VD: 970436">
+            </div>
+            <div class="form-group col-span-2">
+              <label class="form-label">Chi Nhánh / Mô Tả Hiển Thị Dưới STK</label>
+              <input type="text" class="form-control bank-desc-inp" data-idx="${idx}" value="${QLAdmin.escapeHTML(b.desc || '')}" placeholder="VD: Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội">
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      box.querySelectorAll('.bank-preset-sel').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const i = Number(sel.dataset.idx);
+          const p = BANK_PRESETS.find(x => x.bin === sel.value);
+          if (p) {
+            draftBanks[i].bankName = p.bankName;
+            draftBanks[i].bin = p.bin;
+            draftBanks[i].logo = p.logo || '';
+            renderBanksList();
+          }
+        });
+      });
+      box.querySelectorAll('.bank-name-inp').forEach(inp => inp.addEventListener('input', () => { draftBanks[Number(inp.dataset.idx)].bankName = inp.value; }));
+      box.querySelectorAll('.bank-acc-inp').forEach(inp => inp.addEventListener('input', () => { draftBanks[Number(inp.dataset.idx)].account = inp.value; }));
+      box.querySelectorAll('.bank-bin-inp').forEach(inp => inp.addEventListener('input', () => { draftBanks[Number(inp.dataset.idx)].bin = inp.value; }));
+      box.querySelectorAll('.bank-desc-inp').forEach(inp => inp.addEventListener('input', () => { draftBanks[Number(inp.dataset.idx)].desc = inp.value; }));
+      box.querySelectorAll('.bank-qr-radio').forEach(rad => {
+        rad.addEventListener('change', () => {
+          const i = Number(rad.dataset.idx);
+          draftBanks.forEach((bk, idx2) => { bk.isVietQR = idx2 === i; });
+          renderBanksList();
+        });
+      });
+      box.querySelectorAll('.bank-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          draftBanks.splice(Number(btn.dataset.idx), 1);
+          if (draftBanks.length && !draftBanks.some(x => x.isVietQR)) draftBanks[0].isVietQR = true;
+          renderBanksList();
+        });
+      });
+    }
+
     function loadSettings() {
       const s = QLAdmin.DataStore.getSettings();
-      // Company
+      // Company & Footer
       document.getElementById('setting-company-name').value = s.companyName || '';
       document.getElementById('setting-short-name').value = s.shortName || '';
+      document.getElementById('setting-sub-brand').value = s.subBrand || 'Thiết bị văn phòng';
+      document.getElementById('setting-slogan').value = s.slogan || 'Tổng đại lý chính hãng';
       document.getElementById('setting-tax-id').value = s.taxId || '';
-      document.getElementById('setting-hotline').value = s.hotline || '';
-      document.getElementById('setting-phone').value = s.phone || '';
+      document.getElementById('setting-license').value = s.license || '0102006404';
+      document.getElementById('setting-license-date').value = s.licenseDate || '25/09/2002';
       document.getElementById('setting-email').value = s.email || '';
       document.getElementById('setting-website').value = s.website || '';
       document.getElementById('setting-address').value = s.address || '';
+      document.getElementById('setting-zalo-url').value = s.zaloUrl || 'https://zalo.me/0913524260';
+      document.getElementById('setting-facebook-url').value = s.facebookUrl || 'https://www.facebook.com/quangloi.com.vn/';
+      document.getElementById('setting-youtube-url').value = s.youtubeUrl || 'https://www.youtube.com/@thietbimayvanphongquangloi2847';
 
-      // Bank
-      document.getElementById('setting-bank-name').value = s.bankName || '';
-      document.getElementById('setting-bank-account').value = s.bankAccount || '';
+      draftCompanyLists.hotlines = Array.isArray(s.hotlines)
+        ? s.hotlines.slice()
+        : (s.hotline ? [s.hotline] : ['0913 524 260', '0977277516', '0987782626', '0345887622']);
+      draftCompanyLists.landlines = Array.isArray(s.landlines)
+        ? s.landlines.slice()
+        : ['024 3565 7494', '024 3565 7495', '024 3662 3681'];
+      draftCompanyLists.policies = Array.isArray(s.footerPolicies)
+        ? JSON.parse(JSON.stringify(s.footerPolicies))
+        : [
+            { label: 'Giới thiệu Cty Quảng Lợi', url: 'pages/about.html' },
+            { label: 'Dịch vụ cho thuê máy photocopy', url: 'pages/rental-service.html' },
+            { label: 'Chính sách bảo hành & vận chuyển', url: 'pages/contact.html' },
+            { label: 'Liên hệ & Nhận báo giá dự án', url: 'pages/contact.html' },
+            { label: 'Giỏ hàng & Thanh toán VietQR', url: 'pages/cart.html' }
+          ];
+      draftCompanyLists.commitments = Array.isArray(s.footerCommitments)
+        ? s.footerCommitments.slice()
+        : [
+            'Sản phẩm chính hãng, đầy đủ CO/CQ',
+            'Bảo hành 12 tháng theo tiêu chuẩn NSX',
+            'Miễn phí giao & lắp đặt nội thành Hà Nội'
+          ];
+
+      renderSimpleList('setting-hotlines-list', draftCompanyLists.hotlines, 'VD: 0913 524 260');
+      renderSimpleList('setting-landlines-list', draftCompanyLists.landlines, 'VD: 024 3565 7494');
+      renderPoliciesList();
+      renderSimpleList('setting-commitments-list', draftCompanyLists.commitments, 'VD: Sản phẩm chính hãng, đầy đủ CO/CQ');
+
+      // Bank Accounts
       document.getElementById('setting-bank-holder').value = s.bankHolder || '';
-      document.getElementById('setting-bank-branch').value = s.bankBranch || '';
+      if (Array.isArray(s.bankAccounts)) {
+        draftBanks = JSON.parse(JSON.stringify(s.bankAccounts));
+      } else {
+        draftBanks = [
+          {
+            id: 'tcb',
+            bankName: 'Techcombank',
+            bin: '970407',
+            account: '103 21 36 36 76 013',
+            desc: 'Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội',
+            logo: 'img/site/logo-techcombank.png',
+            isVietQR: false
+          },
+          {
+            id: 'vcb',
+            bankName: s.bankName || 'Vietcombank',
+            bin: '970436',
+            account: s.bankAccount || '0011004305358',
+            desc: s.bankBranch || 'Vietcombank - Sở giao dịch',
+            logo: 'img/site/logo-vietcombank.svg',
+            isVietQR: true
+          }
+        ];
+      }
+      renderBanksList();
 
       // Service Banners
       const b1 = document.getElementById('setting-svc-banner1');
@@ -688,29 +980,66 @@
     function handleSaveCompany(e) {
       e.preventDefault();
       const s = QLAdmin.DataStore.getSettings();
+      const cleanHotlines = draftCompanyLists.hotlines.map(x => String(x || '').trim()).filter(Boolean);
+      const cleanLandlines = draftCompanyLists.landlines.map(x => String(x || '').trim()).filter(Boolean);
+      const cleanPolicies = draftCompanyLists.policies
+        .map(x => ({ label: String(x && x.label || '').trim(), url: String(x && x.url || '').trim() || 'pages/contact.html' }))
+        .filter(x => x.label);
+      const cleanCommitments = draftCompanyLists.commitments.map(x => String(x || '').trim()).filter(Boolean);
+
       s.companyName = document.getElementById('setting-company-name').value.trim();
       s.shortName = document.getElementById('setting-short-name').value.trim();
+      s.subBrand = document.getElementById('setting-sub-brand').value.trim();
+      s.slogan = document.getElementById('setting-slogan').value.trim();
       s.taxId = document.getElementById('setting-tax-id').value.trim();
-      s.hotline = document.getElementById('setting-hotline').value.trim();
-      s.phone = document.getElementById('setting-phone').value.trim();
+      s.license = document.getElementById('setting-license').value.trim();
+      s.licenseDate = document.getElementById('setting-license-date').value.trim();
+      s.hotlines = cleanHotlines;
+      s.hotline = cleanHotlines[0] || '';
+      s.landlines = cleanLandlines;
+      s.phone = cleanLandlines.join(' · ');
       s.email = document.getElementById('setting-email').value.trim();
       s.website = document.getElementById('setting-website').value.trim();
       s.address = document.getElementById('setting-address').value.trim();
+      s.zaloUrl = document.getElementById('setting-zalo-url').value.trim();
+      s.facebookUrl = document.getElementById('setting-facebook-url').value.trim();
+      s.youtubeUrl = document.getElementById('setting-youtube-url').value.trim();
+      s.footerPolicies = cleanPolicies;
+      s.footerCommitments = cleanCommitments;
 
       QLAdmin.DataStore.saveSettings(s);
-      QLAdmin.showToast('Thành công', 'Đã lưu thông tin doanh nghiệp Quảng Lợi!', 'success');
+      loadSettings();
+      QLAdmin.showToast('Thành công', 'Đã lưu thông tin doanh nghiệp & chân trang Quảng Lợi!', 'success');
     }
 
     function handleSaveBank(e) {
       e.preventDefault();
       const s = QLAdmin.DataStore.getSettings();
-      s.bankName = document.getElementById('setting-bank-name').value.trim();
-      s.bankAccount = document.getElementById('setting-bank-account').value.trim();
-      s.bankHolder = document.getElementById('setting-bank-holder').value.trim();
-      s.bankBranch = document.getElementById('setting-bank-branch').value.trim();
+      const holder = document.getElementById('setting-bank-holder').value.trim();
+      const cleaned = draftBanks.map(b => ({
+        id: b.id || ('bank-' + Math.random().toString(36).slice(2, 7)),
+        bankName: String(b.bankName || '').trim(),
+        bin: String(b.bin || '').trim() || '970436',
+        account: String(b.account || '').trim(),
+        desc: String(b.desc || '').trim(),
+        logo: String(b.logo || '').trim(),
+        isVietQR: Boolean(b.isVietQR)
+      })).filter(b => b.bankName && b.account);
+
+      if (cleaned.length && !cleaned.some(b => b.isVietQR)) {
+        cleaned[0].isVietQR = true;
+      }
+      const mainQrBank = cleaned.find(b => b.isVietQR) || cleaned[0] || null;
+
+      s.bankHolder = holder;
+      s.bankAccounts = cleaned;
+      s.bankName = mainQrBank ? mainQrBank.bankName : '';
+      s.bankAccount = mainQrBank ? mainQrBank.account.replace(/\s+/g, '') : '';
+      s.bankBranch = mainQrBank ? mainQrBank.desc : '';
 
       QLAdmin.DataStore.saveSettings(s);
-      QLAdmin.showToast('Thành công', 'Đã lưu thông tin tài khoản ngân hàng!', 'success');
+      loadSettings();
+      QLAdmin.showToast('Thành công', `Đã lưu ${cleaned.length} tài khoản ngân hàng & đồng bộ lên Website!`, 'success');
     }
 
     function handleSaveBanners(e) {
@@ -867,11 +1196,16 @@
 
     function handleResetSampleData() {
       if (confirm('Bạn có chắc chắn muốn nạp lại toàn bộ dữ liệu mẫu ban đầu của Quảng Lợi? Dữ liệu tùy biến hiện tại sẽ được cập nhật lại theo bộ chuẩn.')) {
+        localStorage.removeItem('ql_seed_v2_done');
+        localStorage.removeItem('ql_products_seeded');
+        localStorage.removeItem('ql_products_delta');
+        localStorage.removeItem('ql_products_idb_only');
         localStorage.removeItem('ql_orders');
         localStorage.removeItem('ql_customers');
         localStorage.removeItem('ql_products');
         localStorage.removeItem('ql_devices');
         localStorage.removeItem('ql_leads');
+        localStorage.removeItem('ql_analytics');
         localStorage.removeItem('ql_settings');
         QLAdmin.showToast('Thành công', 'Đã nạp lại dữ liệu chuẩn của Quảng Lợi!', 'success');
         setTimeout(() => window.location.reload(), 800);

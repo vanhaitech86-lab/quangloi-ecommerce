@@ -375,8 +375,8 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223u"></script>
+  <script src="../js/ql-security.js?v=20261224a"></script>
+  <script src="js/admin-core.js?v=20261224a"></script>
   <script>
     (function () {
       'use strict';
@@ -691,23 +691,47 @@
         };
 
         const stamp = Date.now();
+        let idbPromise = Promise.resolve(false);
         if (window.QLSec && window.QLSec.idb) {
-          window.QLSec.idb.set('quangloi_site_cms', { ts: stamp, cms: deepClone(cms) });
+          idbPromise = window.QLSec.idb.set('quangloi_site_cms', { ts: stamp, cms: deepClone(cms) }).catch(() => false);
+        }
+        const cloudPromise = QLAdmin.pushCloudState ? QLAdmin.pushCloudState('siteCms', deepClone(cms), stamp) : Promise.resolve(null);
+        const notifyStorefront = () => {
+          try { localStorage.setItem(CMS_TS_KEY, String(stamp)); } catch (e) { /* ignore */ }
+          try {
+            if (typeof BroadcastChannel !== 'undefined') {
+              const bc = new BroadcastChannel('ql_cms_sync');
+              bc.postMessage({ ts: stamp });
+              bc.close();
+            }
+          } catch (e) { /* ignore */ }
+        };
+        if (!silent) {
+          cloudPromise.then((res) => {
+            if (res && res.ok) {
+              QLAdmin.showToast('Đã đẩy lên máy chủ!', 'Mọi thay đổi giao diện đã đồng bộ trực tiếp lên Website quangloi.com.vn cho mọi thiết bị!', 'success');
+            }
+          });
         }
         try {
           const json = JSON.stringify(cms);
           localStorage.setItem(CMS_KEY, json);
+          localStorage.removeItem('ql_site_cms_idb');
           localStorage.removeItem('quangloi_site_cms_idb');
-          localStorage.setItem(CMS_TS_KEY, String(stamp));
+          notifyStorefront();
+          idbPromise.then(() => notifyStorefront());
           if (!silent) QLAdmin.showToast('Đã lưu thành công', 'Toàn bộ thay đổi đã đồng bộ trực tiếp ra Website!', 'success');
         } catch (err) {
           if (window.QLSec && window.QLSec.trimLocalStorageBloat) window.QLSec.trimLocalStorageBloat();
           try {
             localStorage.removeItem(CMS_KEY);
-            localStorage.setItem('quangloi_site_cms_idb', '1');
-            localStorage.setItem(CMS_TS_KEY, String(stamp));
+            localStorage.setItem('ql_site_cms_idb', '1');
+            localStorage.removeItem('quangloi_site_cms_idb');
+            notifyStorefront();
+            idbPromise.then(() => notifyStorefront());
             if (!silent) QLAdmin.showToast('Đã lưu vào IndexedDB', 'Dữ liệu ảnh lớn đã được lưu an toàn sang bộ nhớ mở rộng (IndexedDB) & đồng bộ lên Website!', 'success');
           } catch (e2) {
+            idbPromise.then(() => notifyStorefront());
             if (!silent) QLAdmin.showToast('Đã lưu vào bộ nhớ mở rộng', 'Cấu hình đã được lưu vào IndexedDB!', 'info');
           }
         }
@@ -1232,12 +1256,17 @@
           window.QLSec.idb.get('quangloi_site_cms').then((rec) => {
             if (!rec || !rec.cms) return;
             const lsTs = Number(localStorage.getItem(CMS_TS_KEY) || 0);
-            if (localStorage.getItem('quangloi_site_cms_idb') === '1' || Number(rec.ts || 0) > lsTs) {
+            const hasIdbFlag = localStorage.getItem('ql_site_cms_idb') === '1' || localStorage.getItem('quangloi_site_cms_idb') === '1';
+            if (hasIdbFlag || Number(rec.ts || 0) > lsTs || !localStorage.getItem(CMS_KEY)) {
               cms = Object.assign(deepClone(DEFAULT_CMS), rec.cms);
               renderAll();
             }
           });
         }
+        window.addEventListener('ql:cloud-ready', () => {
+          loadCms();
+          renderAll();
+        });
         window.addEventListener('ql:products-ready', () => {
           allProducts = QLAdmin.DataStore.getProducts();
           renderBestsellers();
@@ -1321,9 +1350,21 @@
           r.onload = () => {
             try {
               const obj = JSON.parse(r.result);
-              localStorage.setItem(CMS_KEY, JSON.stringify(obj));
-              localStorage.setItem(CMS_TS_KEY, String(Date.now()));
-              loadCms(); renderAll();
+              const impStamp = Date.now();
+              if (window.QLSec && window.QLSec.idb) {
+                window.QLSec.idb.set('quangloi_site_cms', { ts: impStamp, cms: obj }).catch(() => {});
+              }
+              try {
+                localStorage.setItem(CMS_KEY, JSON.stringify(obj));
+                localStorage.removeItem('ql_site_cms_idb');
+                localStorage.removeItem('quangloi_site_cms_idb');
+              } catch (lsErr) {
+                localStorage.removeItem(CMS_KEY);
+                localStorage.setItem('ql_site_cms_idb', '1');
+              }
+              localStorage.setItem(CMS_TS_KEY, String(impStamp));
+              cms = Object.assign(deepClone(DEFAULT_CMS), obj);
+              saveCms(true); renderAll();
               QLAdmin.showToast('Nhập cấu hình thành công', 'Đã cập nhật nội dung CMS lên Website!', 'success');
             } catch (err) {
               QLAdmin.showToast('File không hợp lệ', 'Vui lòng chọn đúng file JSON xuất từ Quản Lý Nội Dung!', 'danger');
@@ -1334,9 +1375,12 @@
         document.getElementById('btn-cms-reset').addEventListener('click', () => {
           if (!confirm('Khôi phục toàn bộ Banner, Khuyến mại, Top bán chạy, Tin tức, Video, Gói thuê & Hotline về mặc định ban đầu?')) return;
           localStorage.removeItem(CMS_KEY);
+          localStorage.removeItem('ql_site_cms_idb');
           localStorage.removeItem('quangloi_site_cms_idb');
           if (window.QLSec && window.QLSec.idb) window.QLSec.idb.del('quangloi_site_cms');
-          localStorage.setItem(CMS_TS_KEY, String(Date.now()));
+          const resetStamp = Date.now();
+          localStorage.setItem(CMS_TS_KEY, String(resetStamp));
+          if (QLAdmin.pushCloudState) QLAdmin.pushCloudState('siteCms', null, resetStamp, { reset: true });
           loadCms(); renderAll();
           QLAdmin.showToast('Đã khôi phục mặc định', 'Toàn bộ giao diện đã trở về cấu hình chuẩn Quảng Lợi!', 'warning');
         });

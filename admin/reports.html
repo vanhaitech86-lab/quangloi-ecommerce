@@ -435,8 +435,8 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223u"></script>
+  <script src="../js/ql-security.js?v=20261224a"></script>
+  <script src="js/admin-core.js?v=20261224a"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       renderReportCharts();
@@ -451,20 +451,22 @@
       const ana = QLAdmin.DataStore.getAnalytics();
       const orders = QLAdmin.DataStore.getOrders();
       const leads = QLAdmin.DataStore.getLeads();
-      const pv = ana.pageviews || 1248;
-      const sess = ana.sessions || 486;
-      const carts = ana.addToCarts || 94;
-      const checkouts = ana.checkouts || orders.length;
-      const totalLeads = (ana.leadSubmits || 0) + leads.length;
+      const pv = Number(ana.pageviews) || 0;
+      const sess = Number(ana.sessions) || 0;
+      const carts = Number(ana.addToCarts) || 0;
+      const checkouts = orders.length;
+      const totalLeads = leads.length;
 
       const fEl = document.getElementById('funnel-metrics');
       if (fEl) {
+        const denom = sess > 0 ? sess : 1;
+        const pvDenom = pv > 0 ? pv : 1;
         const steps = [
-          { label: '1. Tổng lượt xem trang (Pageviews)', val: pv, pct: 100, color: '#1565C0' },
-          { label: '2. Phiên truy cập (Sessions)', val: sess, pct: Math.min(100, Math.round((sess / pv) * 100)), color: '#0284C7' },
-          { label: '3. Thêm vào giỏ hàng (Add to Cart)', val: carts, pct: Math.min(100, Math.round((carts / sess) * 100)), color: '#F59E0B' },
-          { label: '4. Leads & Yêu cầu báo giá (CRM Leads)', val: totalLeads, pct: Math.min(100, Math.round((totalLeads / sess) * 100)), color: '#7C3AED' },
-          { label: '5. Đơn đặt hàng hoàn tất (Orders)', val: checkouts, pct: Math.min(100, Math.round((checkouts / sess) * 100)), color: '#16A34A' }
+          { label: '1. Tổng lượt xem trang (Pageviews)', val: pv, pct: pv > 0 ? 100 : 0, color: '#1565C0' },
+          { label: '2. Phiên truy cập (Sessions)', val: sess, pct: pv > 0 ? Math.min(100, Math.round((sess / pvDenom) * 100)) : 0, color: '#0284C7' },
+          { label: '3. Thêm vào giỏ hàng (Add to Cart)', val: carts, pct: sess > 0 ? Math.min(100, Math.round((carts / denom) * 100)) : 0, color: '#F59E0B' },
+          { label: '4. Leads & Yêu cầu báo giá (CRM Leads)', val: totalLeads, pct: sess > 0 ? Math.min(100, Math.round((totalLeads / denom) * 100)) : 0, color: '#7C3AED' },
+          { label: '5. Đơn đặt hàng hoàn tất (Orders)', val: checkouts, pct: sess > 0 ? Math.min(100, Math.round((checkouts / denom) * 100)) : 0, color: '#16A34A' }
         ];
         fEl.innerHTML = steps.map(s => `
           <div>
@@ -473,7 +475,7 @@
               <strong>${s.val.toLocaleString('vi-VN')} (${QLAdmin.escapeHTML(s.pct)}%)</strong>
             </div>
             <div style="height:7px;background:#e2e8f0;border-radius:4px;overflow:hidden;">
-              <div style="width:${Math.max(6, s.pct)}%;height:100%;background:${QLAdmin.escapeHTML(s.color)};"></div>
+              <div style="width:${s.pct > 0 ? Math.max(6, s.pct) : 0}%;height:100%;background:${QLAdmin.escapeHTML(s.color)};"></div>
             </div>
           </div>
         `).join('');
@@ -485,41 +487,51 @@
         scEl.innerHTML = `
           <div style="margin-bottom:12px;font-weight:700;color:#0f172a;">Tương tác đa kênh (Omni-channel):</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:14px;">
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Chat Zalo OA: <strong style="color:#0068FF">${QLAdmin.escapeHTML(ana.zaloClicks || 83)} lượt</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Fanpage Facebook: <strong style="color:#1877F2">${QLAdmin.escapeHTML(ana.fanpageClicks || 39)} lượt</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">AI Chatbot tự động: <strong style="color:#7C3AED">${QLAdmin.escapeHTML(ana.chatOpens || 67)} phiên</strong></div>
-            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Click Gọi Hotline: <strong style="color:#DA251D">${QLAdmin.escapeHTML(ana.hotlineClicks || 71)} cuộc</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Chat Zalo OA: <strong style="color:#0068FF">${QLAdmin.escapeHTML(Number(ana.zaloClicks) || 0)} lượt</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Fanpage Facebook: <strong style="color:#1877F2">${QLAdmin.escapeHTML(Number(ana.fanpageClicks) || 0)} lượt</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">AI Chatbot tự động: <strong style="color:#7C3AED">${QLAdmin.escapeHTML(Number(ana.chatOpens) || 0)} phiên</strong></div>
+            <div style="background:#f8fafc;padding:8px 12px;border-radius:6px;border:1px solid #e2e8f0;">Click Gọi Hotline: <strong style="color:#DA251D">${QLAdmin.escapeHTML(Number(ana.hotlineClicks) || 0)} cuộc</strong></div>
           </div>
           <div style="margin-bottom:6px;font-weight:700;color:#0f172a;">Top từ khóa khách tìm trên web:</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            ${kw.map(([k, v]) => `<span class="badge badge-primary" style="padding:4px 10px;">${QLAdmin.escapeHTML(k)} (${QLAdmin.escapeHTML(v)})</span>`).join('')}
+            ${kw.length ? kw.map(([k, v]) => `<span class="badge badge-primary" style="padding:4px 10px;">${QLAdmin.escapeHTML(k)} (${QLAdmin.escapeHTML(v)})</span>`).join('') : '<span style="font-size:12px;color:#94a3b8;">Chưa ghi nhận từ khóa tìm kiếm mới</span>'}
           </div>
         `;
       }
     }
 
     function renderReportCharts() {
-      // 1. Monthly Revenue Bar & Line
+      const orders = QLAdmin.DataStore.getOrders();
+      const validOrders = orders.filter(o => o.orderStatus !== 'Đã hủy');
+
+      // 1. Monthly Revenue Bar & Line (tính từ đơn hàng thực tế trong hệ thống)
+      const now = new Date();
+      const monthLabels = [];
+      const monthKeys = [];
+      const monthRev = {};
+      for (let i = 9; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthKeys.push(mk);
+        monthLabels.push(`T${d.getMonth() + 1}/${String(d.getFullYear()).slice(-2)}`);
+        monthRev[mk] = 0;
+      }
+      validOrders.forEach(o => {
+        const mk = String(o.createdAt || '').slice(0, 7);
+        if (monthRev.hasOwnProperty(mk)) monthRev[mk] += (Number(o.total) || 0) / 1000000;
+      });
+      const monthVals = monthKeys.map(k => Math.round(monthRev[k] * 100) / 100);
+
       const ctxRev = document.getElementById('monthlyRevenueChart').getContext('2d');
       new Chart(ctxRev, {
         type: 'bar',
         data: {
-          labels: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10 (Nay)'],
+          labels: monthLabels,
           datasets: [
-            {
-              type: 'line',
-              label: 'Mục Tiêu Doanh Thu',
-              data: [18, 20, 22, 24, 25, 26, 28, 30, 32, 35],
-              borderColor: '#D32F2F',
-              borderWidth: 2,
-              borderDash: [5, 5],
-              pointRadius: 0,
-              fill: false
-            },
             {
               type: 'bar',
               label: 'Doanh Thu Thực Tế (Tr VNĐ)',
-              data: [19.2, 21.5, 20.8, 26.4, 28.1, 27.5, 31.2, 33.8, 36.5, 38.2],
+              data: monthVals,
               backgroundColor: '#1565C0',
               borderRadius: 6
             }
@@ -542,15 +554,24 @@
         }
       });
 
-      // 2. Payment Methods Pie
+      // 2. Payment Methods Pie (tính từ đơn hàng thực tế)
+      let bankCnt = 0, codCnt = 0, cashCnt = 0;
+      validOrders.forEach(o => {
+        const pm = String(o.paymentMethod || '').toLowerCase();
+        if (pm.includes('cod')) codCnt++;
+        else if (pm.includes('tiền mặt')) cashCnt++;
+        else bankCnt++;
+      });
+      const hasPay = (bankCnt + codCnt + cashCnt) > 0;
+
       const ctxPay = document.getElementById('paymentMethodsChart').getContext('2d');
       new Chart(ctxPay, {
         type: 'pie',
         data: {
-          labels: ['Chuyển Khoản Ngân Hàng', 'Thanh Toán Khi Nhận (COD)', 'Tiền Mặt Tại Cửa Hàng'],
+          labels: hasPay ? ['Chuyển Khoản / VietQR', 'Thanh Toán Khi Nhận (COD)', 'Tiền Mặt Tại Cửa Hàng'] : ['Chưa có đơn hàng'],
           datasets: [{
-            data: [68, 24, 8],
-            backgroundColor: ['#1565C0', '#10b981', '#f59e0b'],
+            data: hasPay ? [bankCnt, codCnt, cashCnt] : [1],
+            backgroundColor: hasPay ? ['#1565C0', '#10b981', '#f59e0b'] : ['#cbd5e1'],
             borderWidth: 2,
             borderColor: '#ffffff'
           }]

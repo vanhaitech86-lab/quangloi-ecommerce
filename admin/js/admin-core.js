@@ -61,6 +61,7 @@
   // KHÔNG còn tài khoản/mật khẩu mặc định trong mã nguồn.
   // Lần đầu mở CRM trên một trình duyệt, hệ thống yêu cầu tự tạo tài khoản Super Admin.
   const ADMIN_SESSION_KEY = 'ql_admin_session'; // sessionStorage (mất khi đóng tab/trình duyệt)
+  const ADMIN_SERVER_TOKEN_KEY = 'ql_admin_server_token';
   const SESSION_TTL_MS = 8 * 3600 * 1000;
 
   function publicProfile(acc) {
@@ -75,16 +76,57 @@
   const SEED_SETTINGS = {
     companyName: 'CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI',
     shortName: 'QUẢNG LỢI',
+    subBrand: 'Thiết bị văn phòng',
+    slogan: 'Tổng đại lý chính hãng',
     taxId: '0101292334',
+    license: '0102006404',
+    licenseDate: '25/09/2002',
     hotline: '0913 524 260',
-    phone: '0977277516 · 0987782626 · 0345887622',
+    hotlines: ['0913 524 260', '0977277516', '0987782626', '0345887622'],
+    phone: '024 3565 7494 · 024 3565 7495 · 024 3662 3681',
+    landlines: ['024 3565 7494', '024 3565 7495', '024 3662 3681'],
     email: 'quangloi2010@gmail.com',
     website: 'https://www.quangloi.com.vn',
     address: 'C11, Lô 9, Khu đô thị mới Định Công, P. Phương Liệt, TP. Hà Nội',
+    zaloUrl: 'https://zalo.me/0913524260',
+    facebookUrl: 'https://www.facebook.com/quangloi.com.vn/',
+    youtubeUrl: 'https://www.youtube.com/@thietbimayvanphongquangloi2847',
+    footerPolicies: [
+      { label: 'Giới thiệu Cty Quảng Lợi', url: 'pages/about.html' },
+      { label: 'Dịch vụ cho thuê máy photocopy', url: 'pages/rental-service.html' },
+      { label: 'Chính sách bảo hành & vận chuyển', url: 'pages/contact.html' },
+      { label: 'Liên hệ & Nhận báo giá dự án', url: 'pages/contact.html' },
+      { label: 'Giỏ hàng & Thanh toán VietQR', url: 'pages/cart.html' }
+    ],
+    footerCommitments: [
+      'Sản phẩm chính hãng, đầy đủ CO/CQ',
+      'Bảo hành 12 tháng theo tiêu chuẩn NSX',
+      'Miễn phí giao & lắp đặt nội thành Hà Nội'
+    ],
     bankName: 'Ngân hàng TMCP Ngoại Thương Việt Nam (Vietcombank)',
     bankBranch: 'Sở giao dịch',
     bankAccount: '0011004305358',
     bankHolder: 'CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI',
+    bankAccounts: [
+      {
+        id: 'tcb',
+        bankName: 'Techcombank',
+        bin: '970407',
+        account: '103 21 36 36 76 013',
+        desc: 'Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội',
+        logo: 'img/site/logo-techcombank.png',
+        isVietQR: false
+      },
+      {
+        id: 'vcb',
+        bankName: 'Vietcombank',
+        bin: '970436',
+        account: '0011004305358',
+        desc: 'Vietcombank - Sở giao dịch',
+        logo: 'img/site/logo-vietcombank.svg',
+        isVietQR: true
+      }
+    ],
     notifyEmail: 'quangloi2010@gmail.com',
     notifyOrders: true,
     notifyLeads: true,
@@ -856,10 +898,10 @@
   let _cachedProducts = null;
 
   function loadInitialProductsList() {
-    if (Array.isArray(_cachedProducts) && _cachedProducts.length) return _cachedProducts;
+    if (Array.isArray(_cachedProducts)) return _cachedProducts;
     const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
     const synced = Sec.readSyncedProductsSync ? Sec.readSyncedProductsSync(base, true) : { list: null, ts: 0, source: 'none' };
-    if (Array.isArray(synced.list) && synced.list.length) {
+    if (Array.isArray(synced.list)) {
       _cachedProducts = synced.list;
       return _cachedProducts;
     }
@@ -869,17 +911,20 @@
   function hydrateProductsFromIDB() {
     if (!Sec.idb) return;
     Sec.idb.get('ql_products').then((rec) => {
-      if (!rec || !Array.isArray(rec.products) || !rec.products.length) return;
+      if (!rec || !Array.isArray(rec.products)) return;
       const lsTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
       const idbTs = Number(rec.ts) || 0;
       const idbOnly = localStorage.getItem('ql_products_idb_only') === '1';
-      let needsHydrate = idbOnly || idbTs > lsTs || !_cachedProducts || _cachedProducts.length !== rec.products.length;
-      if (!needsHydrate && localStorage.getItem('ql_products_delta')) {
+      const hasLsDelta = !!localStorage.getItem('ql_products_delta');
+      const hasLsLegacy = !!localStorage.getItem('ql_products');
+      let hasSlimMedia = false;
+      if (hasLsDelta) {
         try {
           const d = JSON.parse(localStorage.getItem('ql_products_delta'));
-          if (d && d.hasIdbMedia) needsHydrate = true;
+          if (d && d.hasIdbMedia) hasSlimMedia = true;
         } catch (e) { /* ignore */ }
       }
+      const needsHydrate = idbOnly || idbTs > lsTs || (hasSlimMedia && idbTs >= lsTs) || (!hasLsDelta && !hasLsLegacy && !_cachedProducts);
       if (needsHydrate) {
         _cachedProducts = Sec.normalizeListForSide ? Sec.normalizeListForSide(rec.products, true) : rec.products;
         window.dispatchEvent(new CustomEvent('ql:products-ready', { detail: { count: _cachedProducts.length, ts: idbTs } }));
@@ -897,7 +942,10 @@
     const curSync = Sec.readSyncedProductsSync ? Sec.readSyncedProductsSync(base, true) : { list: null, source: 'none' };
     let storedProds = Array.isArray(curSync.list) ? curSync.list : [];
 
-    if (base.length && storedProds.length < 50 && localStorage.getItem('ql_products_idb_only') !== '1') {
+    const seededFlag = localStorage.getItem('ql_seed_v2_done') === '1';
+    const prodsSeededFlag = localStorage.getItem('ql_products_seeded') === '1';
+
+    if (!prodsSeededFlag && base.length && storedProds.length === 0 && localStorage.getItem('ql_products_idb_only') !== '1') {
       const syncedProds = Sec.normalizeListForSide ? Sec.normalizeListForSide(
         base.map(p => ({
           id: p.id,
@@ -929,47 +977,49 @@
       } else {
         localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(storedProds));
       }
-    } else if (!storedProds.length && localStorage.getItem('ql_products_idb_only') !== '1') {
+      localStorage.setItem('ql_products_seeded', '1');
+    } else if (!prodsSeededFlag && !storedProds.length && localStorage.getItem('ql_products_idb_only') !== '1') {
       storedProds = SEED_PRODUCTS;
       _cachedProducts = storedProds;
       if (Sec.syncProductsStorage) Sec.syncProductsStorage(storedProds, base, Date.now());
       else localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(storedProds));
+      localStorage.setItem('ql_products_seeded', '1');
     } else {
       _cachedProducts = storedProds;
+      localStorage.setItem('ql_products_seeded', '1');
       // Nâng cấp tự động từ bản ql_products cũ (~1.1MB) sang bản Delta + IndexedDB để giải phóng ngay 1MB+
       if (curSync.source === 'legacy-full' && Sec.syncProductsStorage) {
         Sec.syncProductsStorage(storedProds, base, curSync.ts || Date.now());
       }
     }
     hydrateProductsFromIDB();
-    if (!localStorage.getItem(STORAGE_KEYS.CUSTOMERS)) {
+    if (!seededFlag && localStorage.getItem(STORAGE_KEYS.CUSTOMERS) === null) {
       localStorage.setItem(STORAGE_KEYS.CUSTOMERS, JSON.stringify(SEED_CUSTOMERS));
     }
-    if (!localStorage.getItem(STORAGE_KEYS.DEVICES)) {
+    if (!seededFlag && localStorage.getItem(STORAGE_KEYS.DEVICES) === null) {
       localStorage.setItem(STORAGE_KEYS.DEVICES, JSON.stringify(SEED_DEVICES));
     }
-    if (!localStorage.getItem(STORAGE_KEYS.LEADS)) {
+    if (!seededFlag && localStorage.getItem(STORAGE_KEYS.LEADS) === null) {
       localStorage.setItem(STORAGE_KEYS.LEADS, JSON.stringify(SEED_LEADS));
     }
     
     // Check orders and sync with website orders if present
     let orders = [];
+    const existingOrdersRaw = localStorage.getItem(STORAGE_KEYS.ORDERS);
     try {
-      const existing = localStorage.getItem(STORAGE_KEYS.ORDERS);
-      if (existing) {
-        orders = JSON.parse(existing);
+      if (existingOrdersRaw !== null) {
+        orders = JSON.parse(existingOrdersRaw) || [];
       }
     } catch (e) {
       orders = [];
     }
 
-    // Check main site orders key if user made checkout on cart page
+    // Check main site orders key if user made checkout on cart page, then remove so deleted orders stay deleted
     try {
       const siteOrders = localStorage.getItem('orders');
       if (siteOrders) {
         const parsedSiteOrders = JSON.parse(siteOrders);
         if (Array.isArray(parsedSiteOrders) && parsedSiteOrders.length > 0) {
-          // Merge unique site orders into ql_orders
           parsedSiteOrders.forEach(so => {
             if (!orders.some(o => o.id === so.id)) {
               orders.unshift({
@@ -990,21 +1040,30 @@
             }
           });
         }
+        localStorage.removeItem('orders');
       }
     } catch (e) {
       console.warn("Could not sync website orders:", e);
     }
 
-    if (orders.length === 0) {
+    // CHỈ nạp SEED_ORDERS duy nhất lần đầu tiên khi chưa từng khởi tạo (không hồi sinh khi user xóa hết về 0!)
+    if (!seededFlag && existingOrdersRaw === null && orders.length === 0) {
       orders = SEED_ORDERS;
     }
     localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(orders));
+    localStorage.setItem('ql_seed_v2_done', '1');
 
     // Dọn khóa phiên đăng nhập kiểu cũ (dễ giả mạo bằng DevTools)
     localStorage.removeItem('adminLoggedIn');
     localStorage.removeItem('ql_auth_session');
     localStorage.removeItem('ql_admin_cred_2026_v2');
     localStorage.removeItem(STORAGE_KEYS.LOGIN_GUARD);
+
+    // Mở khóa một lần nếu trình duyệt từng bị kẹt Brute-Force Lock trước khi nâng cấp xác thực Vercel API
+    if (!localStorage.getItem('ql_auth_migrated_20261224')) {
+      Sec.guardReset('admin');
+      localStorage.setItem('ql_auth_migrated_20261224', '1');
+    }
 
     // Initialize Security Audit Logs
     if (!localStorage.getItem(STORAGE_KEYS.SECURITY_LOGS)) {
@@ -1088,7 +1147,8 @@
   function setAuthenticated(status, accountObj) {
     const accounts = getAdminAccountsList();
     if (status && accountObj) {
-      const acc = accounts.find(a => a.username === accountObj.username);
+      const targetLower = String(accountObj.username || '').toLowerCase();
+      const acc = accounts.find(a => String(a.username || '').toLowerCase() === targetLower);
       if (!acc) return;
       const token = Sec.randomToken(32);
       const expiresAt = Date.now() + SESSION_TTL_MS;
@@ -1102,14 +1162,36 @@
     } else {
       const sess = readSession();
       if (sess && sess.username) {
-        const acc = accounts.find(a => a.username === sess.username);
+        const sessLower = String(sess.username || '').toLowerCase();
+        const acc = accounts.find(a => String(a.username || '').toLowerCase() === sessLower);
         if (acc && Array.isArray(acc.sessions)) {
           acc.sessions = acc.sessions.filter(s => s && s.token !== sess.token);
           saveAdminAccounts(accounts);
         }
       }
       sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      sessionStorage.removeItem(ADMIN_SERVER_TOKEN_KEY);
       localStorage.removeItem(STORAGE_KEYS.ADMIN_USER);
+    }
+  }
+
+  async function verifyRemoteServerLogin(cleanUser, password) {
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      return null;
+    }
+    try {
+      const resp = await window.fetch('/api/admin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: cleanUser, password }),
+        credentials: 'same-origin'
+      });
+      if (!resp) return null;
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data && data.ok && data.account) return { ok: true, token: data.token || '', account: data.account };
+      return { ok: false, status: resp.status };
+    } catch (e) {
+      return null;
     }
   }
 
@@ -1121,7 +1203,7 @@
 
     const cleanUser = String(username || '').trim().toLowerCase();
     const accounts = getAdminAccountsList();
-    const found = accounts.find(a => String(a.username).toLowerCase() === cleanUser && a.status !== 'Đã khóa');
+    let found = accounts.find(a => String(a.username).toLowerCase() === cleanUser && a.status !== 'Đã khóa');
 
     let res = { ok: false };
     try {
@@ -1132,6 +1214,48 @@
       }
     } catch (e) {
       return { success: false, message: e.message };
+    }
+
+    // Nếu trình duyệt chưa có tài khoản hoặc mật khẩu local khác mật khẩu trên máy chủ Vercel -> xác thực qua /api/admin-login
+    if (!res.ok) {
+      const remote = await verifyRemoteServerLogin(cleanUser, password);
+      if (remote && remote.ok && remote.account) {
+        Sec.guardReset('admin');
+        if (remote.token) {
+          try { sessionStorage.setItem(ADMIN_SERVER_TOKEN_KEY, remote.token); } catch (e) { /* ignore */ }
+        }
+        const newHash = await Sec.hashPassword(password);
+        const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 16);
+        if (found) {
+          found.passwordHash = newHash;
+          delete found.legacyHash;
+          delete found.mustChangePassword;
+          found.lastLogin = nowStr;
+        } else {
+          const lockedExists = accounts.find(a => String(a.username).toLowerCase() === cleanUser);
+          if (lockedExists && lockedExists.status === 'Đã khóa') {
+            return { success: false, message: 'Tài khoản này đang bị khóa trên trình duyệt.' };
+          }
+          found = {
+            username: remote.account.username || cleanUser,
+            passwordHash: newHash,
+            name: remote.account.name || 'Quản Trị Viên Quảng Lợi',
+            role: remote.account.role || 'Super Admin',
+            permissions: remote.account.permissions || 'Toàn quyền hệ thống (Full Access)',
+            email: 'quangloi2010@gmail.com',
+            phone: '',
+            status: 'Đang hoạt động',
+            createdAt: nowStr,
+            lastLogin: nowStr,
+            avatar: ''
+          };
+          accounts.push(found);
+        }
+        saveAdminAccounts(accounts);
+        setAuthenticated(true, found);
+        addSecurityLog(found.username, `Đăng nhập thành công qua máy chủ xác thực (${found.role})`, 'Thành công');
+        return { success: true, account: publicProfile(found) };
+      }
     }
 
     if (found && res.ok) {
@@ -1169,7 +1293,8 @@
     if (policy) return { success: false, message: policy };
     if (newPassword === oldPassword) return { success: false, message: 'Mật khẩu mới phải khác mật khẩu cũ.' };
     const accounts = getAdminAccountsList();
-    const acc = accounts.find(a => a.username === username);
+    const uLower = String(username || '').toLowerCase();
+    const acc = accounts.find(a => String(a.username || '').toLowerCase() === uLower);
     if (!acc) return { success: false, message: 'Không tìm thấy tài khoản.' };
     const v = await Sec.verifyPassword(oldPassword, acc.passwordHash);
     if (!v.ok) return { success: false, message: 'Mật khẩu hiện tại không đúng.' };
@@ -1346,6 +1471,9 @@
           <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 18px; padding: 12px;">
             <i class="fa-solid fa-user-shield"></i> Tạo tài khoản &amp; cấp Mã Khôi Phục
           </button>
+          <div style="text-align:center; margin-top: 10px;">
+            <button type="button" id="btn-switch-to-login" style="background:none;border:0;color:#1d4ed8;font-size:12px;font-weight:600;cursor:pointer;text-decoration:underline;">Đã có tài khoản Admin? Chuyển sang Đăng nhập →</button>
+          </div>
         </form>`;
     } else if (mode === 'recovery-created') {
       inner = `
@@ -1479,6 +1607,10 @@
     if (resetBtn) {
       resetBtn.addEventListener('click', () => renderOverlay(overlay, 'forgot', { tab: 'code' }));
     }
+    const switchLoginBtn = overlay.querySelector('#btn-switch-to-login');
+    if (switchLoginBtn) {
+      switchLoginBtn.addEventListener('click', () => renderOverlay(overlay, 'login', { customerWarn: ctx.customerWarn }));
+    }
     const tabCode = overlay.querySelector('#tab-forgot-code');
     const tabEmerg = overlay.querySelector('#tab-forgot-emerg');
     const backBtn = overlay.querySelector('#btn-back-to-login');
@@ -1586,7 +1718,19 @@
         overlay.id = 'admin-login-overlay';
         overlay.className = 'login-overlay show';
         document.body.appendChild(overlay);
-        renderOverlay(overlay, hasAnyAdmin() ? 'login' : 'setup', { customerWarn });
+        const startMode = hasAnyAdmin() ? 'login' : 'setup';
+        renderOverlay(overlay, startMode, { customerWarn });
+        if (startMode === 'setup' && typeof window.fetch === 'function' && /^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+          window.fetch('/api/admin-login', { credentials: 'same-origin' })
+            .then(r => (r && r.ok ? r.json() : null))
+            .then(d => {
+              const curPw = overlay.querySelector('#setup-password');
+              if (d && d.configured && curPw && !curPw.value && !hasAnyAdmin()) {
+                renderOverlay(overlay, 'login', { customerWarn });
+              }
+            })
+            .catch(() => { /* offline fallback keeps setup screen */ });
+        }
       } else {
         overlay.classList.add('show');
       }
@@ -1686,6 +1830,7 @@
     },
     saveOrders(orders) {
       localStorage.setItem(STORAGE_KEYS.ORDERS, JSON.stringify(sanitizeValue(orders)));
+      localStorage.setItem('ql_orders_updated_at', String(Date.now()));
     },
     getOrder(id) {
       return this.getOrders().find(o => o.id === id);
@@ -1702,9 +1847,42 @@
       return null;
     },
     deleteOrder(id) {
-      let orders = this.getOrders();
-      orders = orders.filter(o => o.id !== id);
+      const orders = this.getOrders().filter(o => o.id !== id);
       this.saveOrders(orders);
+    },
+    deleteOrdersBatch(ids) {
+      const idSet = new Set((ids || []).map(String));
+      const orders = this.getOrders().filter(o => !idSet.has(String(o.id)));
+      this.saveOrders(orders);
+      return orders.length;
+    },
+    updateOrdersStatusBatch(ids, newStatus, newPaymentStatus) {
+      const idSet = new Set((ids || []).map(String));
+      const orders = this.getOrders();
+      let updated = 0;
+      orders.forEach(o => {
+        if (idSet.has(String(o.id))) {
+          if (newStatus) o.orderStatus = newStatus;
+          if (newPaymentStatus) o.paymentStatus = newPaymentStatus;
+          updated++;
+        }
+      });
+      this.saveOrders(orders);
+      return updated;
+    },
+    clearDemoCRMData() {
+      localStorage.setItem('ql_seed_v2_done', '1');
+      localStorage.setItem(STORAGE_KEYS.ORDERS, '[]');
+      localStorage.setItem(STORAGE_KEYS.CUSTOMERS, '[]');
+      localStorage.setItem(STORAGE_KEYS.DEVICES, '[]');
+      localStorage.setItem(STORAGE_KEYS.LEADS, '[]');
+      localStorage.removeItem('orders');
+      localStorage.setItem('ql_analytics', JSON.stringify({
+        pageviews: 0, sessions: 0, addToCarts: 0, checkouts: 0, leadSubmits: 0,
+        chatOpens: 0, zaloClicks: 0, fanpageClicks: 0, hotlineClicks: 0,
+        pages: {}, productViews: {}, searches: {}, daily: {}
+      }));
+      localStorage.setItem('ql_orders_updated_at', String(Date.now()));
     },
 
     // CUSTOMERS
@@ -1754,12 +1932,25 @@
     saveProducts(products) {
       const list = Array.isArray(products) ? products : [];
       _cachedProducts = list;
+      const stamp = Date.now();
       const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+      const pingTabs = () => {
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const bc = new BroadcastChannel('ql_cms_sync');
+            bc.postMessage({ key: 'ql_products', ts: stamp });
+            bc.close();
+          }
+        } catch (e) { /* ignore */ }
+      };
       if (Sec.syncProductsStorage) {
-        const res = Sec.syncProductsStorage(list, base, Date.now());
-        if (res.idbPromise && (res.lsMode === 'idb-only' || res.lsMode === 'idb-only-silent')) {
+        const res = Sec.syncProductsStorage(list, base, stamp);
+        pingTabs();
+        pushCloudState('products', list, stamp);
+        if (res.idbPromise) {
           res.idbPromise.then((ok) => {
-            if (!ok) {
+            pingTabs();
+            if (!ok && (res.lsMode === 'idb-only' || res.lsMode === 'idb-only-silent')) {
               showToast('Lỗi bộ nhớ trình duyệt', 'Trình duyệt từ chối lưu IndexedDB và localStorage đã đầy. Hãy xuất file products.js để sao lưu!', 'danger');
             }
           });
@@ -1768,7 +1959,9 @@
       }
       try {
         localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
-        localStorage.setItem('ql_products_updated_at', String(Date.now()));
+        localStorage.setItem('ql_products_updated_at', String(stamp));
+        pingTabs();
+        pushCloudState('products', list, stamp);
         return true;
       } catch (e) {
         showToast('Không thể lưu vào trình duyệt', 'Bộ nhớ trình duyệt đã đầy (giới hạn 5MB). Hãy chọn ảnh nhỏ hơn hoặc dán Link ảnh trực tiếp!', 'danger');
@@ -1918,8 +2111,17 @@
       }
     },
     saveSettings(settings) {
+      const stamp = Date.now();
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-      localStorage.setItem('ql_settings_updated_at', String(Date.now()));
+      localStorage.setItem('ql_settings_updated_at', String(stamp));
+      pushCloudState('settings', settings, stamp);
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('ql_cms_sync');
+          bc.postMessage({ key: 'ql_settings', ts: stamp });
+          bc.close();
+        }
+      } catch (e) { /* ignore */ }
     },
 
     // CATEGORIES (Quản lý danh mục sản phẩm đồng bộ với trang chủ, tách Vật tư Máy in & Máy photo)
@@ -1946,19 +2148,18 @@
       }
     },
     saveCategories(cats) {
+      const stamp = Date.now();
       localStorage.setItem('ql_categories', JSON.stringify(cats));
-      localStorage.setItem('ql_categories_updated_at', String(Date.now()));
+      localStorage.setItem('ql_categories_updated_at', String(stamp));
+      pushCloudState('categories', cats, stamp);
     },
 
-    // WEB ANALYTICS (Đo lường hiệu quả website)
+    // WEB ANALYTICS (Đo lường hiệu quả thực tế từ website, mặc định 0 chứ không dùng số ảo)
     getAnalytics() {
       const def = {
-        pageviews: 1248, sessions: 486, addToCarts: 94, checkouts: 28, leadSubmits: 42,
-        chatOpens: 67, zaloClicks: 83, fanpageClicks: 39, hotlineClicks: 71,
-        pages: { home: 520, products: 380, detail: 245, rental: 64, cart: 25, about: 14 },
-        productViews: { QL001: 48, QL004: 39, QL016: 35, QL019: 31, QL022: 27 },
-        searches: { 'canon': 34, 'ricoh': 26, 'kosmen': 18, 'lbp 6030': 15 },
-        daily: {}
+        pageviews: 0, sessions: 0, addToCarts: 0, checkouts: 0, leadSubmits: 0,
+        chatOpens: 0, zaloClicks: 0, fanpageClicks: 0, hotlineClicks: 0,
+        pages: {}, productViews: {}, searches: {}, daily: {}
       };
       try {
         return JSON.parse(localStorage.getItem('ql_analytics')) || def;
@@ -2116,34 +2317,41 @@
     setInterval(update, 1000);
   }
 
+  function updateSidebarBadges() {
+    const orders = DataStore.getOrders();
+    const pendingOrdersCount = orders.filter(o => o.orderStatus === 'Mới' || o.orderStatus === 'Đang xử lý').length;
+    const orderBadge = document.getElementById('badge-orders-count');
+    if (orderBadge) {
+      orderBadge.textContent = pendingOrdersCount;
+      orderBadge.style.display = pendingOrdersCount > 0 ? 'inline-block' : 'none';
+    }
+
+    const leads = DataStore.getLeads();
+    const newLeadsCount = leads.filter(l => l.stage === 'Mới').length;
+    const leadsBadge = document.getElementById('badge-leads-count');
+    if (leadsBadge) {
+      leadsBadge.textContent = newLeadsCount;
+      leadsBadge.style.display = newLeadsCount > 0 ? 'inline-block' : 'none';
+    }
+  }
+
   function initNavHighlight() {
-    const currentPath = window.location.pathname.toLowerCase();
+    const currentPath = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     const navLinks = document.querySelectorAll('.sidebar-nav .nav-link');
     navLinks.forEach(link => {
       const href = link.getAttribute('href').toLowerCase();
-      if (currentPath.endsWith(href) || (currentPath.endsWith('/') && href === 'index.html')) {
+      const slug = href.replace(/\.html$/, '');
+      const isMatch = currentPath.endsWith('/' + href) ||
+        currentPath.endsWith('/' + slug) ||
+        ((currentPath === '/admin' || currentPath.endsWith('/admin/')) && href === 'index.html');
+      if (isMatch) {
         link.parentElement.classList.add('active');
       } else {
         link.parentElement.classList.remove('active');
       }
     });
 
-    // Update notification badges count
-    const orders = DataStore.getOrders();
-    const pendingOrdersCount = orders.filter(o => o.orderStatus === 'Mới' || o.orderStatus === 'Đang xử lý').length;
-    const orderBadge = document.getElementById('badge-orders-count');
-    if (orderBadge && pendingOrdersCount > 0) {
-      orderBadge.textContent = pendingOrdersCount;
-      orderBadge.style.display = 'inline-block';
-    }
-
-    const leads = DataStore.getLeads();
-    const newLeadsCount = leads.filter(l => l.stage === 'Mới').length;
-    const leadsBadge = document.getElementById('badge-leads-count');
-    if (leadsBadge && newLeadsCount > 0) {
-      leadsBadge.textContent = newLeadsCount;
-      leadsBadge.style.display = 'inline-block';
-    }
+    updateSidebarBadges();
   }
 
   function initMobileMenuToggle() {
@@ -2162,11 +2370,109 @@
   }
 
   // =========================================================================
+  // CLOUD SYNC (VERCEL BLOB API /api/site-data — ĐỒNG BỘ MỌI THIẾT BỊ)
+  // =========================================================================
+  let _warnedUnauthCloud = false;
+  async function pushCloudState(kind, data, ts, opts) {
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      return { ok: false, offline: true };
+    }
+    const token = sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY) || '';
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    try {
+      const resp = await window.fetch('/api/site-data', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ kind, ts: Number(ts) || Date.now(), data, reset: Boolean(opts && opts.reset) })
+      });
+      const out = await resp.json().catch(() => null);
+      if (resp.status === 401 && !_warnedUnauthCloud) {
+        _warnedUnauthCloud = true;
+        showToast('Cần đăng nhập lại để đồng bộ Web', 'Thay đổi đã lưu trên máy này. Hãy Đăng xuất rồi Đăng nhập lại (Admin / Quangloi@2027) để đẩy trực tiếp lên mọi thiết bị!', 'warning');
+      }
+      return out || { ok: resp.ok, status: resp.status };
+    } catch (e) {
+      return { ok: false, error: e && e.message };
+    }
+  }
+
+  async function pullCloudState() {
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      return null;
+    }
+    try {
+      const resp = await window.fetch('/api/site-data', { cache: 'no-store', credentials: 'same-origin' });
+      if (!resp || !resp.ok) return null;
+      const cloud = await resp.json().catch(() => null);
+      if (!cloud || !cloud.ok) return null;
+      let changed = false;
+
+      if (cloud.settings && cloud.settings.data) {
+        const localTs = Number(localStorage.getItem('ql_settings_updated_at') || 0);
+        if (cloud.settings.ts > localTs) {
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(cloud.settings.data));
+          localStorage.setItem('ql_settings_updated_at', String(cloud.settings.ts));
+          changed = true;
+        }
+      }
+      if (cloud.categories && Array.isArray(cloud.categories.data)) {
+        const localTs = Number(localStorage.getItem('ql_categories_updated_at') || 0);
+        if (cloud.categories.ts > localTs) {
+          localStorage.setItem('ql_categories', JSON.stringify(cloud.categories.data));
+          localStorage.setItem('ql_categories_updated_at', String(cloud.categories.ts));
+          changed = true;
+        }
+      }
+      if (cloud.siteCms && cloud.siteCms.data) {
+        const localTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
+        if (cloud.siteCms.ts > localTs) {
+          if (Sec.idb) await Sec.idb.set('quangloi_site_cms', { ts: cloud.siteCms.ts, cms: cloud.siteCms.data });
+          try {
+            localStorage.setItem('ql_site_cms', JSON.stringify(cloud.siteCms.data));
+            localStorage.removeItem('ql_site_cms_idb');
+          } catch (e) {
+            localStorage.removeItem('ql_site_cms');
+            localStorage.setItem('ql_site_cms_idb', '1');
+          }
+          localStorage.setItem('ql_site_cms_updated_at', String(cloud.siteCms.ts));
+          changed = true;
+        }
+      }
+      if (cloud.products && Array.isArray(cloud.products.data)) {
+        const localTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
+        if (cloud.products.ts > localTs) {
+          const list = Sec.normalizeListForSide ? Sec.normalizeListForSide(cloud.products.data, true) : cloud.products.data;
+          _cachedProducts = list;
+          const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
+          if (Sec.syncProductsStorage) {
+            Sec.syncProductsStorage(list, base, cloud.products.ts);
+          } else {
+            localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
+            localStorage.setItem('ql_products_updated_at', String(cloud.products.ts));
+          }
+          localStorage.setItem('ql_products_seeded', '1');
+          window.dispatchEvent(new CustomEvent('ql:products-ready', { detail: { count: list.length, ts: cloud.products.ts } }));
+          changed = true;
+        }
+      }
+      if (changed) {
+        window.dispatchEvent(new CustomEvent('ql:cloud-ready', { detail: cloud }));
+      }
+      return cloud;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // =========================================================================
   // BOOTSTRAP ON DOM READY
   // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
     initStorage();
-    checkAuthAndRenderLoginOverlay();
+    const okAuth = checkAuthAndRenderLoginOverlay();
+    if (okAuth) pullCloudState();
     initClock();
     initNavHighlight();
     initMobileMenuToggle();
@@ -2198,6 +2504,9 @@
     logout,
     recoverWithCode,
     regenerateRecoveryCode,
+    updateSidebarBadges,
+    pushCloudState,
+    pullCloudState,
     isAuthenticated,
     checkAuth: checkAuthAndRenderLoginOverlay
   };

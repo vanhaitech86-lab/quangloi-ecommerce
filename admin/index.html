@@ -462,8 +462,8 @@
 
   <!-- CORE SCRIPT -->
   <script src="../data/products.js"></script>
-  <script src="../js/ql-security.js?v=20261223s"></script>
-  <script src="js/admin-core.js?v=20261223u"></script>
+  <script src="../js/ql-security.js?v=20261224a"></script>
+  <script src="js/admin-core.js?v=20261224a"></script>
 
   <!-- DASHBOARD SCRIPT -->
   <script>
@@ -474,11 +474,18 @@
       renderRecentLeads();
       renderQuickAlerts();
 
-      // Đồng bộ realtime khi có khách truy cập hoặc đặt hàng ở tab Website
+      // Đồng bộ realtime khi có thay đổi dữ liệu ở Orders/Leads/Products hoặc Website
+      const refreshAllDash = () => {
+        loadDashboardOverview();
+        renderDashboardCharts();
+        renderRecentOrders();
+        renderRecentLeads();
+        renderQuickAlerts();
+      };
       window.addEventListener('storage', (e) => {
-        if (!e.key || e.key.startsWith('ql_')) loadDashboardOverview();
+        if (!e.key || e.key.startsWith('ql_')) refreshAllDash();
       });
-      setInterval(loadDashboardOverview, 30000);
+      setInterval(refreshAllDash, 30000);
 
       // Global search shortcut
       const searchInput = document.getElementById('global-search-input');
@@ -491,6 +498,9 @@
       }
     });
 
+    let revChartInst = null;
+    let catChartInst = null;
+
     function loadDashboardOverview() {
       const orders = QLAdmin.DataStore.getOrders();
       const customers = QLAdmin.DataStore.getCustomers();
@@ -499,7 +509,7 @@
 
       // Total revenue (completed or active orders)
       const validOrders = orders.filter(o => o.orderStatus !== 'Đã hủy');
-      const totalRev = validOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+      const totalRev = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
       document.getElementById('stat-total-revenue').textContent = QLAdmin.formatVND(totalRev);
 
       // New orders count
@@ -513,47 +523,75 @@
       const pendingLeads = leads.filter(l => l.stage === 'Mới' || l.stage === 'Đang liên hệ').length;
       document.getElementById('stat-pending-leads').textContent = pendingLeads;
 
-      // Web Analytics metrics
+      // Web Analytics metrics (dữ liệu thực 100%, không gắn số ảo khi đã xóa)
       const now = new Date();
       const pad2 = n => String(n).padStart(2, '0');
       const tk = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-      const pv = ana.pageviews || 1248;
-      const sess = ana.sessions || 486;
-      const todayPv = (ana.daily && ana.daily[tk]) ? ana.daily[tk].pv : 1;
-      const onlineCount = 14 + (now.getMinutes() % 9) + (sess % 5);
+      const pv = Number(ana.pageviews) || 0;
+      const sess = Number(ana.sessions) || 0;
+      const todayPv = (ana.daily && ana.daily[tk]) ? (Number(ana.daily[tk].pv) || 0) : 0;
+      const onlineCount = pv > 0 ? Math.max(1, sess > 0 ? (sess % 9) + 1 : 1) : 0;
       const elOnline = document.getElementById('dash-online-count');
       const elTodayPv = document.getElementById('dash-today-pv');
       const elTotalPv = document.getElementById('dash-total-pv');
       if (elOnline) elOnline.textContent = onlineCount;
       if (elTodayPv) elTodayPv.textContent = Number(todayPv).toLocaleString('vi-VN');
       if (elTotalPv) elTotalPv.textContent = Number(pv).toLocaleString('vi-VN');
-      const carts = ana.addToCarts || 94;
-      const checkouts = ana.checkouts || orders.length;
-      const totalLeads = (ana.leadSubmits || 0) + leads.length;
-      const cr = sess > 0 ? (((checkouts + leads.length) / sess) * 100).toFixed(1) : '0.0';
+      const carts = Number(ana.addToCarts) || 0;
+      const checkouts = orders.length;
+      const totalLeads = leads.length;
+      const cr = sess > 0 ? (((checkouts + totalLeads) / sess) * 100).toFixed(1) : '0.0';
       document.getElementById('ana-pv').textContent = pv.toLocaleString('vi-VN');
       document.getElementById('ana-sess').textContent = sess.toLocaleString('vi-VN') + ' phiên truy cập';
       document.getElementById('ana-cart').textContent = carts.toLocaleString('vi-VN');
-      document.getElementById('ana-order-rate').textContent = checkouts + ' đơn đặt trực tuyến';
+      document.getElementById('ana-order-rate').textContent = checkouts + ' đơn hàng hiện có';
       document.getElementById('ana-leads').textContent = totalLeads.toLocaleString('vi-VN');
       document.getElementById('ana-cr').textContent = 'Tỷ lệ chuyển đổi: ' + cr + '%';
-      document.getElementById('ana-chat').textContent = (ana.chatOpens || 67).toLocaleString('vi-VN');
-      document.getElementById('ana-zalo').textContent = (ana.zaloClicks || 83).toLocaleString('vi-VN');
-      const fb = ana.fanpageClicks || 39, hl = ana.hotlineClicks || 71;
+      document.getElementById('ana-chat').textContent = (Number(ana.chatOpens) || 0).toLocaleString('vi-VN');
+      document.getElementById('ana-zalo').textContent = (Number(ana.zaloClicks) || 0).toLocaleString('vi-VN');
+      const fb = Number(ana.fanpageClicks) || 0, hl = Number(ana.hotlineClicks) || 0;
       document.getElementById('ana-fb-tel').textContent = (fb + hl).toLocaleString('vi-VN');
       document.getElementById('ana-fb-sub').textContent = 'Fanpage: ' + fb + ' · Hotline: ' + hl;
     }
 
     function renderDashboardCharts() {
-      // 1. Revenue 7 Days Line Chart
+      const orders = QLAdmin.DataStore.getOrders().filter(o => o.orderStatus !== 'Đã hủy');
+      const products = QLAdmin.DataStore.getProducts();
+      const prodCatMap = new Map();
+      products.forEach(p => prodCatMap.set(p.id, p.category || 'may-in'));
+
+      // 1. Revenue 7 Days Line Chart (tính trực tiếp từ đơn hàng thực tế 7 ngày gần nhất)
+      const dayLabels = [];
+      const dayKeys = [];
+      const dayTotals = {};
+      const now = new Date();
+      for (let offset = 6; offset >= 0; offset--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const key = `${yyyy}-${mm}-${dd}`;
+        dayKeys.push(key);
+        dayLabels.push(`${dd}/${mm}`);
+        dayTotals[key] = 0;
+      }
+      orders.forEach(o => {
+        const dt = String(o.createdAt || '').slice(0, 10);
+        if (dayTotals.hasOwnProperty(dt)) {
+          dayTotals[dt] += (Number(o.total) || 0) / 1000000;
+        }
+      });
+      const dayValues = dayKeys.map(k => Math.round(dayTotals[k] * 100) / 100);
+
       const ctxRev = document.getElementById('revenueTrendChart').getContext('2d');
-      new Chart(ctxRev, {
+      if (revChartInst) revChartInst.destroy();
+      revChartInst = new Chart(ctxRev, {
         type: 'line',
         data: {
-          labels: ['25/10', '26/10', '27/10', '28/10', '29/10', '30/10', '31/10'],
+          labels: dayLabels,
           datasets: [{
             label: 'Doanh thu (Triệu VNĐ)',
-            data: [14.5, 9.8, 18.2, 21.5, 12.0, 24.8, 17.6],
+            data: dayValues,
             borderColor: '#1565C0',
             backgroundColor: 'rgba(21, 101, 192, 0.08)',
             borderWidth: 2.5,
@@ -585,21 +623,42 @@
         }
       });
 
-      // 2. Product Category Doughnut Chart
+      // 2. Product Category Doughnut Chart (tính từ sản phẩm trong đơn hàng thực tế)
+      const catNames = {
+        'may-photocopy': 'Máy Photocopy',
+        'may-in': 'Máy In',
+        'may-scan': 'Máy Scan',
+        'may-huy': 'Máy Hủy Tài Liệu',
+        'vat-tu-may-in': 'Vật Tư / Mực In',
+        'vat-tu-may-photo': 'Vật Tư Máy Photo',
+        'hut-am': 'Hút Ẩm / Lọc Khí',
+        'ma-vach': 'Quét Mã Vạch',
+        'cho-thue': 'Cho Thuê Máy'
+      };
+      const catRevenue = {};
+      orders.forEach(o => {
+        (o.items || []).forEach(it => {
+          const cat = prodCatMap.get(it.id) || 'may-in';
+          const lbl = catNames[cat] || 'Thiết Bị Khác';
+          catRevenue[lbl] = (catRevenue[lbl] || 0) + ((Number(it.price) || 0) * (Number(it.quantity) || 1));
+        });
+      });
+      const catEntries = Object.entries(catRevenue).filter(([, v]) => v > 0);
+      const catLabels = catEntries.length ? catEntries.map(([k]) => k) : ['Chưa có đơn hàng'];
+      const catData = catEntries.length ? catEntries.map(([, v]) => Math.round(v / 1000)) : [1];
+      const catColors = catEntries.length
+        ? ['#1565C0', '#D32F2F', '#0ea5e9', '#10b981', '#f59e0b', '#7c3aed', '#ec4899', '#14b8a6']
+        : ['#cbd5e1'];
+
       const ctxCat = document.getElementById('categoryShareChart').getContext('2d');
-      new Chart(ctxCat, {
+      if (catChartInst) catChartInst.destroy();
+      catChartInst = new Chart(ctxCat, {
         type: 'doughnut',
         data: {
-          labels: ['Máy In Laser', 'Máy Photocopy', 'Máy In Phun Màu', 'Mực In & Linh Kiện', 'Thiết Bị IT'],
+          labels: catLabels,
           datasets: [{
-            data: [35, 28, 18, 12, 7],
-            backgroundColor: [
-              '#1565C0', // Blue
-              '#D32F2F', // Red
-              '#0ea5e9', // Sky
-              '#10b981', // Emerald
-              '#f59e0b'  // Amber
-            ],
+            data: catData,
+            backgroundColor: catColors.slice(0, catLabels.length),
             borderWidth: 2,
             borderColor: '#ffffff'
           }]

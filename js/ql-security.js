@@ -558,14 +558,14 @@
       if (rawDelta) {
         var delta = JSON.parse(rawDelta);
         var merged = mergeProductsDelta(baseProducts, delta, forAdmin);
-        if (merged && merged.length) return { list: merged, ts: Number(delta.ts) || 0, hasIdbMedia: !!delta.hasIdbMedia, source: 'delta' };
+        if (merged !== null) return { list: merged, ts: Number(delta.ts) || 0, hasIdbMedia: !!delta.hasIdbMedia, source: 'delta' };
       }
     } catch (e) { /* ignore */ }
     try {
       var rawFull = localStorage.getItem('ql_products');
       if (rawFull) {
         var arr = JSON.parse(rawFull);
-        if (Array.isArray(arr) && arr.length) {
+        if (Array.isArray(arr)) {
           var normalized = arr.map(function (p) {
             var copy = Object.assign({}, p);
             if (copy.image) copy.image = normImgPath(copy.image, forAdmin);

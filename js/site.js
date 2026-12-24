@@ -85,21 +85,54 @@
   }
 
   /* ---------- Đồng bộ Cài đặt & Nội dung CMS từ Admin ---------- */
-  var savedCfg = jget('ql_settings', null);
-  if (savedCfg) {
-    if (savedCfg.companyName) CFG.name = savedCfg.companyName;
-    if (savedCfg.shortName) CFG.short = savedCfg.shortName;
-    if (savedCfg.taxId) CFG.mst = savedCfg.taxId;
-    if (savedCfg.hotline) CFG.hotline = savedCfg.hotline;
-    if (savedCfg.email) CFG.email = savedCfg.email;
-    if (savedCfg.website) CFG.web = String(savedCfg.website).replace(/^https?:\/\//i, '');
-    if (savedCfg.address) CFG.address = savedCfg.address;
-    if (savedCfg.bankName) CFG.bank.name = savedCfg.bankName;
-    if (savedCfg.bankAccount) CFG.bank.account = savedCfg.bankAccount;
-    if (savedCfg.bankHolder) CFG.bank.holder = savedCfg.bankHolder;
-    if (savedCfg.bankBranch) CFG.bank.branch = savedCfg.bankBranch;
-    if (savedCfg.googleClientId) CFG.googleClientId = savedCfg.googleClientId;
+  function applySavedSettingsObj(s) {
+    if (!s || typeof s !== 'object') return;
+    if (s.companyName) CFG.name = s.companyName;
+    if (s.shortName) CFG.short = s.shortName;
+    if (s.subBrand !== undefined) CFG.subBrand = s.subBrand;
+    if (s.slogan !== undefined) CFG.slogan = s.slogan;
+    if (s.taxId !== undefined) CFG.mst = s.taxId;
+    if (s.license !== undefined) CFG.license = s.license;
+    if (s.licenseDate !== undefined) CFG.licenseDate = s.licenseDate;
+    if (Array.isArray(s.hotlines)) {
+      CFG.hotlines = s.hotlines.filter(Boolean);
+      if (CFG.hotlines[0]) CFG.hotline = CFG.hotlines[0];
+      if (CFG.hotlines[1]) CFG.hotline2 = CFG.hotlines[1];
+      if (CFG.hotlines[2]) CFG.hotline3 = CFG.hotlines[2];
+      if (CFG.hotlines[3]) CFG.hotline4 = CFG.hotlines[3];
+    } else if (s.hotline) {
+      CFG.hotline = s.hotline;
+    }
+    if (Array.isArray(s.landlines)) {
+      CFG.tels = s.landlines.filter(Boolean);
+    }
+    if (s.email !== undefined) CFG.email = s.email;
+    if (s.website) CFG.web = String(s.website).replace(/^https?:\/\//i, '');
+    if (s.address !== undefined) CFG.address = s.address;
+    if (s.zaloUrl !== undefined) CFG.zalo = s.zaloUrl;
+    if (s.facebookUrl !== undefined) CFG.facebook = s.facebookUrl;
+    if (s.youtubeUrl !== undefined) CFG.youtube = s.youtubeUrl;
+    if (Array.isArray(s.footerPolicies)) CFG.footerPolicies = s.footerPolicies;
+    if (Array.isArray(s.footerCommitments)) CFG.footerCommitments = s.footerCommitments;
+    if (Array.isArray(s.bankAccounts)) {
+      CFG.bankAccounts = s.bankAccounts;
+      var qrBk = s.bankAccounts.filter(function (b) { return b && b.isVietQR; })[0] || s.bankAccounts[0];
+      if (qrBk) {
+        if (qrBk.bin) CFG.bank.bin = qrBk.bin;
+        if (qrBk.bankName) CFG.bank.name = qrBk.bankName;
+        if (qrBk.account) CFG.bank.account = String(qrBk.account).replace(/\s+/g, '');
+        if (qrBk.desc) CFG.bank.branch = qrBk.desc;
+      }
+    } else {
+      if (s.bankName) CFG.bank.name = s.bankName;
+      if (s.bankAccount) CFG.bank.account = s.bankAccount;
+      if (s.bankBranch) CFG.bank.branch = s.bankBranch;
+    }
+    if (s.bankHolder) CFG.bank.holder = s.bankHolder;
+    if (s.googleClientId) CFG.googleClientId = s.googleClientId;
   }
+  var savedCfg = jget('ql_settings', null);
+  applySavedSettingsObj(savedCfg);
   var SITE_CMS = jget('ql_site_cms', {}) || {};
   function refreshCmsFromIDB() {
     if (!window.QLSec || !window.QLSec.idb) return;
@@ -108,9 +141,13 @@
       var payload = rec.cms && typeof rec.cms === 'object' ? rec.cms : rec;
       var recTs = Number(rec.ts) || 0;
       var lsTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
-      if (localStorage.getItem('ql_site_cms_idb') === '1' || recTs > lsTs || !Object.keys(SITE_CMS).length) {
+      var idbFlag = localStorage.getItem('ql_site_cms_idb') === '1' || localStorage.getItem('quangloi_site_cms_idb') === '1';
+      if (idbFlag || recTs > lsTs || !Object.keys(SITE_CMS).length) {
         SITE_CMS = payload;
+        header(); footer(); syncWebAuthUI();
         if (PAGE === 'home' && typeof initHome === 'function') initHome();
+        if (PAGE === 'products' && typeof initProducts === 'function') initProducts();
+        if (PAGE === 'rental' && typeof initRental === 'function') initRental();
         if (typeof renderNews === 'function') renderNews();
       }
     }).catch(function () {});
@@ -153,7 +190,7 @@
     localStorage.setItem('ql_catalog_ver', CATALOG_VER);
   }
   function loadCatalog() {
-    if (Array.isArray(window.__QL_IDB_PRODUCTS) && window.__QL_IDB_PRODUCTS.length > 0) {
+    if (Array.isArray(window.__QL_IDB_PRODUCTS)) {
       return window.__QL_IDB_PRODUCTS.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
         if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
         if (p.id === 'QL027') p.category = 'vat-tu-may-photo';
@@ -164,11 +201,11 @@
     var adminList = null;
     if (window.QLSec && window.QLSec.readSyncedProductsSync) {
       var synced = window.QLSec.readSyncedProductsSync(base, false);
-      if (synced && Array.isArray(synced.list) && synced.list.length > 0) adminList = synced.list;
+      if (synced && Array.isArray(synced.list)) adminList = synced.list;
     } else {
       adminList = jget('ql_products', null);
     }
-    if (Array.isArray(adminList) && adminList.length > 0) {
+    if (Array.isArray(adminList)) {
       return adminList.filter(function (p) { return p.status !== 'Ẩn'; }).map(function (p) {
         if (p.id === 'QL025' || p.id === 'QL026') p.category = 'vat-tu-may-in';
         if (p.id === 'QL027') p.category = 'vat-tu-may-photo';
@@ -180,16 +217,18 @@
   function hydrateStorefrontFromIDB() {
     if (!window.QLSec || !window.QLSec.idb) return;
     window.QLSec.idb.get('ql_products').then(function (rec) {
-      if (!rec || !Array.isArray(rec.products) || !rec.products.length) return;
+      if (!rec || !Array.isArray(rec.products)) return;
       var lsTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
       var idbTs = Number(rec.ts) || 0;
       var idbOnly = localStorage.getItem('ql_products_idb_only') === '1';
+      var hasLsDelta = !!localStorage.getItem('ql_products_delta');
+      var hasLsLegacy = !!localStorage.getItem('ql_products');
       var hasSlim = false;
       try {
         var d = JSON.parse(localStorage.getItem('ql_products_delta') || 'null');
         if (d && d.hasIdbMedia) hasSlim = true;
       } catch (e) { /* ignore */ }
-      if (idbOnly || hasSlim || idbTs > lsTs || rec.products.length !== P.length) {
+      if (idbOnly || idbTs > lsTs || (hasSlim && idbTs >= lsTs) || (!hasLsDelta && !hasLsLegacy)) {
         window.__QL_IDB_PRODUCTS = window.QLSec.normalizeListForSide
           ? window.QLSec.normalizeListForSide(rec.products, false)
           : rec.products;
@@ -364,18 +403,18 @@
       var a = jget('ql_analytics', null);
       if (!a || typeof a !== 'object') {
         a = {
-          pageviews: 1248,
-          sessions: 486,
-          addToCarts: 94,
-          checkouts: 28,
-          leadSubmits: 42,
-          chatOpens: 67,
-          zaloClicks: 83,
-          fanpageClicks: 39,
-          hotlineClicks: 71,
-          pages: { home: 520, products: 380, detail: 245, rental: 64, cart: 25, about: 14 },
-          productViews: { QL001: 48, QL004: 39, QL016: 35, QL019: 31, QL022: 27 },
-          searches: { 'canon': 34, 'ricoh': 26, 'kosmen': 18, 'lbp 6030': 15 },
+          pageviews: 0,
+          sessions: 0,
+          addToCarts: 0,
+          checkouts: 0,
+          leadSubmits: 0,
+          chatOpens: 0,
+          zaloClicks: 0,
+          fanpageClicks: 0,
+          hotlineClicks: 0,
+          pages: {},
+          productViews: {},
+          searches: {},
           daily: {}
         };
       }
@@ -911,9 +950,12 @@
     var el = $('#ql-top'); if (!el) return;
     var act = function (k) { return PAGE === k ? ' active' : ''; };
     var tbCms = SITE_CMS.topbar || {};
+    var defaultHotlines = Array.isArray(CFG.hotlines)
+      ? CFG.hotlines
+      : [CFG.hotline, CFG.hotline2, CFG.hotline3, CFG.hotline4].filter(Boolean);
     var tbPhones = Array.isArray(tbCms.phones) && tbCms.phones.length
       ? tbCms.phones
-      : [CFG.hotline, CFG.hotline2, CFG.hotline3, CFG.hotline4];
+      : defaultHotlines;
     var tbPhoneHtml = tbPhones.filter(Boolean).map(function (ph, idx) {
       var s = String(ph).trim();
       return '<a href="' + tel(s) + '" data-track="hotline">' + (idx === 0 ? '<strong>' + esc(s) + '</strong>' : esc(s)) + '</a>';
@@ -1001,9 +1043,68 @@
     var el = $('#ql-foot'); if (!el) return;
     var mapsOpenUrl = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội');
     var mapsEmbedUrl = 'https://www.google.com/maps?q=' + encodeURIComponent('Công ty TNHH Thương mại và Dịch vụ Quảng Lợi, Khu đô thị Định Công, Hà Nội') + '&output=embed';
-      var tcbLogo = '<img loading="lazy" src="' + ROOT + 'img/site/logo-techcombank.png" alt="Techcombank">';
-      var vcbLogo = '<img loading="lazy" src="' + ROOT + 'img/site/logo-vietcombank.svg" alt="Vietcombank">';
-      el.innerHTML =
+    var bankList = Array.isArray(CFG.bankAccounts) ? CFG.bankAccounts : [
+      {
+        bankName: 'Techcombank',
+        bin: '970407',
+        account: '103 21 36 36 76 013',
+        desc: 'Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội',
+        logo: 'img/site/logo-techcombank.png'
+      },
+      {
+        bankName: CFG.bank.name,
+        bin: CFG.bank.bin || '970436',
+        account: CFG.bank.account,
+        desc: CFG.bank.name + (CFG.bank.branch && CFG.bank.name.indexOf(CFG.bank.branch) === -1 ? ' - ' + CFG.bank.branch : ''),
+        logo: 'img/site/logo-vietcombank.svg'
+      }
+    ];
+    var bankRowsHtml = bankList.length
+      ? bankList.map(function (bk) {
+          var rawAcc = String(bk.account || '').replace(/\s+/g, '');
+          var autoLogo = bk.logo || (bk.bin === '970407' ? 'img/site/logo-techcombank.png' : (bk.bin === '970436' ? 'img/site/logo-vietcombank.svg' : ''));
+          var logoHtml = autoLogo
+            ? '<img loading="lazy" src="' + esc(resolveImg(autoLogo)) + '" alt="' + esc(bk.bankName || '') + '">'
+            : '<span style="font-size:11px;font-weight:800;color:#1d4ed8;text-align:center;line-height:1.1">' + esc(bk.bankName || 'BANK') + '</span>';
+          return '<div class="pfc-bank-row">' +
+            '<div class="pfc-bank-logo">' + logoHtml + '</div>' +
+            '<div class="pfc-bank-info">' +
+              '<div class="pfc-bank-stk">STK: ' + esc(bk.account || '') + ' <button type="button" class="pfc-bank-copy" data-copy="' + esc(rawAcc) + '" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
+              '<div class="pfc-bank-desc">' + esc(bk.desc || bk.bankName || '') + '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('')
+      : '<div style="font-size:12px;color:#64748B;padding:8px 0">Chưa cấu hình tài khoản ngân hàng.</div>';
+
+    var hotlinesList = Array.isArray(CFG.hotlines)
+      ? CFG.hotlines
+      : [CFG.hotline, CFG.hotline2, CFG.hotline3, CFG.hotline4].filter(Boolean);
+    var hotlinesHtml = hotlinesList.map(function (ph, idx) {
+      var s = String(ph || '').trim();
+      return '<a href="' + tel(s) + '" data-track="hotline">' + (idx === 0 ? '<strong>' + esc(s) + '</strong>' : esc(s)) + '</a>';
+    }).join(' · ');
+    var landlinesList = Array.isArray(CFG.tels) ? CFG.tels.filter(Boolean) : [];
+    var policiesList = Array.isArray(CFG.footerPolicies)
+      ? CFG.footerPolicies
+      : [
+          { label: 'Giới thiệu Cty Quảng Lợi', url: 'pages/about.html' },
+          { label: 'Dịch vụ cho thuê máy photocopy', url: 'pages/rental-service.html' },
+          { label: 'Chính sách bảo hành & vận chuyển', url: 'pages/contact.html' },
+          { label: 'Liên hệ & Nhận báo giá dự án', url: 'pages/contact.html' },
+          { label: 'Giỏ hàng & Thanh toán VietQR', url: 'pages/cart.html' }
+        ];
+    var commitmentsList = Array.isArray(CFG.footerCommitments)
+      ? CFG.footerCommitments
+      : [
+          'Sản phẩm chính hãng, đầy đủ CO/CQ',
+          'Bảo hành 12 tháng theo tiêu chuẩn NSX',
+          'Miễn phí giao & lắp đặt nội thành Hà Nội'
+        ];
+    var licPart = (CFG.mst ? 'MST: ' + esc(CFG.mst) : '') +
+      (CFG.mst && CFG.license ? ' · ' : '') +
+      (CFG.license ? 'GPKD: ' + esc(CFG.license) + (CFG.licenseDate ? ' (' + esc(CFG.licenseDate) + ')' : '') : '');
+
+    el.innerHTML =
       '<section class="pre-footer-connect" aria-label="Bản đồ, Mạng xã hội, Fanpage và Tài khoản ngân hàng">' +
         '<div class="container pfc-grid">' +
           '<div class="pfc-col">' +
@@ -1016,9 +1117,9 @@
           '<div class="pfc-col">' +
             '<h4>Mạng xã hội</h4>' +
             '<div class="pfc-social-list">' +
-              '<a href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
+              '<a href="' + safeLink(CFG.facebook, '#') + '" target="_blank" rel="noopener" data-track="fanpage"><span class="pfc-social-ic" style="background:#1877F2"><i class="fa fa-facebook"></i></span> Facebook</a>' +
               '<a href="https://www.instagram.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:linear-gradient(45deg,#F58529,#DD2A7B,#8134AF)"><i class="fa fa-instagram"></i></span> Instagram</a>' +
-              '<a href="' + CFG.youtube + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
+              '<a href="' + safeLink(CFG.youtube, '#') + '" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#FF0000"><i class="fa fa-youtube-play"></i></span> Youtube</a>' +
               '<a href="https://x.com/" target="_blank" rel="noopener"><span class="pfc-social-ic" style="background:#1DA1F2"><i class="fa fa-twitter"></i></span> Twitter</a>' +
             '</div>' +
           '</div>' +
@@ -1028,45 +1129,32 @@
               '<div class="pfc-fb-top">' +
                 '<img src="' + ROOT + 'img/site/logo.png" alt="Fanpage Quảng Lợi">' +
                 '<div>' +
-                  '<a class="pfc-fb-name" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage">Thiết bị máy văn phòng Quảng Lợi</a>' +
+                  '<a class="pfc-fb-name" href="' + safeLink(CFG.facebook, '#') + '" target="_blank" rel="noopener" data-track="fanpage">Thiết bị máy văn phòng Quảng Lợi</a>' +
                   '<div class="pfc-fb-sub">417+ người theo dõi</div>' +
                 '</div>' +
               '</div>' +
-              '<a class="pfc-fb-btn" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
+              '<a class="pfc-fb-btn" href="' + safeLink(CFG.facebook, '#') + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square" style="color:#1877F2"></i> Theo dõi Fanpage</a>' +
             '</div>' +
           '</div>' +
           '<div class="pfc-col">' +
             '<h4>Tài khoản ngân hàng</h4>' +
             '<div class="pfc-bank-card">' +
               '<div class="pfc-bank-holder">' + esc(CFG.bank.holder || CFG.name) + '</div>' +
-              '<div class="pfc-bank-row">' +
-                '<div class="pfc-bank-logo">' + tcbLogo + '</div>' +
-                '<div class="pfc-bank-info">' +
-                  '<div class="pfc-bank-stk">STK: 103 21 36 36 76 013 <button type="button" class="pfc-bank-copy" data-copy="10321363676013" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
-                  '<div class="pfc-bank-desc">Ngân hàng Techcombank Thành phố Hà Nội - CN Nam Hà Nội</div>' +
-                '</div>' +
-              '</div>' +
-              '<div class="pfc-bank-row">' +
-                '<div class="pfc-bank-logo">' + vcbLogo + '</div>' +
-                '<div class="pfc-bank-info">' +
-                  '<div class="pfc-bank-stk">STK: ' + esc(CFG.bank.account) + ' <button type="button" class="pfc-bank-copy" data-copy="' + esc(String(CFG.bank.account).replace(/\s/g, '')) + '" title="Sao chép số tài khoản"><i class="fa fa-copy"></i> Copy</button></div>' +
-                  '<div class="pfc-bank-desc">' + esc(CFG.bank.name + (CFG.bank.branch && CFG.bank.name.indexOf(CFG.bank.branch) === -1 ? ' - ' + CFG.bank.branch : '')) + '</div>' +
-                '</div>' +
-              '</div>' +
+              bankRowsHtml +
             '</div>' +
           '</div>' +
         '</div>' +
       '</section>' +
       '<footer class="footer"><div class="container cols">' +
         '<div>' +
-          '<a class="flogo" href="' + ROOT + 'index.html" title="' + esc(CFG.name) + '"><img width="62" height="57" src="' + ROOT + 'img/site/logo.png" alt="Logo Quảng Lợi"><span class="logo-brand"><strong>QUẢNG LỢI</strong><span>Thiết bị văn phòng</span><small>Tổng đại lý chính hãng</small></span></a>' +
+          '<a class="flogo" href="' + ROOT + 'index.html" title="' + esc(CFG.name) + '"><img width="62" height="57" src="' + ROOT + 'img/site/logo.png" alt="Logo Quảng Lợi"><span class="logo-brand"><strong>' + esc(CFG.short || 'QUẢNG LỢI') + '</strong><span>' + esc(CFG.subBrand !== undefined ? CFG.subBrand : 'Thiết bị văn phòng') + '</span><small>' + esc(CFG.slogan !== undefined ? CFG.slogan : 'Tổng đại lý chính hãng') + '</small></span></a>' +
           '<p style="color:#fff;font-weight:800;margin-bottom:8px">' + esc(CFG.name) + '</p>' +
           '<ul>' +
-            '<li><i class="fa fa-map-marker"></i>' + esc(CFG.address) + '</li>' +
-            '<li><i class="fa fa-phone"></i>Hotline: <a href="' + tel(CFG.hotline) + '" data-track="hotline"><strong>' + CFG.hotline + '</strong></a> · <a href="' + tel(CFG.hotline2) + '">' + CFG.hotline2 + '</a> · <a href="' + tel(CFG.hotline3) + '">' + CFG.hotline3 + '</a> · <a href="' + tel(CFG.hotline4) + '">' + CFG.hotline4 + '</a></li>' +
-            '<li><i class="fa fa-phone-square"></i>Điện thoại: ' + CFG.tels.join(' · ') + '</li>' +
-            '<li><i class="fa fa-envelope"></i><a href="mailto:' + CFG.email + '">' + CFG.email + '</a></li>' +
-            '<li><i class="fa fa-id-card-o"></i>MST: ' + CFG.mst + ' · GPKD: ' + CFG.license + ' (25/09/2002)</li>' +
+            (CFG.address ? '<li><i class="fa fa-map-marker"></i>' + esc(CFG.address) + '</li>' : '') +
+            (hotlinesHtml ? '<li><i class="fa fa-phone"></i>Hotline: ' + hotlinesHtml + '</li>' : '') +
+            (landlinesList.length ? '<li><i class="fa fa-phone-square"></i>Điện thoại: ' + landlinesList.map(esc).join(' · ') + '</li>' : '') +
+            (CFG.email ? '<li><i class="fa fa-envelope"></i><a href="mailto:' + esc(CFG.email) + '">' + esc(CFG.email) + '</a></li>' : '') +
+            (licPart ? '<li><i class="fa fa-id-card-o"></i>' + licPart + '</li>' : '') +
           '</ul>' +
           '<div class="bct-badge-wrap"><img loading="lazy" src="' + ROOT + 'img/site/da-thong-bao-bct.svg" alt="Đã thông báo Bộ Công Thương" width="187" height="66"></div>' +
         '</div>' +
@@ -1074,21 +1162,19 @@
           CATS.map(function (c) { return '<li><a href="' + (c.id === 'cho-thue' ? ROOT + 'pages/rental-service.html' : listLink(c.id)) + '">' + esc(c.name) + '</a></li>'; }).join('') +
         '</ul></div>' +
         '<div><h4>Chính sách & Quản trị</h4><ul>' +
-          '<li><a href="' + ROOT + 'pages/about.html">Giới thiệu Cty Quảng Lợi</a></li>' +
-          '<li><a href="' + ROOT + 'pages/rental-service.html">Dịch vụ cho thuê máy photocopy</a></li>' +
-          '<li><a href="' + ROOT + 'pages/contact.html">Chính sách bảo hành & vận chuyển</a></li>' +
-          '<li><a href="' + ROOT + 'pages/contact.html">Liên hệ & Nhận báo giá dự án</a></li>' +
-          '<li><a href="' + ROOT + 'pages/cart.html">Giỏ hàng & Thanh toán VietQR</a></li>' +
+          policiesList.map(function (it) {
+            var u = String(it.url || '').trim();
+            var href = /^(https?:|mailto:|tel:|#)/i.test(u) ? safeLink(u, '#') : (ROOT + u.replace(/^\/+/, ''));
+            return '<li><a href="' + esc(href) + '">' + esc(it.label || '') + '</a></li>';
+          }).join('') +
           '<li><a href="#" data-open-auth style="color:#FDE047;font-weight:600"><i class="fa fa-user-circle"></i> Đăng ký / Đăng nhập &amp; CRM</a></li>' +
         '</ul></div>' +
         '<div><h4>Kết nối Zalo & Fanpage</h4><ul>' +
-          '<li><i class="fa fa-check-circle"></i>Sản phẩm chính hãng, đầy đủ CO/CQ</li>' +
-          '<li><i class="fa fa-check-circle"></i>Bảo hành 12 tháng theo tiêu chuẩn NSX</li>' +
-          '<li><i class="fa fa-check-circle"></i>Miễn phí giao & lắp đặt nội thành Hà Nội</li>' +
+          commitmentsList.map(function (cTxt) { return '<li><i class="fa fa-check-circle"></i>' + esc(cTxt) + '</li>'; }).join('') +
         '</ul>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
-          '<a class="btn" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Chat Zalo</a>' +
-          '<a class="btn" style="background:#1877F2;color:#fff" href="' + CFG.facebook + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square"></i> Fanpage</a>' +
+          (CFG.zalo ? '<a class="btn" style="background:#0068FF;color:#fff" href="' + safeLink(CFG.zalo, '#') + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Chat Zalo</a>' : '') +
+          (CFG.facebook ? '<a class="btn" style="background:#1877F2;color:#fff" href="' + safeLink(CFG.facebook, '#') + '" target="_blank" rel="noopener" data-track="fanpage"><i class="fa fa-facebook-square"></i> Fanpage</a>' : '') +
         '</div>' +
         '</div>' +
       '</div>' +
@@ -1147,6 +1233,7 @@
   // BẢO MẬT: mật khẩu khách hàng băm bằng PBKDF2-SHA256 (js/ql-security.js), muối ngẫu nhiên riêng từng tài khoản.
   // Không còn danh sách tài khoản/mật khẩu Admin trong mã nguồn website.
   function isAdminIdentifier(idLow) {
+    if (idLow === 'admin' || idLow === 'quangloi2010@gmail.com') return true;
     var a = jget('ql_admin_accounts', []);
     if (!Array.isArray(a)) return false;
     return a.some(function (x) {
@@ -2394,22 +2481,32 @@
       }).join('');
     }
     var sl = $('.slider'); if (sl) {
-      var slides = $$('.hero-slide', sl), n = slides.length, i = 0, dots = $('.sl-dots', sl), thumbs = $$('.sl-thumb', sl), timer;
+      var slides = $$('.hero-slide', sl), n = slides.length, i = 0, dots = $('.sl-dots', sl), thumbs = $$('.sl-thumb', sl);
+      if (sl._qlTimer) clearInterval(sl._qlTimer);
       if (dots) dots.innerHTML = Array.apply(null, Array(n)).map(function (_, k) { return '<button aria-label="Slide ' + (k + 1) + '" data-k="' + k + '"></button>'; }).join('');
-      function go(k) {
+      sl._qlGo = function (k) {
+        if (!n) return;
         i = (k + n) % n;
         slides.forEach(function (s, j) { s.classList.toggle('active', j === i); });
         if (dots) $$('button', dots).forEach(function (b, j) { b.className = j === i ? 'on' : ''; });
         thumbs.forEach(function (t, j) { t.classList.toggle('on', j === i); });
+      };
+      sl._qlNext = function () { return (i + 1) % Math.max(1, n); };
+      sl._qlPrev = function () { return (i - 1 + Math.max(1, n)) % Math.max(1, n); };
+      sl._qlPlay = function () {
+        if (sl._qlTimer) clearInterval(sl._qlTimer);
+        if (n > 1) sl._qlTimer = setInterval(function () { sl._qlGo(sl._qlNext()); }, 5500);
+      };
+      if (!sl._qlSliderBound) {
+        sl._qlSliderBound = true;
+        sl.addEventListener('click', function (e) {
+          var th = e.target.closest('[data-k]');
+          if (e.target.closest('.sl-prev')) { sl._qlGo(sl._qlPrev()); sl._qlPlay(); }
+          else if (e.target.closest('.sl-next')) { sl._qlGo(sl._qlNext()); sl._qlPlay(); }
+          else if (th) { sl._qlGo(+th.getAttribute('data-k')); sl._qlPlay(); }
+        });
       }
-      function play() { clearInterval(timer); timer = setInterval(function () { go(i + 1); }, 5500); }
-      sl.addEventListener('click', function (e) {
-        var th = e.target.closest('[data-k]');
-        if (e.target.closest('.sl-prev')) { go(i - 1); play(); }
-        else if (e.target.closest('.sl-next')) { go(i + 1); play(); }
-        else if (th) { go(+th.getAttribute('data-k')); play(); }
-      });
-      go(0); play();
+      sl._qlGo(0); sl._qlPlay();
     }
     $$('[data-slug]').forEach(function (a) {
       var s = a.getAttribute('data-slug'), f = P.filter(function (p) { return (p.slug || '').indexOf(s) > -1; })[0];
@@ -3238,7 +3335,7 @@
           '<img class="qr-img" src="' + qrUrl + '" alt="Mã VietQR Quảng Lợi">' +
           '<div class="qr-info">' +
             '<div style="color:#DA251D;font-weight:800;margin-bottom:4px"><i class="fa fa-qrcode"></i> Quét mã VietQR tự động điền số tiền</div>' +
-            '<div>Ngân hàng: <b>Vietcombank</b></div>' +
+            '<div>Ngân hàng: <b>' + esc(CFG.bank.name || 'Vietcombank') + '</b></div>' +
             '<div>Số TK: <b>' + CFG.bank.account + '</b> <button type="button" class="copy-chip" data-copy="' + CFG.bank.account + '"><i class="fa fa-copy"></i> Copy</button></div>' +
             '<div>Chủ TK: <b>' + esc(CFG.bank.holder) + '</b></div>' +
             '<div>Số tiền: <b style="color:#DA251D">' + money(total) + '</b></div>' +
@@ -3462,6 +3559,80 @@
     }
   }
 
+  function syncFromCloudServer() {
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) return;
+    window.fetch('/api/site-data', { cache: 'no-store' }).then(function (r) {
+      return r && r.ok ? r.json() : null;
+    }).then(function (cloud) {
+      if (!cloud || !cloud.ok) return;
+      var needsUiRefresh = false;
+
+      if (cloud.settings && cloud.settings.data) {
+        var stgLocalTs = Number(localStorage.getItem('ql_settings_updated_at') || 0);
+        if (cloud.settings.ts > stgLocalTs) {
+          jset('ql_settings', cloud.settings.data);
+          localStorage.setItem('ql_settings_updated_at', String(cloud.settings.ts));
+          applySavedSettingsObj(cloud.settings.data);
+          needsUiRefresh = true;
+        }
+      }
+      if (cloud.categories && Array.isArray(cloud.categories.data)) {
+        var catLocalTs = Number(localStorage.getItem('ql_categories_updated_at') || 0);
+        if (cloud.categories.ts > catLocalTs) {
+          CATS = cloud.categories.data;
+          jset('ql_categories', CATS);
+          localStorage.setItem('ql_categories_updated_at', String(cloud.categories.ts));
+          needsUiRefresh = true;
+        }
+      }
+      if (cloud.siteCms && cloud.siteCms.data) {
+        var cmsLocalTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
+        if (cloud.siteCms.ts > cmsLocalTs) {
+          SITE_CMS = cloud.siteCms.data;
+          if (window.QLSec && window.QLSec.idb) {
+            window.QLSec.idb.set('quangloi_site_cms', { ts: cloud.siteCms.ts, cms: SITE_CMS }).catch(function () {});
+          }
+          try {
+            localStorage.setItem('ql_site_cms', JSON.stringify(SITE_CMS));
+            localStorage.removeItem('ql_site_cms_idb');
+          } catch (e) {
+            localStorage.removeItem('ql_site_cms');
+            localStorage.setItem('ql_site_cms_idb', '1');
+          }
+          localStorage.setItem('ql_site_cms_updated_at', String(cloud.siteCms.ts));
+          needsUiRefresh = true;
+        }
+      }
+      if (cloud.products && Array.isArray(cloud.products.data)) {
+        var prodLocalTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
+        if (cloud.products.ts > prodLocalTs) {
+          var normalized = (window.QLSec && window.QLSec.normalizeListForSide)
+            ? window.QLSec.normalizeListForSide(cloud.products.data, false)
+            : cloud.products.data;
+          window.__QL_IDB_PRODUCTS = normalized;
+          var base = (window.QL_PRODUCTS || []).slice();
+          if (window.QLSec && window.QLSec.syncProductsStorage) {
+            window.QLSec.syncProductsStorage(normalized, base, cloud.products.ts);
+          } else {
+            jset('ql_products', normalized);
+            localStorage.setItem('ql_products_updated_at', String(cloud.products.ts));
+          }
+          P = loadCatalog();
+          if (window.QL) window.QL.products = P;
+          needsUiRefresh = true;
+        }
+      }
+      if (needsUiRefresh) {
+        INITIAL_SYNC_STAMP = getAdminSyncStamp();
+        header(); footer(); syncWebAuthUI(); renderNews(); Compare.renderTray();
+        if (PAGE === 'home') initHome();
+        if (PAGE === 'products') initProducts();
+        if (PAGE === 'detail') initDetail();
+        if (PAGE === 'rental') initRental();
+      }
+    }).catch(function () {});
+  }
+
   /* ---------- Khởi động ---------- */
   function boot() {
     Analytics.track('pageview', PAGE || 'home');
@@ -3475,6 +3646,7 @@
     initContactForm();
     refreshCmsFromIDB();
     hydrateStorefrontFromIDB();
+    syncFromCloudServer();
   }
   window.QL = { CFG: CFG, Cart: Cart, Compare: Compare, Analytics: Analytics, Auth: QLAuth, openAuth: openAuthModal, openLead: openLead, products: P, money: money };
   function getAdminSyncStamp() {
@@ -3491,8 +3663,14 @@
   }
   window.addEventListener('storage', function (e) {
     if (!e.key) return;
-    if (/^ql_(products|site_cms|settings|categories)/.test(e.key)) location.reload();
+    if (/^ql_(products|site_cms|settings|categories)|^quangloi_site_cms_idb/.test(e.key)) location.reload();
   });
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      var qlCmsChannel = new BroadcastChannel('ql_cms_sync');
+      qlCmsChannel.onmessage = function () { location.reload(); };
+    }
+  } catch (e) { /* ignore */ }
   window.addEventListener('pageshow', function (e) {
     if (e.persisted) reloadIfAdminChanged();
   });
