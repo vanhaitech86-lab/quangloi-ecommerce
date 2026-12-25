@@ -912,66 +912,84 @@
       /* ---------- RENDER TAB 2: PROMO BANNERS ---------- */
       function renderPromo() {
         const host = document.getElementById('cms-promo-list');
-        host.innerHTML = cms.promoBanners.map((pb, idx) => `
+        host.innerHTML = cms.promoBanners.map((pb, idx) => {
+          const isFull = pb.mode === 'full';
+          return `
           <div class="cms-item-card">
             <div class="cms-item-head">
               <div class="cms-item-title"><span class="badge badge-warning">Khuyến mại #${idx + 1}</span> ${QLAdmin.escapeHTML(pb.title || '')}</div>
               <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626" onclick="delPromo(${idx})" ${cms.promoBanners.length <= 1 ? 'disabled' : ''}><i class="fa-solid fa-trash"></i> Xóa</button>
             </div>
             <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
-              <div class="img-thumb-box"><img src="${QLAdmin.escapeHTML(resolveImgAdmin(pb.image))}" alt=""></div>
+              <div class="img-thumb-box" style="${isFull ? 'width:220px;height:110px;padding:0;overflow:hidden;' : ''}"><img src="${QLAdmin.escapeHTML(resolveImgAdmin(pb.image))}" style="${isFull ? 'width:100%;height:100%;object-fit:cover;' : ''}" alt=""></div>
               <div style="flex:1;min-width:260px" class="form-grid">
                 <div class="form-group">
-                  <label class="form-label">Nhãn tag khuyến mại</label>
-                  <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.tag || '')}" onchange="updatePromo(${idx},'tag',this.value)">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Tiêu đề chương trình</label>
-                  <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.title || '')}" onchange="updatePromo(${idx},'title',this.value)">
-                </div>
-                <div class="form-group col-span-2">
-                  <label class="form-label">Nội dung ưu đãi ngắn</label>
-                  <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.desc || '')}" onchange="updatePromo(${idx},'desc',this.value)">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Chữ nút CTA</label>
-                  <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.cta || '')}" onchange="updatePromo(${idx},'cta',this.value)">
-                </div>
-                <div class="form-group">
-                  <label class="form-label">Màu nền thẻ</label>
-                  <select class="form-control" onchange="updatePromo(${idx},'theme',this.value)">
-                    <option value="red" ${pb.theme === 'red' ? 'selected' : ''}>Đỏ Quảng Lợi</option>
-                    <option value="navy" ${pb.theme === 'navy' ? 'selected' : ''}>Xanh Navy Hiện Đại</option>
-                    <option value="dark" ${pb.theme === 'dark' ? 'selected' : ''}>Đen Doanh Nghiệp</option>
+                  <label class="form-label">Kiểu hiển thị ô Khuyến mại</label>
+                  <select class="form-control" onchange="updatePromo(${idx},'mode',this.value,true)">
+                    <option value="card" ${!isFull ? 'selected' : ''}>Thẻ Chữ + Ảnh sản phẩm bên phải</option>
+                    <option value="full" ${isFull ? 'selected' : ''}>Ảnh Banner Toàn Phần (Phủ kín ô, gợi ý 800×360 px)</option>
                   </select>
                 </div>
-                <div class="form-group col-span-2">
+                <div class="form-group">
                   <label class="form-label">Đường dẫn khi click</label>
                   <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.link || '')}" onchange="updatePromo(${idx},'link',this.value)" placeholder="pages/products.html?cat=may-photocopy">
                 </div>
                 <div class="form-group col-span-2">
-                  <label class="form-label">Ảnh minh họa (URL hoặc tải từ máy)</label>
+                  <label class="form-label">${isFull ? 'Ảnh Banner Khuyến Mại Toàn Phần (Tải từ máy tính hoặc dán URL)' : 'Ảnh minh họa (URL hoặc tải từ máy)'}</label>
                   <div style="display:flex;gap:8px;flex-wrap:wrap">
                     <input type="text" class="form-control" style="flex:1;min-width:200px" value="${QLAdmin.escapeHTML(pb.image || '')}" onchange="updatePromo(${idx},'image',this.value,true)">
                     <label class="btn btn-primary" style="margin:0;cursor:pointer">
-                      <i class="fa-solid fa-upload"></i> Tải ảnh
+                      <i class="fa-solid fa-upload"></i> Tải ảnh từ máy
                       <input type="file" accept="image/*" style="display:none" onchange="uploadPromoImg(${idx}, this)">
                     </label>
                   </div>
                 </div>
+                ${!isFull ? `
+                  <div class="form-group">
+                    <label class="form-label">Nhãn tag khuyến mại</label>
+                    <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.tag || '')}" onchange="updatePromo(${idx},'tag',this.value)">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Tiêu đề chương trình</label>
+                    <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.title || '')}" onchange="updatePromo(${idx},'title',this.value)">
+                  </div>
+                  <div class="form-group col-span-2">
+                    <label class="form-label">Nội dung ưu đãi ngắn</label>
+                    <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.desc || '')}" onchange="updatePromo(${idx},'desc',this.value)">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Chữ nút CTA</label>
+                    <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.cta || '')}" onchange="updatePromo(${idx},'cta',this.value)">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Màu nền thẻ</label>
+                    <select class="form-control" onchange="updatePromo(${idx},'theme',this.value)">
+                      <option value="red" ${pb.theme === 'red' ? 'selected' : ''}>Đỏ Quảng Lợi</option>
+                      <option value="navy" ${pb.theme === 'navy' ? 'selected' : ''}>Xanh Navy Hiện Đại</option>
+                      <option value="dark" ${pb.theme === 'dark' ? 'selected' : ''}>Đen Doanh Nghiệp</option>
+                    </select>
+                  </div>
+                ` : `
+                  <div class="form-group col-span-2">
+                    <label class="form-label">Tên / Mô tả SEO ảnh (Alt text)</label>
+                    <input type="text" class="form-control" value="${QLAdmin.escapeHTML(pb.title || '')}" onchange="updatePromo(${idx},'title',this.value)" placeholder="VD: Khuyến mại Máy photocopy Canon tháng 12">
+                  </div>
+                `}
               </div>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
       window.updatePromo = (idx, key, val, rerender) => { cms.promoBanners[idx][key] = val; if (key === 'link') cms.promoBanners[idx].slug = ''; saveCms(true); if (rerender) renderPromo(); };
       window.delPromo = (idx) => { if (cms.promoBanners.length <= 1) return; cms.promoBanners.splice(idx, 1); saveCms(true); renderPromo(); };
       window.uploadPromoImg = async (idx, inp) => {
         const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
         try {
-          cms.promoBanners[idx].image = await compressImageFile(f, 700, 480, true);
+          const isFull = cms.promoBanners[idx].mode === 'full';
+          cms.promoBanners[idx].image = await compressImageFile(f, isFull ? 960 : 700, isFull ? 480 : 480, !isFull);
           saveCms(true); renderPromo();
-          QLAdmin.showToast('Đã cập nhật ảnh khuyến mại', 'Đã tự động lưu lên Website!', 'success');
+          QLAdmin.showToast('Đã cập nhật ảnh khuyến mại', 'Đã tự động lưu & đồng bộ lên Website!', 'success');
         } catch (err) { QLAdmin.showToast('Lỗi tải ảnh', err.message, 'danger'); }
       };
 
@@ -1449,12 +1467,19 @@
           renderFeaturedProducts();
         });
 
-        // Tab switch
+        // Tab switch + support ?tab=... deep link
+        const activateTab = (tabName) => {
+          const targetBtn = document.querySelector(`#cms-tabs .cms-tab[data-tab="${tabName}"]`);
+          if (!targetBtn) return;
+          document.querySelectorAll('.cms-tab').forEach(b => b.classList.toggle('active', b === targetBtn));
+          document.querySelectorAll('.cms-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tabName));
+        };
+        const initTab = new URLSearchParams(window.location.search).get('tab');
+        if (initTab) activateTab(initTab);
+
         document.getElementById('cms-tabs').addEventListener('click', (e) => {
           const btn = e.target.closest('.cms-tab'); if (!btn) return;
-          const tab = btn.dataset.tab;
-          document.querySelectorAll('.cms-tab').forEach(b => b.classList.toggle('active', b === btn));
-          document.querySelectorAll('.cms-panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+          activateTab(btn.dataset.tab);
         });
 
         // Auto-save Tab 8 inputs on change

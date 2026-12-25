@@ -2427,13 +2427,18 @@
       }
     }
 
-    // 2. Hydrate Chương trình Khuyến mại from Admin CMS
+    // 2. Hydrate Chương trình Khuyến mại from Admin CMS (hỗ trợ cả Ảnh Banner Toàn Phần & Thẻ Chữ + Ảnh)
     var promoWrap = $('#home-promo-banners');
     if (promoWrap && Array.isArray(SITE_CMS.promoBanners) && SITE_CMS.promoBanners.length) {
       promoWrap.innerHTML = SITE_CMS.promoBanners.map(function (pb) {
-        var themeCls = pb.theme === 'navy' ? 'promo-theme-navy' : (pb.theme === 'dark' ? 'promo-theme-dark' : 'promo-theme-red');
         var href = safeLink(pb.link || 'pages/products.html?cat=may-photocopy', 'pages/products.html?cat=may-photocopy');
         var slugAttr = pb.slug ? ' data-slug="' + esc(pb.slug) + '"' : '';
+        if (pb.mode === 'full' && pb.image) {
+          return '<a class="promo-card promo-card-full"' + slugAttr + ' href="' + esc(href) + '" title="' + esc(pb.title || 'Chương trình khuyến mại Quảng Lợi') + '">' +
+            '<img class="promo-full-img" loading="lazy" src="' + esc(resolveImg(pb.image)) + '" alt="' + esc(pb.title || 'Khuyến mại Quảng Lợi') + '">' +
+          '</a>';
+        }
+        var themeCls = pb.theme === 'navy' ? 'promo-theme-navy' : (pb.theme === 'dark' ? 'promo-theme-dark' : 'promo-theme-red');
         return '<a class="promo-card ' + themeCls + '"' + slugAttr + ' href="' + esc(href) + '">' +
           '<div class="promo-glow"></div>' +
           '<div class="promo-info">' +
