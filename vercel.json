@@ -4,14 +4,14 @@
   "cleanUrls": true,
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/(.*)",
       "has": [
         {
           "type": "host",
           "value": "www.quangloi.com.vn"
         }
       ],
-      "destination": "https://quangloi.com.vn/:path*",
+      "destination": "https://quangloi.com.vn/$1",
       "permanent": true
     }
   ],

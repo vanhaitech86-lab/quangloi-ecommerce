@@ -134,12 +134,15 @@
   var savedCfg = jget('ql_settings', null);
   applySavedSettingsObj(savedCfg);
   var SITE_CMS = jget('ql_site_cms', {}) || {};
+  var _cloudCmsTs = 0;
+  var _cloudProductsTs = 0;
   function refreshCmsFromIDB() {
     if (!window.QLSec || !window.QLSec.idb) return;
     window.QLSec.idb.get('quangloi_site_cms').then(function (rec) {
       if (!rec || typeof rec !== 'object') return;
       var payload = rec.cms && typeof rec.cms === 'object' ? rec.cms : rec;
       var recTs = Number(rec.ts) || 0;
+      if (_cloudCmsTs && recTs < _cloudCmsTs) return;
       var lsTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
       var idbFlag = localStorage.getItem('ql_site_cms_idb') === '1' || localStorage.getItem('quangloi_site_cms_idb') === '1';
       if (idbFlag || recTs > lsTs || !Object.keys(SITE_CMS).length) {
@@ -220,6 +223,7 @@
       if (!rec || !Array.isArray(rec.products)) return;
       var lsTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
       var idbTs = Number(rec.ts) || 0;
+      if (_cloudProductsTs && idbTs < _cloudProductsTs) return;
       var idbOnly = localStorage.getItem('ql_products_idb_only') === '1';
       var hasLsDelta = !!localStorage.getItem('ql_products_delta');
       var hasLsLegacy = !!localStorage.getItem('ql_products');
@@ -3639,7 +3643,7 @@
     var nowMs = Date.now();
     if (!force && nowMs - _lastCloudSyncAt < 2500) return;
     _lastCloudSyncAt = nowMs;
-    window.fetch('/api/site-data', { cache: 'no-store' }).then(function (r) {
+    window.fetch('/api/site-data?t=' + nowMs, { cache: 'no-store' }).then(function (r) {
       return r && r.ok ? r.json() : null;
     }).then(function (cloud) {
       if (!cloud || !cloud.ok) return;
@@ -3671,6 +3675,7 @@
         var appliedCmsTs = localStorage.getItem('ql_cloud_applied_siteCms_ts') || '';
         var cmsLocalTs = Number(localStorage.getItem('ql_site_cms_updated_at') || 0);
         if (String(cloud.siteCms.ts) !== appliedCmsTs || cloud.siteCms.ts > cmsLocalTs) {
+          _cloudCmsTs = Number(cloud.siteCms.ts) || 0;
           SITE_CMS = cloud.siteCms.data;
           if (window.QLSec && window.QLSec.idb) {
             window.QLSec.idb.set('quangloi_site_cms', { ts: cloud.siteCms.ts, cms: SITE_CMS }).catch(function () {});
@@ -3695,6 +3700,7 @@
         var appliedProdTs = localStorage.getItem('ql_cloud_applied_products_ts') || '';
         var prodLocalTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
         if (String(cloud.products.ts) !== appliedProdTs || cloud.products.ts > prodLocalTs) {
+          _cloudProductsTs = Number(cloud.products.ts) || 0;
           var normalized = (window.QLSec && window.QLSec.normalizeListForSide)
             ? window.QLSec.normalizeListForSide(cloudProds, false)
             : cloudProds;

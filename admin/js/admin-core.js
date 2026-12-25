@@ -62,7 +62,7 @@
   // Lần đầu mở CRM trên một trình duyệt, hệ thống yêu cầu tự tạo tài khoản Super Admin.
   const ADMIN_SESSION_KEY = 'ql_admin_session'; // sessionStorage (mất khi đóng tab/trình duyệt)
   const ADMIN_SERVER_TOKEN_KEY = 'ql_admin_server_token';
-  const SESSION_TTL_MS = 8 * 3600 * 1000;
+  const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 
   function publicProfile(acc) {
     if (!acc) return null;
@@ -1622,8 +1622,14 @@
     const errBox = overlay.querySelector('#login-error-msg');
     const btn = form.querySelector('button[type="submit"]');
     const showErr = (msg) => { errBox.textContent = msg; errBox.style.display = 'block'; };
-    const done = (res) => {
+    const done = async (res) => {
       overlay.classList.remove('show');
+      if (ctx && ctx.isRelogin) {
+        updateCloudStatusBadge('syncing');
+        showToast('Đã kết nối lại máy chủ!', 'Đang tự động đẩy toàn bộ thay đổi lên quangloi.com.vn...', 'info');
+        await syncAllLocalToCloud(false);
+        return;
+      }
       showToast('Đăng nhập thành công', `Xin chào ${res.account.name || res.account.username}!`, 'success');
       setTimeout(() => window.location.reload(), 400);
     };
@@ -1925,6 +1931,7 @@
     },
 
     // PRODUCTS (Kết hợp RAM + IndexedDB không giới hạn + Delta localStorage)
+    lastCloudSync: Promise.resolve({ ok: true }),
     getProducts() {
       return loadInitialProductsList();
     },
@@ -1946,12 +1953,14 @@
         const res = Sec.syncProductsStorage(list, base, stamp);
         pingTabs();
         const delta = Sec.buildProductsDelta ? Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: false }) : null;
-        pushCloudState('products', delta ? null : list, stamp, delta ? { delta } : undefined).then((cRes) => {
+        this.lastCloudSync = pushCloudState('products', delta ? null : list, stamp, delta ? { delta } : undefined).then(async (cRes) => {
           if (cRes && cRes.status === 413 && Sec.buildProductsDelta) {
             const slim = Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: true });
-            pushCloudState('products', null, stamp, { delta: slim });
+            const retryRes = await pushCloudState('products', null, stamp, { delta: slim });
             showToast('Ảnh/PDF quá lớn cho đám mây', 'Các thông số & xóa sản phẩm đã đẩy lên Web; các ảnh/PDF vượt quá 4MB nên lưu bằng Link URL.', 'warning');
+            return retryRes;
           }
+          return cRes;
         });
         if (res.idbPromise) {
           res.idbPromise.then((ok) => {
@@ -1967,10 +1976,11 @@
         localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(list));
         localStorage.setItem('ql_products_updated_at', String(stamp));
         pingTabs();
-        pushCloudState('products', list, stamp);
+        this.lastCloudSync = pushCloudState('products', list, stamp);
         return true;
       } catch (e) {
         showToast('Không thể lưu vào trình duyệt', 'Bộ nhớ trình duyệt đã đầy (giới hạn 5MB). Hãy chọn ảnh nhỏ hơn hoặc dán Link ảnh trực tiếp!', 'danger');
+        this.lastCloudSync = Promise.resolve({ ok: false, error: 'quota' });
         return false;
       }
     },
@@ -2120,7 +2130,7 @@
       const stamp = Date.now();
       localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
       localStorage.setItem('ql_settings_updated_at', String(stamp));
-      pushCloudState('settings', settings, stamp);
+      this.lastCloudSync = pushCloudState('settings', settings, stamp);
       try {
         if (typeof BroadcastChannel !== 'undefined') {
           const bc = new BroadcastChannel('ql_cms_sync');
@@ -2128,6 +2138,7 @@
           bc.close();
         }
       } catch (e) { /* ignore */ }
+      return this.lastCloudSync;
     },
 
     // CATEGORIES (Quản lý danh mục sản phẩm đồng bộ với trang chủ, tách Vật tư Máy in & Máy photo)
@@ -2379,10 +2390,78 @@
   // CLOUD SYNC (VERCEL BLOB API /api/site-data — ĐỒNG BỘ MỌI THIẾT BỊ)
   // =========================================================================
   let _warnedUnauthCloud = false;
+  let _cloudBadgeState = 'checking';
+
+  function updateCloudStatusBadge(state, detail) {
+    _cloudBadgeState = state;
+    const pill = document.getElementById('ql-cloud-status-pill');
+    if (!pill) return;
+    if (state === 'ok') {
+      pill.style.background = '#ecfdf5';
+      pill.style.color = '#065f46';
+      pill.style.borderColor = '#6ee7b7';
+      pill.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> <span>Đã kết nối Web</span>';
+      pill.title = detail || 'Mọi thay đổi được tự động đẩy lên quangloi.com.vn';
+      pill.onclick = () => syncAllLocalToCloud(false);
+    } else if (state === 'unauth') {
+      pill.style.background = '#fef2f2';
+      pill.style.color = '#b91c1c';
+      pill.style.borderColor = '#fca5a5';
+      pill.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <span>Chưa kết nối Web — Đăng nhập lại</span>';
+      pill.title = detail || 'Phiên máy chủ đã hết hạn. Bấm để đăng nhập lại và đẩy toàn bộ thay đổi lên quangloi.com.vn';
+      pill.onclick = () => openServerReloginModal();
+    } else if (state === 'syncing') {
+      pill.style.background = '#eff6ff';
+      pill.style.color = '#1d4ed8';
+      pill.style.borderColor = '#93c5fd';
+      pill.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Đang đẩy lên Web...</span>';
+    } else if (state === 'offline') {
+      pill.style.background = '#f8fafc';
+      pill.style.color = '#64748b';
+      pill.style.borderColor = '#cbd5e1';
+      pill.innerHTML = '<i class="fa-solid fa-laptop"></i> <span>Chế độ Offline</span>';
+    }
+  }
+
+  function initCloudStatusBadge() {
+    if (document.getElementById('ql-cloud-status-pill')) return;
+    const header = document.querySelector('.top-header') || document.querySelector('.header-actions');
+    if (!header) return;
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.id = 'ql-cloud-status-pill';
+    pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;';
+    pill.innerHTML = '<i class="fa-solid fa-cloud"></i> <span>Đang kiểm tra Web...</span>';
+    const rightBox = header.querySelector('.header-actions') || header.querySelector('.top-header-right') || header;
+    rightBox.insertBefore(pill, rightBox.firstChild);
+    if (!/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      updateCloudStatusBadge('offline');
+    }
+  }
+
+  function openServerReloginModal() {
+    let overlay = document.getElementById('admin-login-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'admin-login-overlay';
+      overlay.className = 'login-overlay show';
+      document.body.appendChild(overlay);
+    } else {
+      overlay.classList.add('show');
+    }
+    const warnHtml = `<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;line-height:1.45;">
+      <b><i class="fa-solid fa-cloud-arrow-up"></i> Phiên đồng bộ máy chủ đã hết hạn!</b><br>
+      Hãy nhập lại tài khoản <b>admin</b> &amp; mật khẩu máy chủ để kích hoạt lại đồng bộ lên <b>quangloi.com.vn</b>. Dữ liệu bạn vừa sửa vẫn được giữ nguyên và sẽ tự động đẩy lên ngay sau khi đăng nhập!
+    </div>`;
+    renderOverlay(overlay, 'login', { customerWarn: warnHtml, isRelogin: true });
+  }
+
   async function pushCloudState(kind, data, ts, opts) {
     if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      updateCloudStatusBadge('offline');
       return { ok: false, offline: true };
     }
+    updateCloudStatusBadge('syncing');
     const token = sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY) || '';
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -2396,6 +2475,7 @@
       else payloadObj.data = data;
       const bodyStr = JSON.stringify(payloadObj);
       if (bodyStr.length > 4200000) {
+        updateCloudStatusBadge('ok');
         return { ok: false, status: 413, message: 'Dữ liệu vượt quá giới hạn 4.2MB.' };
       }
       const resp = await window.fetch('/api/site-data', {
@@ -2406,6 +2486,8 @@
       });
       const out = await resp.json().catch(() => null);
       if (resp.ok && out && out.ok) {
+        _warnedUnauthCloud = false;
+        updateCloudStatusBadge('ok');
         const srvTs = Number(out.ts) || Date.now();
         const tsKeyMap = {
           products: 'ql_products_updated_at',
@@ -2422,15 +2504,18 @@
         return out;
       }
       if (resp.status === 401) {
+        updateCloudStatusBadge('unauth');
         if (!_warnedUnauthCloud) {
           _warnedUnauthCloud = true;
-          showToast('Chưa đồng bộ lên Web (Hết phiên máy chủ)', 'Thay đổi mới lưu trên máy này. Hãy bấm Đăng xuất rồi Đăng nhập lại bằng admin / Quangloi@2027 để đẩy lên Website!', 'danger');
+          showToast('Chưa đồng bộ lên Web (Hết phiên máy chủ)', 'Bấm nút đỏ "Chưa kết nối Web — Đăng nhập lại" trên thanh tiêu đề để đẩy dữ liệu lên quangloi.com.vn!', 'danger');
         }
       } else if (resp.status !== 413) {
+        updateCloudStatusBadge('ok');
         showToast('Lỗi đồng bộ lên máy chủ', (out && out.message) || (`Máy chủ trả mã lỗi HTTP ${resp.status}. Vui lòng thử bấm "Đẩy Lên Web Ngay".`), 'danger');
       }
-      return out || { ok: false, status: resp.status };
+      return out ? Object.assign({ status: resp.status }, out) : { ok: false, status: resp.status };
     } catch (e) {
+      updateCloudStatusBadge('offline');
       return { ok: false, error: e && e.message };
     }
   }
@@ -2478,13 +2563,20 @@
       const cloud = await resp.json().catch(() => null);
       if (!cloud || !cloud.ok) return null;
       let changed = false;
-      let hasServerAuth = !!sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY);
-      if (!hasServerAuth) {
-        try {
-          const authChk = await window.fetch('/api/admin-login', { cache: 'no-store', credentials: 'same-origin' }).then(r => (r && r.ok ? r.json() : null));
-          if (authChk && authChk.authenticated) hasServerAuth = true;
-        } catch (e) { /* ignore */ }
-      }
+      let hasServerAuth = false;
+      let serverConfigured = false;
+      try {
+        const tok = sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY) || '';
+        const authHdrs = tok ? { Authorization: 'Bearer ' + tok } : {};
+        const authChk = await window.fetch('/api/admin-login?t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', headers: authHdrs }).then(r => (r && r.ok ? r.json() : null));
+        if (authChk) {
+          serverConfigured = !!authChk.configured;
+          hasServerAuth = !!authChk.authenticated;
+        }
+      } catch (e) { /* ignore */ }
+      if (hasServerAuth) updateCloudStatusBadge('ok');
+      else if (serverConfigured) updateCloudStatusBadge('unauth');
+      else updateCloudStatusBadge('offline');
       const hasToken = hasServerAuth;
       const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
 
@@ -2571,6 +2663,7 @@
   // =========================================================================
   document.addEventListener('DOMContentLoaded', () => {
     initStorage();
+    initCloudStatusBadge();
     const okAuth = checkAuthAndRenderLoginOverlay();
     if (okAuth) pullCloudState();
     initClock();
@@ -2608,6 +2701,8 @@
     pushCloudState,
     pullCloudState,
     syncAllLocalToCloud,
+    openServerReloginModal,
+    updateCloudStatusBadge,
     isAuthenticated,
     checkAuth: checkAuthAndRenderLoginOverlay
   };

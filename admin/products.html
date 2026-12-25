@@ -1934,7 +1934,7 @@
       return { short, origin };
     }
 
-    function handleSaveProduct(e) {
+    async function handleSaveProduct(e) {
       e.preventDefault();
       const id = document.getElementById('prod-id').value;
       const existing = id ? QLAdmin.DataStore.getProduct(id) : null;
@@ -1992,9 +1992,35 @@
 
       const saved = QLAdmin.DataStore.saveProduct(prodData);
       if (!saved) return;
-      QLAdmin.showToast('Thành công', `Đã lưu sản phẩm [${name}] trên trình duyệt này! Bấm "Xem Shop Web" để kiểm tra.`, 'success');
+      const submitBtn = e && e.target ? e.target.querySelector('button[type="submit"]') : null;
+      const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang đẩy lên Website...';
+      }
+      let cloudRes = null;
+      try {
+        cloudRes = await QLAdmin.DataStore.lastCloudSync;
+      } catch (err) {
+        cloudRes = { ok: false };
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origBtnHtml;
+        }
+      }
       closeProductFormModal();
       renderProductsTable();
+      if (cloudRes && cloudRes.ok) {
+        QLAdmin.showToast('Đã đồng bộ lên Web!', `Đã lưu sản phẩm [${name}] và cập nhật ngay lên quangloi.com.vn!`, 'success');
+      } else if (cloudRes && cloudRes.status === 401) {
+        QLAdmin.showToast('Chưa đẩy được lên Web (Hết phiên máy chủ)', `Sản phẩm [${name}] mới lưu tạm trên máy này. Hãy đăng nhập lại tài khoản Admin để tự động đẩy lên quangloi.com.vn!`, 'danger');
+        if (QLAdmin.openServerReloginModal) QLAdmin.openServerReloginModal();
+      } else if (cloudRes && cloudRes.offline) {
+        QLAdmin.showToast('Đã lưu cục bộ', `Đã lưu sản phẩm [${name}] trên trình duyệt này!`, 'success');
+      } else {
+        QLAdmin.showToast('Đã lưu cục bộ (chưa đồng bộ Web)', `Sản phẩm [${name}] đã lưu trên máy này nhưng máy chủ chưa nhận được. Hãy bấm "Đẩy Lên Web Ngay"!`, 'warning');
+      }
     }
 
     function exportProductsToJS() {
@@ -2014,11 +2040,19 @@
       QLAdmin.showToast('Đã xuất products.js', 'Chép đè vào thư mục data/products.js trên GitHub để cập nhật cho mọi thiết bị!', 'success');
     }
 
-    function deleteProduct(id) {
+    async function deleteProduct(id) {
       if (confirm(`Bạn có chắc muốn xóa sản phẩm mã [${id}]?`)) {
         QLAdmin.DataStore.deleteProduct(id);
-        QLAdmin.showToast('Đã xóa', `Đã xóa sản phẩm mã [${id}]`, 'info');
         renderProductsTable();
+        const cloudRes = await QLAdmin.DataStore.lastCloudSync.catch(() => null);
+        if (cloudRes && cloudRes.ok) {
+          QLAdmin.showToast('Đã xóa trên Web!', `Đã xóa sản phẩm mã [${id}] và đồng bộ ngay lên quangloi.com.vn!`, 'success');
+        } else if (cloudRes && cloudRes.status === 401) {
+          QLAdmin.showToast('Chưa xóa được trên Web (Hết phiên máy chủ)', `Đã xóa tạm trên máy này. Hãy đăng nhập lại để đồng bộ lên quangloi.com.vn!`, 'danger');
+          if (QLAdmin.openServerReloginModal) QLAdmin.openServerReloginModal();
+        } else {
+          QLAdmin.showToast('Đã xóa', `Đã xóa sản phẩm mã [${id}]`, 'info');
+        }
       }
     }
 

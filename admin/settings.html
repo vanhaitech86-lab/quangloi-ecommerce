@@ -297,21 +297,64 @@
                 </a>
               </div>
               <form id="form-settings-banners">
-                <div class="form-group" style="margin-bottom: 12px;">
-                  <label class="form-label">Banner 1 — Cho Thuê Máy Photocopy (Đường dẫn ảnh hoặc URL)</label>
-                  <input type="text" id="setting-svc-banner1" class="form-control" placeholder="img/site/banner-dich-vu-1.png">
+                <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;font-size:12.5px;color:#1e40af;margin-bottom:14px;line-height:1.5;">
+                  <i class="fa-solid fa-circle-info"></i> <strong>Khuyên dùng nút "Tải ảnh từ máy"</strong> để ảnh luôn hiển thị 100% trên mọi điện thoại &amp; máy tính. Nếu dán link Google Drive, bắt buộc phải bật chia sẻ <b>"Bất kỳ ai có đường liên kết" (Người xem)</b> thì ảnh mới hiện được.
                 </div>
-                <div class="form-group" style="margin-bottom: 12px;">
+                <div class="form-group" style="margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                  <label class="form-label">Banner 1 — Cho Thuê Máy Photocopy</label>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="setting-svc-banner1" class="form-control svc-banner-input" data-slot="1" placeholder="img/site/banner-dich-vu-1.png" style="flex:1;min-width:220px;">
+                    <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
+                      <i class="fa-solid fa-upload"></i> Tải ảnh từ máy
+                      <input type="file" accept="image/*" class="svc-banner-file" data-slot="1" style="display:none;">
+                    </label>
+                  </div>
+                  <div id="svc-banner-preview-wrap-1" style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+                    <img id="svc-banner-preview-1" src="../img/site/banner-dich-vu-1.png" alt="Banner 1" style="height:64px;max-width:180px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#fff;">
+                    <div id="svc-banner-warn-1" style="font-size:12px;color:#dc2626;font-weight:600;display:none;"></div>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
                   <label class="form-label">Banner 2 — Bảo Trì &amp; Sửa Chữa Tận Nơi</label>
-                  <input type="text" id="setting-svc-banner2" class="form-control" placeholder="img/site/banner-dich-vu-2.png">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="setting-svc-banner2" class="form-control svc-banner-input" data-slot="2" placeholder="img/site/banner-dich-vu-2.png" style="flex:1;min-width:220px;">
+                    <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
+                      <i class="fa-solid fa-upload"></i> Tải ảnh từ máy
+                      <input type="file" accept="image/*" class="svc-banner-file" data-slot="2" style="display:none;">
+                    </label>
+                  </div>
+                  <div id="svc-banner-preview-wrap-2" style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+                    <img id="svc-banner-preview-2" src="../img/site/banner-dich-vu-2.png" alt="Banner 2" style="height:64px;max-width:180px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#fff;">
+                    <div id="svc-banner-warn-2" style="font-size:12px;color:#dc2626;font-weight:600;display:none;"></div>
+                  </div>
                 </div>
-                <div class="form-group" style="margin-bottom: 12px;">
+                <div class="form-group" style="margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
                   <label class="form-label">Banner 3 — Cung Cấp Dự Án &amp; Cơ Quan</label>
-                  <input type="text" id="setting-svc-banner3" class="form-control" placeholder="img/site/banner-dich-vu-3.png">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="setting-svc-banner3" class="form-control svc-banner-input" data-slot="3" placeholder="img/site/banner-dich-vu-3.png" style="flex:1;min-width:220px;">
+                    <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
+                      <i class="fa-solid fa-upload"></i> Tải ảnh từ máy
+                      <input type="file" accept="image/*" class="svc-banner-file" data-slot="3" style="display:none;">
+                    </label>
+                  </div>
+                  <div id="svc-banner-preview-wrap-3" style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+                    <img id="svc-banner-preview-3" src="../img/site/banner-dich-vu-3.png" alt="Banner 3" style="height:64px;max-width:180px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#fff;">
+                    <div id="svc-banner-warn-3" style="font-size:12px;color:#dc2626;font-weight:600;display:none;"></div>
+                  </div>
                 </div>
-                <div class="form-group" style="margin-bottom: 12px;">
+                <div class="form-group" style="margin-bottom: 14px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
                   <label class="form-label">Banner 4 — Vật Tư &amp; Linh Kiện Chính Hãng</label>
-                  <input type="text" id="setting-svc-banner4" class="form-control" placeholder="img/site/banner-dich-vu-4.png">
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="setting-svc-banner4" class="form-control svc-banner-input" data-slot="4" placeholder="img/site/banner-dich-vu-4.png" style="flex:1;min-width:220px;">
+                    <label class="btn btn-secondary btn-sm" style="margin:0;cursor:pointer;white-space:nowrap;">
+                      <i class="fa-solid fa-upload"></i> Tải ảnh từ máy
+                      <input type="file" accept="image/*" class="svc-banner-file" data-slot="4" style="display:none;">
+                    </label>
+                  </div>
+                  <div id="svc-banner-preview-wrap-4" style="margin-top:8px;display:flex;align-items:center;gap:12px;">
+                    <img id="svc-banner-preview-4" src="../img/site/banner-dich-vu-4.png" alt="Banner 4" style="height:64px;max-width:180px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#fff;">
+                    <div id="svc-banner-warn-4" style="font-size:12px;color:#dc2626;font-weight:600;display:none;"></div>
+                  </div>
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
                   <label class="form-label">Google OAuth Client ID (Tùy chọn — bật đăng nhập Google 1 chạm thật)</label>
@@ -319,7 +362,7 @@
                 </div>
                 <div style="margin-top: 14px; text-align: right;">
                   <button type="submit" class="btn btn-primary">
-                    <i class="fa-solid fa-floppy-disk"></i> Lưu Ảnh Banner Dịch Vụ
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu &amp; Đẩy 4 Ảnh Banner Lên Web
                   </button>
                 </div>
               </form>
@@ -978,6 +1021,7 @@
       if (b2) b2.value = s.svcBanner2 || 'img/site/banner-dich-vu-2.png';
       if (b3) b3.value = s.svcBanner3 || 'img/site/banner-dich-vu-3.png';
       if (b4) b4.value = s.svcBanner4 || 'img/site/banner-dich-vu-4.png';
+      [1, 2, 3, 4].forEach(updateSvcBannerPreview);
       const gcid = document.getElementById('setting-google-client-id');
       if (gcid) gcid.value = s.googleClientId || '';
 
@@ -989,7 +1033,121 @@
       document.getElementById('notify-maintenance').checked = s.notifyDeviceMaintenance !== false;
     }
 
-    function handleSaveCompany(e) {
+    function resolveAdminBannerPreviewUrl(val) {
+      const s = String(val || '').trim();
+      if (!s) return '../img/site/logo.png';
+      const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+      if (gd) return 'https://drive.google.com/thumbnail?id=' + gd[1] + '&sz=w1000';
+      if (/^(https?:|data:|blob:)/i.test(s)) return s;
+      return '../' + s.replace(/^(\.\.\/)+/, '');
+    }
+
+    function updateSvcBannerPreview(slot) {
+      const inp = document.getElementById('setting-svc-banner' + slot);
+      const img = document.getElementById('svc-banner-preview-' + slot);
+      const warn = document.getElementById('svc-banner-warn-' + slot);
+      if (!inp || !img) return;
+      const val = inp.value.trim();
+      if (warn) { warn.style.display = 'none'; warn.textContent = ''; }
+      img.dataset.broken = '0';
+      img.onload = () => {
+        img.dataset.broken = '0';
+        if (warn) { warn.style.display = 'none'; warn.textContent = ''; }
+      };
+      img.onerror = () => {
+        img.dataset.broken = '1';
+        if (warn) {
+          const isDrive = /drive\.google\.com/i.test(val);
+          warn.innerHTML = isDrive
+            ? '<i class="fa-solid fa-triangle-exclamation"></i> Link Google Drive này bị khóa riêng tư hoặc lỗi! Hãy bật chia sẻ <u>"Bất kỳ ai có đường liên kết"</u> trên Drive, hoặc bấm <b>"Tải ảnh từ máy"</b>.'
+            : '<i class="fa-solid fa-triangle-exclamation"></i> Không tải được ảnh từ đường dẫn này. Hãy kiểm tra lại link hoặc bấm <b>"Tải ảnh từ máy"</b>.';
+          warn.style.display = 'block';
+        }
+      };
+      img.src = resolveAdminBannerPreviewUrl(val || ('img/site/banner-dich-vu-' + slot + '.png'));
+    }
+
+    function compressBannerImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không đọc được tệp ảnh.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Tệp không phải ảnh hợp lệ.'));
+          img.onload = () => {
+            const maxW = 960;
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.84));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.querySelectorAll('.svc-banner-input').forEach(inp => {
+      inp.addEventListener('input', () => updateSvcBannerPreview(inp.dataset.slot));
+      inp.addEventListener('change', () => updateSvcBannerPreview(inp.dataset.slot));
+    });
+    document.querySelectorAll('.svc-banner-file').forEach(fileInp => {
+      fileInp.addEventListener('change', async () => {
+        const file = fileInp.files && fileInp.files[0];
+        if (!file) return;
+        const slot = fileInp.dataset.slot;
+        try {
+          const dataUrl = await compressBannerImageFile(file);
+          const textInp = document.getElementById('setting-svc-banner' + slot);
+          if (textInp) textInp.value = dataUrl;
+          updateSvcBannerPreview(slot);
+          QLAdmin.showToast('Đã chọn ảnh Banner ' + slot, 'Hãy bấm "Lưu & Đẩy 4 Ảnh Banner Lên Web" bên dưới để áp dụng!', 'info');
+        } catch (err) {
+          QLAdmin.showToast('Lỗi ảnh', err.message || 'Không thể xử lý ảnh.', 'danger');
+        }
+        fileInp.value = '';
+      });
+    });
+
+    async function awaitSettingsSync(formEl, okTitle, okMsg) {
+      const btn = formEl ? formEl.querySelector('button[type="submit"]') : null;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang đồng bộ lên Web...';
+      }
+      let res = null;
+      try {
+        res = await QLAdmin.DataStore.lastCloudSync;
+      } catch (err) {
+        res = { ok: false };
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+      if (res && res.ok) {
+        QLAdmin.showToast(okTitle, okMsg, 'success');
+      } else if (res && res.status === 401) {
+        QLAdmin.showToast('Chưa đẩy được lên Web (Hết phiên máy chủ)', 'Thay đổi mới lưu trên máy này. Hãy đăng nhập lại tài khoản Admin để tự động đẩy lên quangloi.com.vn!', 'danger');
+        if (QLAdmin.openServerReloginModal) QLAdmin.openServerReloginModal();
+      } else if (res && res.offline) {
+        QLAdmin.showToast(okTitle, okMsg, 'success');
+      } else {
+        QLAdmin.showToast('Đã lưu cục bộ (chưa đồng bộ Web)', 'Máy chủ chưa nhận được dữ liệu. Hãy bấm "Đẩy Lên Web Ngay"!', 'warning');
+      }
+      return res;
+    }
+
+    async function handleSaveCompany(e) {
       e.preventDefault();
       const s = QLAdmin.DataStore.getSettings();
       const cleanHotlines = draftCompanyLists.hotlines.map(x => String(x || '').trim()).filter(Boolean);
@@ -1021,10 +1179,10 @@
 
       QLAdmin.DataStore.saveSettings(s);
       loadSettings();
-      QLAdmin.showToast('Thành công', 'Đã lưu thông tin doanh nghiệp & chân trang Quảng Lợi!', 'success');
+      await awaitSettingsSync(e.target, 'Đã đồng bộ lên Web!', 'Đã lưu thông tin doanh nghiệp & chân trang lên quangloi.com.vn!');
     }
 
-    function handleSaveBank(e) {
+    async function handleSaveBank(e) {
       e.preventDefault();
       const s = QLAdmin.DataStore.getSettings();
       const holder = document.getElementById('setting-bank-holder').value.trim();
@@ -1051,11 +1209,18 @@
 
       QLAdmin.DataStore.saveSettings(s);
       loadSettings();
-      QLAdmin.showToast('Thành công', `Đã lưu ${cleaned.length} tài khoản ngân hàng & đồng bộ lên Website!`, 'success');
+      await awaitSettingsSync(e.target, 'Đã đồng bộ lên Web!', `Đã lưu ${cleaned.length} tài khoản ngân hàng lên quangloi.com.vn!`);
     }
 
-    function handleSaveBanners(e) {
+    async function handleSaveBanners(e) {
       e.preventDefault();
+      const brokenSlots = [1, 2, 3, 4].filter(n => {
+        const img = document.getElementById('svc-banner-preview-' + n);
+        return img && img.dataset.broken === '1';
+      });
+      if (brokenSlots.length) {
+        QLAdmin.showToast('Ảnh chưa tải được!', `Banner số ${brokenSlots.join(', ')} đang bị lỗi link (hoặc link Google Drive chưa mở chia sẻ công khai). Hãy bấm "Tải ảnh từ máy" để ảnh luôn hiện trên Web!`, 'warning');
+      }
       const s = QLAdmin.DataStore.getSettings();
       s.svcBanner1 = document.getElementById('setting-svc-banner1').value.trim() || 'img/site/banner-dich-vu-1.png';
       s.svcBanner2 = document.getElementById('setting-svc-banner2').value.trim() || 'img/site/banner-dich-vu-2.png';
@@ -1065,7 +1230,7 @@
       const gcid = document.getElementById('setting-google-client-id');
       if (gcid) s.googleClientId = gcid.value.trim();
       QLAdmin.DataStore.saveSettings(s);
-      QLAdmin.showToast('Thành công', 'Đã lưu 4 ảnh banner dịch vụ trang chủ!', 'success');
+      await awaitSettingsSync(e.target, 'Đã đồng bộ lên Web!', 'Đã lưu 4 ảnh banner dịch vụ lên quangloi.com.vn!');
     }
 
     function handleSaveNotifications(e) {

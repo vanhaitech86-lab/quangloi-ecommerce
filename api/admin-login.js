@@ -96,7 +96,7 @@ module.exports = async function handler(req, res) {
   const token = signAdminToken(account);
   if (token) {
     const isHttps = String(req.headers && (req.headers['x-forwarded-proto'] || '')).includes('https');
-    res.setHeader('Set-Cookie', `ql_admin_tok=${encodeURIComponent(token)}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=28800${isHttps ? '; Secure' : ''}`);
+    res.setHeader('Set-Cookie', `ql_admin_tok=${encodeURIComponent(token)}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=604800${isHttps ? '; Secure' : ''}`);
   }
 
   return res.status(200).json({

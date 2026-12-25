@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 
-const SESSION_TTL_MS = 8 * 3600 * 1000;
+const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 
 function getSigningSecret() {
   const explicit = process.env.QL_AUTH_SECRET || '';
