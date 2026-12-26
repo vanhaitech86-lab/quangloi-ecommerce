@@ -3211,7 +3211,6 @@
           '</div>' +
         '</div>' +
         '<p class="pd-hint" id="pd-hint"><i class="fa fa-picture-o"></i> Chọn <b>Hình ảnh sản phẩm</b> hoặc <b>Xem Video</b> giới thiệu thực tế</p>' +
-        specCardHTML +
       '</div>' +
       '<div><h1>' + esc(p.name) + '</h1>' +
       '<div class="pd-meta-bar">' +
@@ -3275,7 +3274,7 @@
           '</div>';
         }).join('') +
       '</aside></div>' +
-      '<div class="pd-desc-layout"><div class="pd-desc-main">' + descSectionHTML + '</div><aside class="pd-rel-aside"><h3 class="pd-desc-head">Sản phẩm liên quan</h3><div id="pd-rel-aside-list"></div></aside></div><div class="tabs"><button class="on" data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
+      '<div class="pd-desc-layout' + (specCardHTML ? ' has-spec' : '') + '"><div class="pd-desc-main">' + descSectionHTML + '</div>' + (specCardHTML ? '<aside class="pd-spec-aside">' + specCardHTML + '</aside>' : '') + '</div><div class="tabs"><button class="on" data-tab="t4"><i class="fa fa-play-circle"></i> Video giới thiệu & Hướng dẫn</button><button data-tab="t2"><i class="fa fa-shopping-bag"></i> Hướng dẫn mua hàng</button><button data-tab="t3"><i class="fa fa-cogs"></i> Vật tư & Bảo hành</button></div>' +
       '' +
       '<div class="tabpane on" id="t4">' +
         '<div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:center">' +
