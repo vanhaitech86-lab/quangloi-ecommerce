@@ -966,7 +966,9 @@
     }).join(' · ');
     var tbAddr = tbCms.address || CFG.address;
     var tbEmail = tbCms.email || CFG.email;
+    var tbSlogan = (tbCms.slogan !== undefined) ? String(tbCms.slogan).trim() : 'Chất lượng dịch vụ - Đạo đức kinh doanh';
     var tickerSegment =
+      (tbSlogan ? '<span class="tb-item" style="color:#FDE047;font-weight:700"><i class="fa fa-star"></i>' + esc(tbSlogan) + '</span><span class="tb-sep">•</span>' : '') +
       '<span class="tb-item"><i class="fa fa-map-marker"></i>' + esc(tbAddr) + '</span>' +
       '<span class="tb-sep">•</span>' +
       '<span class="tb-item"><i class="fa fa-envelope"></i><a href="mailto:' + esc(tbEmail) + '">' + esc(tbEmail) + '</a></span>' +

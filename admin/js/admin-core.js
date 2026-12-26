@@ -2425,14 +2425,14 @@
 
   function initCloudStatusBadge() {
     if (document.getElementById('ql-cloud-status-pill')) return;
-    const header = document.querySelector('.top-header') || document.querySelector('.header-actions');
+    const header = document.querySelector('.admin-topbar') || document.querySelector('.top-header') || document.querySelector('.header-actions');
     if (!header) return;
     const pill = document.createElement('button');
     pill.type = 'button';
     pill.id = 'ql-cloud-status-pill';
     pill.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#475569;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;';
     pill.innerHTML = '<i class="fa-solid fa-cloud"></i> <span>Đang kiểm tra Web...</span>';
-    const rightBox = header.querySelector('.header-actions') || header.querySelector('.top-header-right') || header;
+    const rightBox = header.querySelector('.topbar-right') || header.querySelector('.header-actions') || header.querySelector('.top-header-right') || header;
     rightBox.insertBefore(pill, rightBox.firstChild);
     if (!/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
       updateCloudStatusBadge('offline');

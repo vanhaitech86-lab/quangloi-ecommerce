@@ -331,6 +331,10 @@
                 <div class="cms-item-title"><i class="fa-solid fa-bullhorn" style="color:#dc2626"></i> Dòng Chữ Chạy Đầu Trang (Topbar)</div>
               </div>
               <div class="form-group" style="margin-bottom:12px">
+                <label class="form-label">Câu Slogan hiển thị nổi bật trên hàng chữ chạy (để trống nếu muốn ẩn)</label>
+                <input type="text" id="tb-slogan" class="form-control" placeholder="Chất lượng dịch vụ - Đạo đức kinh doanh">
+              </div>
+              <div class="form-group" style="margin-bottom:12px">
                 <label class="form-label">Địa chỉ hiển thị trên thanh chạy</label>
                 <input type="text" id="tb-address" class="form-control">
               </div>
@@ -608,6 +612,7 @@
         rentalProductIds: [],
         featuredByBlock: {},
         topbar: {
+          slogan: 'Chất lượng dịch vụ - Đạo đức kinh doanh',
           address: 'C11, Lô 9, Khu đô thị mới Định Công, P. Phương Liệt, TP. Hà Nội',
           email: 'quangloi2010@gmail.com',
           phones: ['0913 524 260', '0977277516', '0987782626', '0345887622']
@@ -728,6 +733,7 @@
         // Read tab 8 inputs before saving
         const parsePhones = (val) => String(val || '').split(/[\r\n,;·]+/).map(s => s.trim()).filter(Boolean);
         cms.topbar = {
+          slogan: document.getElementById('tb-slogan').value.trim(),
           address: document.getElementById('tb-address').value.trim() || DEFAULT_CMS.topbar.address,
           email: document.getElementById('tb-email').value.trim() || DEFAULT_CMS.topbar.email,
           phones: parsePhones(document.getElementById('tb-phones').value)
@@ -1296,6 +1302,7 @@
 
       /* ---------- RENDER TAB 8: HOTLINES & TOPBAR ---------- */
       function renderHotlines() {
+        document.getElementById('tb-slogan').value = (cms.topbar.slogan !== undefined) ? cms.topbar.slogan : DEFAULT_CMS.topbar.slogan;
         document.getElementById('tb-address').value = cms.topbar.address || '';
         document.getElementById('tb-email').value = cms.topbar.email || '';
         document.getElementById('tb-phones').value = (cms.topbar.phones || []).join('\n');
@@ -1483,7 +1490,7 @@
         });
 
         // Auto-save Tab 8 inputs on change
-        ['tb-address', 'tb-email', 'tb-phones', 'cs-title', 'cs-desc', 'cs-main-phone', 'cs-extra-phones', 'cs-cta'].forEach(id => {
+        ['tb-slogan', 'tb-address', 'tb-email', 'tb-phones', 'cs-title', 'cs-desc', 'cs-main-phone', 'cs-extra-phones', 'cs-cta'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.addEventListener('change', () => saveCms(true));
         });
