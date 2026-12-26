@@ -3472,7 +3472,7 @@
         }).join('') + '</tbody></table></div>' +
         '<form class="sum" id="co" novalidate><h3>Thông tin nhận hàng & Hóa đơn</h3>' +
         '<div class="form-g"><label>Họ và tên người nhận *</label><input name="name" required value="' + esc(cu.name || '') + '" placeholder="Nguyễn Văn A"></div>' +
-        '<div class="form-row"><div class="form-g"><label>Điện thoại *</label><input name="phone" type="tel" required value="' + esc(cu.phone || '') + '" placeholder="09xx xxx xxx"></div><div class="form-g"><label>Email</label><input name="email" type="email" value="' + esc(cu.email || '') + '" placeholder="email@congty.vn"></div></div>' +
+        '<div class="form-row"><div class="form-g"><label>Điện thoại (Zalo) *</label><input name="phone" type="tel" required value="' + esc(cu.phone || '') + '" placeholder="09xx xxx xxx"></div><div class="form-g"><label>Email nhận hóa đơn (Bill)</label><input name="email" type="email" value="' + esc(cu.email || '') + '" placeholder="email@congty.vn"></div></div>' +
         '<div class="form-g"><label>Tên công ty & MST (nếu xuất hóa đơn VAT)</label><input name="company" value="' + esc(cu.company || '') + '" placeholder="Tên công ty - Mã số thuế"></div>' +
         '<div class="form-g"><label>Địa chỉ giao & lắp đặt *</label><input name="address" required value="' + esc(cu.address || '') + '" placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"></div>' +
         '<div class="form-g"><label>Ghi chú đơn hàng</label><textarea name="note" rows="2" placeholder="Thời gian nhận hàng, yêu cầu kỹ thuật..."></textarea></div>' +
@@ -3546,21 +3546,188 @@
     render();
   }
 
-  /* ---------- Trang cảm ơn (Hiển thị mã VietQR đối soát tự động) ---------- */
+  function buildOrderBillText(o) {
+    var lines = [
+      '=== HÓA ĐƠN XÁC NHẬN ĐƠN HÀNG (BILL) ===',
+      CFG.name,
+      'Mã đơn hàng: ' + o.id,
+      'Thời gian: ' + (o.createdAt || nowStr()),
+      'Khách hàng: ' + (o.customerName || '') + ' - SĐT: ' + (o.customerPhone || ''),
+      o.customerEmail ? ('Email: ' + o.customerEmail) : '',
+      o.company ? ('Công ty / MST: ' + o.company) : '',
+      'Địa chỉ giao hàng: ' + (o.address || ''),
+      'Phương thức thanh toán: ' + (o.paymentMethod || ''),
+      '----------------------------------------'
+    ];
+    (o.items || []).forEach(function (it, idx) {
+      var q = Number(it.quantity) || 1;
+      var pr = Number(it.price) || 0;
+      lines.push((idx + 1) + '. ' + it.name + ' | SL: ' + q + ' x ' + money(pr) + ' = ' + money(pr * q));
+    });
+    lines.push('----------------------------------------');
+    lines.push('TỔNG THANH TOÁN: ' + money(o.total));
+    if (o.notes) lines.push('Ghi chú: ' + o.notes);
+    lines.push('Hotline / Zalo: ' + CFG.hotline + ' | Email: ' + CFG.email);
+    lines.push('Website: https://quangloi.com.vn');
+    return lines.filter(Boolean).join('\n');
+  }
+
+  function openOrderBillPrint(o) {
+    var w = window.open('', '_blank', 'width=860,height=920');
+    if (!w) { toast('Trình duyệt đang chặn cửa sổ bật lên — vui lòng cho phép để in hóa đơn!', true); return; }
+    var logoAbs = new URL(ROOT + 'img/site/logo.png', location.href).href;
+    var rows = (o.items || []).map(function (it, idx) {
+      var q = Number(it.quantity) || 1;
+      var pr = Number(it.price) || 0;
+      return '<tr><td style="text-align:center">' + (idx + 1) + '</td><td><b>' + esc(it.name) + '</b></td><td style="text-align:center">' + q + '</td><td style="text-align:right">' + money(pr) + '</td><td style="text-align:right;font-weight:700;color:#DA251D">' + money(pr * q) + '</td></tr>';
+    }).join('');
+    var html = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bill Đơn Hàng ' + esc(o.id) + ' - Quảng Lợi</title>' +
+      '<style>body{font-family:Arial,Helvetica,sans-serif;color:#1E293B;margin:0;padding:24px;background:#F1F5F9}' +
+      '.sheet{max-width:780px;margin:0 auto;background:#fff;padding:26px 32px;border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.1)}' +
+      '.hd{display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #DA251D;padding-bottom:14px;margin-bottom:18px;gap:16px}' +
+      '.hd img{height:50px}.hd-info{text-align:right;font-size:12px;line-height:1.5;color:#475569}.hd-info b{color:#0F172A;font-size:13.5px;display:block}' +
+      'h1{text-align:center;font-size:20px;color:#DA251D;margin:0 0 4px;text-transform:uppercase}.sub{text-align:center;font-size:13px;color:#64748B;margin-bottom:16px}' +
+      'table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px}th,td{border:1px solid #CBD5E1;padding:8px 10px}' +
+      'th{background:#0F172A;color:#fff;text-align:left}.meta th{width:34%;background:#F8FAFC;color:#334155}' +
+      '.bar{display:flex;justify-content:flex-end;gap:10px;max-width:780px;margin:0 auto 12px}.btn{padding:9px 18px;border:0;border-radius:6px;font-weight:700;cursor:pointer;font-size:13px}' +
+      '.btn-p{background:#DA251D;color:#fff}.btn-c{background:#fff;border:1px solid #CBD5E1;color:#334155}' +
+      '@media print{body{background:#fff;padding:0}.sheet{box-shadow:none;padding:10px}.bar{display:none}}</style></head><body>' +
+      '<div class="bar"><button class="btn btn-p" id="ql-bill-print">In / Lưu PDF Bill</button><button class="btn btn-c" id="ql-bill-close">Đóng</button></div>' +
+      '<div class="sheet">' +
+        '<div class="hd"><img src="' + logoAbs + '" alt="Quảng Lợi"><div class="hd-info"><b>' + esc(CFG.name) + '</b>MST: ' + esc(CFG.mst) + ' · ' + esc(CFG.address) + '<br>Hotline/Zalo: ' + esc(CFG.hotline) + ' · Email: ' + esc(CFG.email) + '</div></div>' +
+        '<h1>HÓA ĐƠN XÁC NHẬN ĐƠN HÀNG (BILL)</h1><div class="sub">Mã đơn: <b>' + esc(o.id) + '</b> · Ngày đặt: ' + esc(o.createdAt || nowStr()) + '</div>' +
+        '<table class="meta"><tbody>' +
+          '<tr><th>Khách hàng</th><td><b>' + esc(o.customerName || '') + '</b> — SĐT: ' + esc(o.customerPhone || '') + '</td></tr>' +
+          (o.customerEmail ? '<tr><th>Email</th><td>' + esc(o.customerEmail) + '</td></tr>' : '') +
+          (o.company ? '<tr><th>Công ty / MST</th><td>' + esc(o.company) + '</td></tr>' : '') +
+          '<tr><th>Địa chỉ giao hàng</th><td>' + esc(o.address || '') + '</td></tr>' +
+          '<tr><th>Phương thức thanh toán</th><td><b>' + esc(o.paymentMethod || '') + '</b></td></tr>' +
+        '</tbody></table>' +
+        '<table><thead><tr><th style="width:44px;text-align:center">STT</th><th>Sản phẩm</th><th style="width:54px;text-align:center">SL</th><th style="width:120px;text-align:right">Đơn giá</th><th style="width:130px;text-align:right">Thành tiền</th></tr></thead>' +
+        '<tbody>' + rows + '<tr style="background:#FFF5F5"><td colspan="4" style="text-align:right;font-weight:700">TỔNG THANH TOÁN</td><td style="text-align:right;font-weight:800;font-size:15px;color:#DA251D">' + money(o.total) + '</td></tr></tbody></table>' +
+      '</div></body></html>';
+    w.document.open(); w.document.write(html); w.document.close();
+    var pb = w.document.getElementById('ql-bill-print'); if (pb) pb.addEventListener('click', function () { w.print(); });
+    var cb = w.document.getElementById('ql-bill-close'); if (cb) cb.addEventListener('click', function () { w.close(); });
+  }
+
+  /* ---------- Trang cảm ơn (Hiển thị mã VietQR + Gửi Bill qua Zalo & Email) ---------- */
   function initThanks() {
     var o = jget('ql_last_order', null), root = $('#ty-root');
     if (!o || o.id !== qs('order')) { root.innerHTML = '<div class="main-box empty"><i class="fa fa-check-circle"></i><p>Cảm ơn Quý khách đã tin tưởng Quảng Lợi.</p><br><a class="btn btn-red" href="' + ROOT + 'index.html">Về trang chủ</a></div>'; return; }
     var qrBlock = (o.paymentCode && o.paymentCode !== 'COD') ? renderPaymentDetailBox(o.paymentCode, o.total, o.draftCode || o.id) : '';
+    var billText = buildOrderBillText(o);
+    var mailToTarget = o.customerEmail ? o.customerEmail : CFG.email;
+    var mailCcParam = (o.customerEmail && CFG.email && o.customerEmail.toLowerCase() !== CFG.email.toLowerCase()) ? ('&cc=' + encodeURIComponent(CFG.email)) : '';
+    var mailtoHref = 'mailto:' + encodeURIComponent(mailToTarget) + '?subject=' + encodeURIComponent('[Quảng Lợi] Hóa đơn xác nhận đơn hàng ' + o.id) + mailCcParam + '&body=' + encodeURIComponent(billText);
+
     root.innerHTML = '<div class="content-box" style="text-align:center"><div style="font-size:60px;color:#16A34A"><i class="fa fa-check-circle"></i></div><h1 style="border:0">Đặt Hàng Thành Công!</h1>' +
-      '<p>Mã đơn hàng: <b style="color:#DA251D;font-size:20px">' + o.id + '</b></p><p>Đơn hàng đã được đồng bộ vào hệ thống Quản trị CRM Quảng Lợi. Phòng kinh doanh sẽ gọi xác nhận ngay.</p>' +
+      '<p>Mã đơn hàng: <b style="color:#DA251D;font-size:20px">' + esc(o.id) + '</b></p><p>Đơn hàng đã được đồng bộ vào hệ thống Quản trị CRM Quảng Lợi. Phòng kinh doanh sẽ gọi xác nhận ngay.</p>' +
+      '<div id="ty-bill-status" style="max-width:620px;margin:12px auto;padding:10px 14px;border-radius:8px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;font-size:13px;line-height:1.5;text-align:left;">' +
+        '<i class="fa fa-spinner fa-spin"></i> Đang khởi tạo &amp; gửi Bill đơn hàng qua Email' + (o.customerEmail ? (' (' + esc(o.customerEmail) + ')') : '') + ' và Zalo...' +
+      '</div>' +
       '<div style="text-align:left;max-width:620px;margin:14px auto">' + qrBlock + '</div>' +
       '<table class="spec" style="text-align:left;margin:16px 0"><tbody>' + o.items.map(function (i) { return '<tr><td>' + esc(i.name) + '</td><td>' + i.quantity + ' × ' + money(i.price) + '</td></tr>'; }).join('') +
-      '<tr><td><b>Tổng thanh toán</b></td><td><b style="color:#DA251D">' + money(o.total) + '</b></td></tr><tr><td>Phương thức thanh toán</td><td>' + esc(o.paymentMethod) + '</td></tr><tr><td>Địa chỉ nhận hàng</td><td>' + esc(o.address) + '</td></tr></tbody></table>' +
+      '<tr><td><b>Tổng thanh toán</b></td><td><b style="color:#DA251D">' + money(o.total) + '</b></td></tr>' +
+      '<tr><td>Phương thức thanh toán</td><td>' + esc(o.paymentMethod) + '</td></tr>' +
+      (o.customerEmail ? '<tr><td>Email nhận Bill</td><td>' + esc(o.customerEmail) + '</td></tr>' : '') +
+      '<tr><td>Địa chỉ nhận hàng</td><td>' + esc(o.address) + '</td></tr></tbody></table>' +
       '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">' +
         '<a class="btn btn-red btn-lg" href="' + ROOT + 'index.html">Tiếp tục mua sắm</a>' +
-        '<a class="btn btn-lg" style="background:#0068FF;color:#fff" href="' + CFG.zalo + '" target="_blank" data-track="zalo"><i class="fa fa-comments"></i> Gửi bill qua Zalo</a>' +
-        '<a class="btn btn-green btn-lg" href="' + tel(CFG.hotline) + '" data-track="hotline"><i class="fa fa-phone"></i> Hotline ' + CFG.hotline + '</a>' +
+        '<a class="btn btn-lg" id="btn-ty-zalo-bill" style="background:#0068FF;color:#fff" href="' + safeLink(CFG.zalo, 'https://zalo.me/0913524260') + '" target="_blank" rel="noopener" data-track="zalo"><i class="fa fa-comments"></i> Gửi bill qua Zalo</a>' +
+        '<a class="btn btn-lg" id="btn-ty-email-bill" style="background:#EA580C;color:#fff" href="' + mailtoHref + '"><i class="fa fa-envelope"></i> Gửi bill qua Email</a>' +
+        '<button type="button" class="btn btn-lg" id="btn-ty-print-bill" style="background:#334155;color:#fff"><i class="fa fa-print"></i> In / Lưu Bill (PDF)</button>' +
+        '<a class="btn btn-green btn-lg" href="' + tel(CFG.hotline) + '" data-track="hotline"><i class="fa fa-phone"></i> Hotline ' + esc(CFG.hotline) + '</a>' +
       '</div></div>';
+
+    var statusEl = $('#ty-bill-status');
+    var serverEmailActive = false;
+    function sendBillViaServer(isManual) {
+      if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+        if (statusEl) {
+          statusEl.style.background = '#F0FDF4';
+          statusEl.style.borderColor = '#86EFAC';
+          statusEl.style.color = '#166534';
+          statusEl.innerHTML = '<i class="fa fa-check-circle"></i> <b>Bill đơn hàng đã sẵn sàng!</b> Bấm <b>"Gửi bill qua Zalo"</b> (tự sao chép nội dung Bill) hoặc <b>"Gửi bill qua Email"</b> bên dưới để gửi ngay.';
+        }
+        return Promise.resolve({ ok: false, offline: true });
+      }
+      return window.fetch('/api/send-order-bill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          order: o,
+          shop: { name: CFG.name, hotline: CFG.hotline, email: CFG.email, address: CFG.address }
+        })
+      }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (res) {
+        if (res && res.emailSent) {
+          serverEmailActive = true;
+          if (statusEl) {
+            statusEl.style.background = '#F0FDF4';
+            statusEl.style.borderColor = '#86EFAC';
+            statusEl.style.color = '#166534';
+            statusEl.innerHTML = '<i class="fa fa-check-circle"></i> <b>Đã tự động gửi Bill đơn hàng qua Email</b> tới ' +
+              esc((res.emailTo || []).join(', ')) + '! Quý khách cũng có thể bấm <b>"Gửi bill qua Zalo"</b> bên dưới để gửi kèm ảnh chuyển khoản cho nhân viên xác nhận nhanh.';
+          }
+          if (isManual) toast('Đã gửi lại Bill đơn hàng qua Email thành công!');
+        } else {
+          if (statusEl) {
+            statusEl.style.background = '#FFFBEB';
+            statusEl.style.borderColor = '#FDE68A';
+            statusEl.style.color = '#92400E';
+            statusEl.innerHTML = '<i class="fa fa-paper-plane"></i> <b>Gửi Bill xác nhận đơn hàng:</b> Bấm <b>"Gửi bill qua Zalo"</b> (hệ thống tự sao chép toàn bộ thông tin Bill để dán vào Zalo) và <b>"Gửi bill qua Email"</b> bên dưới để lưu &amp; nhận hóa đơn.';
+          }
+        }
+        return res;
+      }).catch(function () {
+        if (statusEl) {
+          statusEl.style.background = '#FFFBEB';
+          statusEl.style.borderColor = '#FDE68A';
+          statusEl.style.color = '#92400E';
+          statusEl.innerHTML = '<i class="fa fa-paper-plane"></i> <b>Bill đơn hàng đã sẵn sàng!</b> Bấm <b>"Gửi bill qua Zalo"</b> hoặc <b>"Gửi bill qua Email"</b> bên dưới.';
+        }
+        return null;
+      });
+    }
+
+    var sentKey = 'ql_bill_sent_' + o.id;
+    if (!sessionStorage.getItem(sentKey)) {
+      sessionStorage.setItem(sentKey, '1');
+      sendBillViaServer(false);
+    } else if (statusEl) {
+      statusEl.style.background = '#F0FDF4';
+      statusEl.style.borderColor = '#86EFAC';
+      statusEl.style.color = '#166534';
+      statusEl.innerHTML = '<i class="fa fa-check-circle"></i> <b>Bill đơn hàng ' + esc(o.id) + ' đã sẵn sàng!</b> Bấm <b>"Gửi bill qua Zalo"</b> hoặc <b>"Gửi bill qua Email"</b> bên dưới.';
+    }
+
+    var btnZalo = $('#btn-ty-zalo-bill');
+    if (btnZalo) {
+      btnZalo.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(billText).catch(function () {});
+        }
+        toast('Đã sao chép nội dung Bill! Hãy dán (Ctrl+V) vào khung chat Zalo để gửi ngay.');
+      });
+    }
+    var btnEmail = $('#btn-ty-email-bill');
+    if (btnEmail) {
+      btnEmail.addEventListener('click', function (ev) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(billText).catch(function () {});
+        }
+        if (serverEmailActive) {
+          ev.preventDefault();
+          sendBillViaServer(true);
+        } else {
+          toast('Đang mở ứng dụng Email với đầy đủ nội dung Bill đơn hàng ' + o.id + '!');
+        }
+      });
+    }
+    var btnPrint = $('#btn-ty-print-bill');
+    if (btnPrint) {
+      btnPrint.addEventListener('click', function () { openOrderBillPrint(o); });
+    }
   }
 
   /* ---------- Cho thuê & Liên hệ ---------- */

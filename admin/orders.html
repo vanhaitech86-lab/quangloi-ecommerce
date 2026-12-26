@@ -265,8 +265,14 @@
       <div class="modal-body" id="manage-order-content">
         <!-- Dynamically injected -->
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer" style="flex-wrap:wrap;gap:8px;">
         <button class="btn btn-secondary" onclick="closeManageModal()">Đóng</button>
+        <button class="btn" style="background:#0068FF;color:#fff;" onclick="sendOrderBillZalo()">
+          <i class="fa-solid fa-comments"></i> Gửi Bill Zalo
+        </button>
+        <button class="btn" style="background:#EA580C;color:#fff;" onclick="sendOrderBillEmail()">
+          <i class="fa-solid fa-envelope"></i> Gửi Bill Email
+        </button>
         <button class="btn btn-secondary" onclick="window.print()">
           <i class="fa-solid fa-print"></i> In Đơn
         </button>
@@ -679,6 +685,71 @@
         renderOrdersTable();
         if (QLAdmin.updateSidebarBadges) QLAdmin.updateSidebarBadges();
       }
+    }
+
+    function buildAdminOrderBillText(o) {
+      const s = QLAdmin.DataStore.getSettings();
+      const lines = [
+        '=== HÓA ĐƠN XÁC NHẬN ĐƠN HÀNG (BILL) ===',
+        s.companyName || 'CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ QUẢNG LỢI',
+        'Mã đơn hàng: ' + o.id,
+        'Ngày đặt: ' + (o.createdAt || ''),
+        'Khách hàng: ' + (o.customerName || '') + ' - SĐT: ' + (o.customerPhone || ''),
+        o.customerEmail ? ('Email: ' + o.customerEmail) : '',
+        o.company ? ('Công ty/MST: ' + o.company) : '',
+        'Địa chỉ: ' + (o.address || ''),
+        'Thanh toán: ' + (o.paymentMethod || '') + ' (' + (o.paymentStatus || '') + ')',
+        '----------------------------------------',
+        ...(o.items || []).map((i, idx) => `${idx + 1}. ${i.name} | SL: ${i.quantity || 1} x ${QLAdmin.formatVND(i.price)} = ${QLAdmin.formatVND((Number(i.price) || 0) * (Number(i.quantity) || 1))}`),
+        '----------------------------------------',
+        'TỔNG THANH TOÁN: ' + QLAdmin.formatVND(o.total),
+        'Hotline / Zalo: ' + (s.hotline || '0913 524 260') + ' | Email: ' + (s.email || 'quangloi2010@gmail.com')
+      ].filter(Boolean);
+      return lines.join('\n');
+    }
+
+    function sendOrderBillZalo() {
+      const o = QLAdmin.DataStore.getOrder(currentOrderId);
+      if (!o) return;
+      const billText = buildAdminOrderBillText(o);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(billText).catch(() => {});
+      }
+      const cleanPhone = String(o.customerPhone || '').replace(/\D+/g, '').replace(/^84/, '0');
+      const zaloUrl = cleanPhone.length >= 9 ? ('https://zalo.me/' + cleanPhone) : 'https://zalo.me/0913524260';
+      window.open(zaloUrl, '_blank', 'noopener');
+      QLAdmin.showToast('Đã sao chép Bill Zalo!', `Đã mở Zalo khách hàng (${cleanPhone || 'Quảng Lợi'}). Dán (Ctrl+V) để gửi Bill ngay!`, 'success');
+    }
+
+    async function sendOrderBillEmail() {
+      const o = QLAdmin.DataStore.getOrder(currentOrderId);
+      if (!o) return;
+      const s = QLAdmin.DataStore.getSettings();
+      const billText = buildAdminOrderBillText(o);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(billText).catch(() => {});
+      }
+      if (/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+        try {
+          const r = await fetch('/api/send-order-bill', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              order: o,
+              shop: { name: s.companyName, hotline: s.hotline, email: s.email, address: s.address }
+            })
+          });
+          const data = r.ok ? await r.json() : null;
+          if (data && data.emailSent) {
+            QLAdmin.showToast('Đã gửi Bill qua Email!', `Hóa đơn ${o.id} đã được gửi tự động tới ${(data.emailTo || []).join(', ')}!`, 'success');
+            return;
+          }
+        } catch (e) { /* fallback mailto */ }
+      }
+      const to = o.customerEmail || s.email || 'quangloi2010@gmail.com';
+      const subject = `[Quảng Lợi] Hóa đơn xác nhận đơn hàng ${o.id}`;
+      window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(billText)}`;
+      QLAdmin.showToast('Đang mở ứng dụng Email', `Đã điền sẵn nội dung Bill đơn hàng ${o.id} gửi tới ${to}!`, 'info');
     }
 
     function openCreateOrderModal() {
