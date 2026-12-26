@@ -2353,7 +2353,23 @@
     var h2 = $('#about-awards-gallery'); if (h2) h2.innerHTML = html;
   }
 
+  function syncNewsItemsFromCms() {
+    if (Array.isArray(SITE_CMS.newsItems) && SITE_CMS.newsItems.length) {
+      NEWS_ITEMS = SITE_CMS.newsItems.map(function (it, idx) {
+        return {
+          id: idx,
+          tag: it.tag || 'Tin tức Quảng Lợi',
+          title: it.title || '',
+          summary: it.summary || '',
+          img: it.img || 'img/site/logo.png',
+          date: it.date || 'Cập nhật 2026',
+          content: it.content || it.summary || ''
+        };
+      });
+    }
+  }
   function renderNews() {
+    syncNewsItemsFromCms();
     var box = $('#home-news'); if (!box) return;
     box.innerHTML = NEWS_ITEMS.map(function (n) {
       return '<article class="news-card" data-news-id="' + n.id + '">' +
@@ -2365,6 +2381,31 @@
         '</div>' +
       '</article>';
     }).join('');
+    box.scrollLeft = 0;
+
+    var prevBtns = [$('#news-prev'), $('#news-side-prev')].filter(Boolean);
+    var nextBtns = [$('#news-next'), $('#news-side-next')].filter(Boolean);
+    function updateNewsArrows() {
+      var maxScroll = Math.max(0, box.scrollWidth - box.clientWidth - 4);
+      var atStart = box.scrollLeft <= 4;
+      var atEnd = box.scrollLeft >= maxScroll || maxScroll <= 2;
+      prevBtns.forEach(function (b) { b.disabled = atStart; });
+      nextBtns.forEach(function (b) { b.disabled = atEnd; });
+    }
+    function scrollNews(dir) {
+      var card = box.querySelector('.news-card');
+      var step = card ? (card.offsetWidth + 16) : 300;
+      box.scrollBy({ left: dir * step, behavior: 'smooth' });
+      setTimeout(updateNewsArrows, 340);
+    }
+    if (!box.dataset.carouselBound) {
+      box.dataset.carouselBound = '1';
+      prevBtns.forEach(function (b) { b.addEventListener('click', function () { scrollNews(-1); }); });
+      nextBtns.forEach(function (b) { b.addEventListener('click', function () { scrollNews(1); }); });
+      box.addEventListener('scroll', updateNewsArrows, { passive: true });
+      window.addEventListener('resize', updateNewsArrows);
+    }
+    setTimeout(updateNewsArrows, 60);
   }
   function renderVisitorCounter() {
     var el = $('#ql-visitor-counter'); if (!el) return;
