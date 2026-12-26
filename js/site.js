@@ -320,13 +320,28 @@
     if (t === 'laser-a4') return !isPhunMau && !isLaserMau && !isKim && !isA3;
     return true;
   }
+  var BRAND_PRIORITY = ['Canon', 'Fujifilm', 'Ricoh', 'Konica Minolta', 'Toshiba', 'Sharp'];
+  function brandPriorityRank(name) {
+    var key = norm(name).trim();
+    for (var i = 0; i < BRAND_PRIORITY.length; i++) {
+      if (norm(BRAND_PRIORITY[i]) === key) return i;
+    }
+    return 999;
+  }
+  function sortBrandsByPriority(arr) {
+    return arr.slice().sort(function (a, b) {
+      var ra = brandPriorityRank(a.b), rb = brandPriorityRank(b.b);
+      if (ra !== rb) return ra - rb;
+      return (b.n || 0) - (a.n || 0);
+    });
+  }
   function brandsOf(list) {
     var m = {};
     list.forEach(function (p) {
       var br = p.brand ? String(p.brand).trim() : '';
       if (br && !/^chính hãng$/i.test(br)) m[br] = (m[br] || 0) + 1;
     });
-    return Object.keys(m).map(function (b) { return { b: b, n: m[b] }; }).sort(function (a, b) { return b.n - a.n; });
+    return sortBrandsByPriority(Object.keys(m).map(function (b) { return { b: b, n: m[b] }; }));
   }
   function pricedFirst(list) {
     return list.slice().sort(function (a, b) { return (b.price > 0) - (a.price > 0); });
@@ -928,12 +943,20 @@
       var list = inCat(c.id); if (!list.length && c.id !== 'cho-thue') return '';
       var noSub = c.id === 'vat-tu-may-in' || c.id === 'vat-tu-may-photo' || c.id === 'cho-thue';
       var br = noSub ? [] : brandsOf(list).slice(0, 12);
-      if (c.id === 'may-in') {
+      if (c.id === 'may-photocopy') {
+        var existingC = {};
+        br.forEach(function (x) { existingC[norm(x.b)] = true; });
+        BRAND_PRIORITY.forEach(function (cb) {
+          if (!existingC[norm(cb)]) { br.push({ b: cb, n: 0 }); existingC[norm(cb)] = true; }
+        });
+        br = sortBrandsByPriority(br);
+      } else if (c.id === 'may-in') {
         var existingB = {};
         br.forEach(function (x) { existingB[norm(x.b)] = true; });
         PRINTER_BRANDS.forEach(function (pb) {
           if (!existingB[norm(pb)]) { br.push({ b: pb, n: 0 }); existingB[norm(pb)] = true; }
         });
+        br = sortBrandsByPriority(br);
       }
       var needsBlock = c.id === 'may-in'
         ? '<h5 style="margin-top:14px">Máy in theo nhu cầu</h5><div class="sub-grid">' +
@@ -2785,12 +2808,20 @@
         }
       }
       var bl = brandsOf(filtered(true));
-      if (state.cat === 'may-in') {
+      if (state.cat === 'may-photocopy' || !state.cat) {
+        var cSeen = {};
+        bl.forEach(function (x) { cSeen[norm(x.b)] = true; });
+        BRAND_PRIORITY.forEach(function (cb) {
+          if (!cSeen[norm(cb)]) { bl.push({ b: cb, n: 0 }); cSeen[norm(cb)] = true; }
+        });
+        bl = sortBrandsByPriority(bl);
+      } else if (state.cat === 'may-in') {
         var bSeen = {};
         bl.forEach(function (x) { bSeen[norm(x.b)] = true; });
         PRINTER_BRANDS.forEach(function (pb) {
           if (!bSeen[norm(pb)]) { bl.push({ b: pb, n: 0 }); bSeen[norm(pb)] = true; }
         });
+        bl = sortBrandsByPriority(bl);
       }
       $('#f-brands').innerHTML = bl.length ? '<label><input type="radio" name="fb" value=""' + (!state.brand ? ' checked' : '') + '> <span>Tất cả thương hiệu</span></label>' +
         bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (norm(state.brand) === norm(x.b) ? ' checked' : '') + '> <span>' + esc(x.b) + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
