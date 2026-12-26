@@ -2822,6 +2822,13 @@
           if (!bSeen[norm(pb)]) { bl.push({ b: pb, n: 0 }); bSeen[norm(pb)] = true; }
         });
         bl = sortBrandsByPriority(bl);
+      } else if (state.cat === 'vat-tu-may-in' || state.cat === 'vat-tu-may-photo') {
+        var vSeen = {};
+        bl.forEach(function (x) { vSeen[norm(x.b)] = true; });
+        ['Canon', 'Fujifilm'].forEach(function (vb) {
+          if (!vSeen[norm(vb)]) { bl.push({ b: vb, n: 0 }); vSeen[norm(vb)] = true; }
+        });
+        bl = sortBrandsByPriority(bl);
       }
       $('#f-brands').innerHTML = bl.length ? '<label><input type="radio" name="fb" value=""' + (!state.brand ? ' checked' : '') + '> <span>Tất cả thương hiệu</span></label>' +
         bl.map(function (x) { return '<label><input type="radio" name="fb" value="' + esc(x.b) + '"' + (norm(state.brand) === norm(x.b) ? ' checked' : '') + '> <span>' + esc(x.b) + '</span></label>'; }).join('') : '<p class="note">Không có dữ liệu hãng</p>';
@@ -3291,8 +3298,9 @@
       '<section class="section" style="margin-top:20px"><div class="sec-head"><h2 class="sec-title">Sản phẩm cùng danh mục</h2></div><div class="sec-body" id="pd-rel"></div></section>';
 
     var rel = pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && (!p.brand || x.brand === p.brand); }));
-    if (rel.length < 5) rel = rel.concat(pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && rel.indexOf(x) < 0; })));
-    $('#pd-rel').innerHTML = grid(rel.slice(0, 5));
+    if (rel.length < 6) rel = rel.concat(pricedFirst(P.filter(function (x) { return x.id !== p.id && x.category === p.category && rel.indexOf(x) < 0; })));
+    if (rel.length < 6) rel = rel.concat(pricedFirst(P.filter(function (x) { return x.id !== p.id && rel.indexOf(x) < 0; })));
+    $('#pd-rel').innerHTML = grid(rel.slice(0, 6));
     var relAside = $('#pd-rel-aside-list');
     if (relAside) {
       relAside.innerHTML = rel.slice(0, 4).map(function (x) {
