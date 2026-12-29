@@ -3889,7 +3889,7 @@
   function syncFromCloudServer(force) {
     if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) return;
     var nowMs = Date.now();
-    if (!force && nowMs - _lastCloudSyncAt < 2500) return;
+    if (!force && nowMs - _lastCloudSyncAt < 15000) return;
     _lastCloudSyncAt = nowMs;
     window.fetch('/api/site-data?t=' + nowMs, { cache: 'no-store' }).then(function (r) {
       return r && r.ok ? r.json() : null;
