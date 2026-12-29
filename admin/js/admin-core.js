@@ -1952,16 +1952,20 @@
       if (Sec.syncProductsStorage) {
         const res = Sec.syncProductsStorage(list, base, stamp);
         pingTabs();
-        const delta = Sec.buildProductsDelta ? Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: false }) : null;
-        this.lastCloudSync = pushCloudState('products', delta ? null : list, stamp, delta ? { delta } : undefined).then(async (cRes) => {
+        this.lastCloudSync = (async () => {
+          const upgradedList = await upgradeProductsMediaForCloud(list, base);
+          _cachedProducts = upgradedList;
+          Sec.syncProductsStorage(upgradedList, base, stamp);
+          const delta = Sec.buildProductsDelta ? Sec.buildProductsDelta(upgradedList, base, { ts: stamp, stripLargeMedia: false }) : null;
+          const cRes = await pushCloudState('products', delta ? null : upgradedList, stamp, delta ? { delta } : undefined);
           if (cRes && cRes.status === 413 && Sec.buildProductsDelta) {
-            const slim = Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: true });
+            const slim = Sec.buildProductsDelta(upgradedList, base, { ts: stamp, stripLargeMedia: true });
             const retryRes = await pushCloudState('products', null, stamp, { delta: slim });
             showToast('Ảnh/PDF quá lớn cho đám mây', 'Các thông số & xóa sản phẩm đã đẩy lên Web; các ảnh/PDF vượt quá 4MB nên lưu bằng Link URL.', 'warning');
             return retryRes;
           }
           return cRes;
-        });
+        })();
         if (res.idbPromise) {
           res.idbPromise.then((ok) => {
             pingTabs();
@@ -2520,13 +2524,102 @@
     }
   }
 
+  async function uploadMediaDataUrl(dataUrl) {
+    const s = String(dataUrl || '').trim();
+    if (!/^data:(image\/|application\/pdf)/i.test(s)) return s;
+    if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      return s;
+    }
+    try {
+      const token = sessionStorage.getItem(ADMIN_SERVER_TOKEN_KEY) || '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const resp = await window.fetch('/api/upload-media', {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({ dataUrl: s })
+      });
+      const out = await resp.json().catch(() => null);
+      if (resp.ok && out && out.ok && out.url) return out.url;
+    } catch (e) { /* keep dataUrl fallback */ }
+    return s;
+  }
+
+  async function upgradeProductsMediaForCloud(products, base) {
+    const list = (Array.isArray(products) ? products : []).map(p => Object.assign({}, p));
+    // 1. Bảo vệ tuyệt đối: nếu sản phẩm trong RAM bị lược ảnh (_idbMedia), tự khôi phục từ IndexedDB trước khi đẩy lên Cloud!
+    if (Sec.idb) {
+      try {
+        const idbRec = await Sec.idb.get('ql_products');
+        if (idbRec && Array.isArray(idbRec.products)) {
+          const idbMap = new Map();
+          idbRec.products.forEach(ip => { if (ip && ip.id) idbMap.set(ip.id, ip); });
+          list.forEach(p => {
+            const ip = idbMap.get(p.id);
+            if (!ip) return;
+            if ((!p.image || p._idbMedia) && ip.image && !ip._idbMedia) {
+              p.image = ip.image;
+            }
+            if ((!p.catalogUrl || p._idbMedia) && ip.catalogUrl && !ip._idbMedia) {
+              p.catalogUrl = ip.catalogUrl;
+            }
+            if (p.descriptionHtml && p.descriptionHtml.indexOf('data-idb-deferred="1"') !== -1 && ip.descriptionHtml && ip.descriptionHtml.indexOf('data-idb-deferred="1"') === -1) {
+              p.descriptionHtml = ip.descriptionHtml;
+            }
+          });
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    // 2. Tự động tải mọi ảnh/PDF dạng base64 lên kho /api/upload-media để thay bằng link gọn 32 byte vĩnh viễn
+    if (typeof window.fetch === 'function' && /^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
+      const baseSet = new Set((base || []).map(b => b && b.id));
+      for (const p of list) {
+        if (!p || !p.id) continue;
+        if (typeof p.image === 'string' && p.image.indexOf('data:image/') === 0) {
+          const uploaded = await uploadMediaDataUrl(p.image);
+          if (uploaded && uploaded.indexOf('/api/media?') === 0) {
+            p.image = uploaded;
+            delete p._idbMedia;
+          }
+        }
+        if (typeof p.catalogUrl === 'string' && p.catalogUrl.indexOf('data:application/pdf') === 0) {
+          const uploadedPdf = await uploadMediaDataUrl(p.catalogUrl);
+          if (uploadedPdf && uploadedPdf.indexOf('/api/media?') === 0) {
+            p.catalogUrl = uploadedPdf;
+            delete p._idbMedia;
+          }
+        }
+        if (typeof p.descriptionHtml === 'string' && p.descriptionHtml.indexOf('data:image/') !== -1) {
+          const matches = Array.from(new Set(p.descriptionHtml.match(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/gi) || []));
+          let html = p.descriptionHtml;
+          for (const dUrl of matches) {
+            const uploadedImg = await uploadMediaDataUrl(dUrl);
+            if (uploadedImg && uploadedImg.indexOf('/api/media?') === 0) {
+              html = html.split(dUrl).join(uploadedImg);
+            }
+          }
+          p.descriptionHtml = html;
+          if (html.indexOf('data:image/') === -1) delete p._idbMedia;
+        }
+        if (p.image && !/^data:/i.test(p.image) && !baseSet.has(p.id)) {
+          delete p._idbMedia;
+        }
+      }
+    }
+    return list;
+  }
+
   async function syncAllLocalToCloud(silent) {
     if (typeof window.fetch !== 'function' || !/^https?:$/i.test(String(window.location && window.location.protocol || ''))) {
       return { ok: false, offline: true };
     }
     const stamp = Date.now();
     const base = Array.isArray(window.QL_PRODUCTS) ? window.QL_PRODUCTS : [];
-    const list = DataStore.getProducts();
+    const list = await upgradeProductsMediaForCloud(DataStore.getProducts(), base);
+    _cachedProducts = list;
+    if (Sec.syncProductsStorage) Sec.syncProductsStorage(list, base, stamp);
     const prodDelta = Sec.buildProductsDelta ? Sec.buildProductsDelta(list, base, { ts: stamp, stripLargeMedia: false }) : null;
     let siteCms = null;
     try { siteCms = JSON.parse(localStorage.getItem('ql_site_cms') || 'null'); } catch (e) { siteCms = null; }
@@ -2630,6 +2723,23 @@
       const localProdTs = Number(localStorage.getItem('ql_products_updated_at') || 0);
       if (Array.isArray(cloudProds) && cloudProdTs > localProdTs) {
         const list = Sec.normalizeListForSide ? Sec.normalizeListForSide(cloudProds, true) : cloudProds;
+        // Không bao giờ ghi đè ảnh thật trong IndexedDB bằng bản cloud bị thiếu ảnh (_idbMedia)
+        if (Sec.idb) {
+          try {
+            const curIdb = await Sec.idb.get('ql_products');
+            if (curIdb && Array.isArray(curIdb.products)) {
+              const curMap = new Map();
+              curIdb.products.forEach(ip => { if (ip && ip.id) curMap.set(ip.id, ip); });
+              list.forEach(p => {
+                const lp = curMap.get(p.id);
+                if (lp && (!p.image || p._idbMedia) && lp.image && !lp._idbMedia) {
+                  p.image = lp.image;
+                  delete p._idbMedia;
+                }
+              });
+            }
+          } catch (e) { /* ignore */ }
+        }
         _cachedProducts = list;
         if (Sec.syncProductsStorage) {
           Sec.syncProductsStorage(list, base, cloudProdTs);
@@ -2701,6 +2811,7 @@
     pushCloudState,
     pullCloudState,
     syncAllLocalToCloud,
+    uploadMediaDataUrl,
     openServerReloginModal,
     updateCloudStatusBadge,
     isAuthenticated,

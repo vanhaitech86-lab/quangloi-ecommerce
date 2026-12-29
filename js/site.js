@@ -359,7 +359,7 @@
     var s = String(src).trim();
     var gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
     if (gd) return 'https://drive.google.com/thumbnail?id=' + gd[1] + '&sz=w1000';
-    if (/^(https?:|data:)/i.test(s)) return s;
+    if (/^(https?:|data:|blob:|\/)/i.test(s)) return s;
     return ROOT + s.replace(/^(\.\.\/)+/, '');
   }
   function sanitizeRichHTML(rawHtml) {
