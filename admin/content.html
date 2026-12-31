@@ -429,8 +429,8 @@
   </div>
 
   <script src="../data/products.js"></script>
-  <script src="../js/ql-security.js?v=20261224f"></script>
-  <script src="js/admin-core.js?v=20261224f"></script>
+  <script src="../js/ql-security.js?v=20261231b"></script>
+  <script src="js/admin-core.js?v=20261231b"></script>
   <script>
     (function () {
       'use strict';
@@ -633,8 +633,11 @@
 
       function resolveImgAdmin(u) {
         if (!u) return '../img/site/logo.png';
-        if (/^(data:|https?:|blob:|\.\.\/)/i.test(u)) return u;
-        return '../' + u.replace(/^\/+/, '');
+        const s = String(u).trim();
+        const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
+        if (gd) return 'https://drive.google.com/thumbnail?id=' + gd[1] + '&sz=w1000';
+        if (/^(data:|https?:|blob:|\.\.\/|\/)/i.test(s)) return s;
+        return '../' + s.replace(/^\.\//, '');
       }
 
       function parseYoutubeId(input) {
@@ -753,7 +756,34 @@
         if (window.QLSec && window.QLSec.idb) {
           idbPromise = window.QLSec.idb.set('quangloi_site_cms', { ts: stamp, cms: deepClone(cms) }).catch(() => false);
         }
-        const cloudPromise = QLAdmin.pushCloudState ? QLAdmin.pushCloudState('siteCms', deepClone(cms), stamp) : Promise.resolve(null);
+        const cloudPromise = (async () => {
+          if (QLAdmin.uploadMediaDataUrl) {
+            const up = async (val) => {
+              if (typeof val === 'string' && val.indexOf('data:image/') === 0) {
+                const u = await QLAdmin.uploadMediaDataUrl(val);
+                return u || val;
+              }
+              return val;
+            };
+            if (Array.isArray(cms.heroSlides)) {
+              for (const s of cms.heroSlides) { if (s && s.image) s.image = await up(s.image); }
+            }
+            if (Array.isArray(cms.promoBanners)) {
+              for (const p of cms.promoBanners) { if (p && p.image) p.image = await up(p.image); }
+            }
+            if (Array.isArray(cms.newsItems)) {
+              for (const n of cms.newsItems) { if (n && n.img) n.img = await up(n.img); }
+            }
+          }
+          if (window.QLSec && window.QLSec.idb) {
+            window.QLSec.idb.set('quangloi_site_cms', { ts: stamp, cms: deepClone(cms) }).catch(() => false);
+          }
+          try {
+            localStorage.setItem(CMS_KEY, JSON.stringify(cms));
+            localStorage.removeItem(CMS_IDB_FLAG);
+          } catch (e) { /* ignore */ }
+          return QLAdmin.pushCloudState ? QLAdmin.pushCloudState('siteCms', deepClone(cms), stamp) : null;
+        })();
         const notifyStorefront = () => {
           try { localStorage.setItem(CMS_TS_KEY, String(stamp)); } catch (e) { /* ignore */ }
           try {
@@ -767,7 +797,10 @@
         if (!silent) {
           cloudPromise.then((res) => {
             if (res && res.ok) {
-              QLAdmin.showToast('Đã đẩy lên máy chủ!', 'Mọi thay đổi giao diện đã đồng bộ trực tiếp lên Website quangloi.com.vn cho mọi thiết bị!', 'success');
+              QLAdmin.showToast('Đã đồng bộ lên Web!', 'Mọi thay đổi giao diện & ảnh banner đã đẩy trực tiếp lên quangloi.com.vn cho mọi thiết bị!', 'success');
+            } else if (res && res.status === 401) {
+              QLAdmin.showToast('Chưa đẩy được lên Web (Hết phiên máy chủ)', 'Vui lòng đăng nhập lại tài khoản Admin để tự động đẩy lên quangloi.com.vn!', 'danger');
+              if (QLAdmin.openServerReloginModal) QLAdmin.openServerReloginModal();
             }
           });
         }

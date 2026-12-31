@@ -591,8 +591,8 @@
     </div>
   </div>
 
-  <script src="../js/ql-security.js?v=20261224f"></script>
-  <script src="js/admin-core.js?v=20261224f"></script>
+  <script src="../js/ql-security.js?v=20261231b"></script>
+  <script src="js/admin-core.js?v=20261231b"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       loadSettings();
@@ -1038,7 +1038,7 @@
       if (!s) return '../img/site/logo.png';
       const gd = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([A-Za-z0-9_-]{15,})/);
       if (gd) return 'https://drive.google.com/thumbnail?id=' + gd[1] + '&sz=w1000';
-      if (/^(https?:|data:|blob:)/i.test(s)) return s;
+      if (/^(https?:|data:|blob:|\/)/i.test(s)) return s;
       return '../' + s.replace(/^(\.\.\/)+/, '');
     }
 
@@ -1222,14 +1222,23 @@
         QLAdmin.showToast('Ảnh chưa tải được!', `Banner số ${brokenSlots.join(', ')} đang bị lỗi link (hoặc link Google Drive chưa mở chia sẻ công khai). Hãy bấm "Tải ảnh từ máy" để ảnh luôn hiện trên Web!`, 'warning');
       }
       const s = QLAdmin.DataStore.getSettings();
-      s.svcBanner1 = document.getElementById('setting-svc-banner1').value.trim() || 'img/site/banner-dich-vu-1.png';
-      s.svcBanner2 = document.getElementById('setting-svc-banner2').value.trim() || 'img/site/banner-dich-vu-2.png';
-      s.svcBanner3 = document.getElementById('setting-svc-banner3').value.trim() || 'img/site/banner-dich-vu-3.png';
+      const upBanner = async (val, fallback) => {
+        const v = String(val || '').trim() || fallback;
+        if (v.indexOf('data:image/') === 0 && QLAdmin.uploadMediaDataUrl) {
+          const uploaded = await QLAdmin.uploadMediaDataUrl(v);
+          return uploaded || v;
+        }
+        return v;
+      };
+      s.svcBanner1 = await upBanner(document.getElementById('setting-svc-banner1').value, 'img/site/banner-dich-vu-1.png');
+      s.svcBanner2 = await upBanner(document.getElementById('setting-svc-banner2').value, 'img/site/banner-dich-vu-2.png');
+      s.svcBanner3 = await upBanner(document.getElementById('setting-svc-banner3').value, 'img/site/banner-dich-vu-3.png');
       const b4 = document.getElementById('setting-svc-banner4');
-      if (b4) s.svcBanner4 = b4.value.trim() || 'img/site/banner-dich-vu-4.png';
+      if (b4) s.svcBanner4 = await upBanner(b4.value, 'img/site/banner-dich-vu-4.png');
       const gcid = document.getElementById('setting-google-client-id');
       if (gcid) s.googleClientId = gcid.value.trim();
       QLAdmin.DataStore.saveSettings(s);
+      loadSettings();
       await awaitSettingsSync(e.target, 'Đã đồng bộ lên Web!', 'Đã lưu 4 ảnh banner dịch vụ lên quangloi.com.vn!');
     }
 
